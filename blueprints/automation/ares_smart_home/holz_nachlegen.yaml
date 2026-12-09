@@ -10,6 +10,16 @@ blueprint:
   homeassistant:
     min_version: "2024.6.0"
   input:
+    sprache:
+      name: Sprache / Language
+      default: de
+      selector:
+        select:
+          options:
+            - label: Deutsch
+              value: de
+            - label: English
+              value: en
     handy:
       name: Handy / Phone
       selector:
@@ -56,6 +66,7 @@ variables:
   wann: !input wann
   lautsprecher: !input lautsprecher
   tts: !input tts
+  sprache: !input sprache
 
 triggers:
   - trigger: state
@@ -78,11 +89,11 @@ actions:
   - domain: mobile_app
     type: notify
     device_id: !input handy
-    title: "🔥 Holz nachlegen"
+    title: "🔥 {{ 'Add wood' if sprache == 'en' else 'Holz nachlegen' }}"
     message: >
-      {{ state_attr('sensor.ares_smart_home_holz', 'text') or 'Zeit zum Nachlegen' }}
-      · Kessel {{ state_attr('sensor.ares_smart_home_holz', 'kessel') | round(0) }}°
-      · Vorlauf {{ state_attr('sensor.ares_smart_home_holz', 'vorlauf') | round(0) }}°
+      {{ ('Time to add wood' if sprache == 'en' else 'Zeit zum Nachlegen') }}
+      · {{ 'Boiler' if sprache == 'en' else 'Kessel' }} {{ state_attr('sensor.ares_smart_home_holz', 'kessel') | round(0) }}°
+      · {{ 'Flow' if sprache == 'en' else 'Vorlauf' }} {{ state_attr('sensor.ares_smart_home_holz', 'vorlauf') | round(0) }}°
     data:
       tag: ares_holz
   - if:
@@ -94,4 +105,7 @@ actions:
           entity_id: "{{ tts }}"
         data:
           media_player_entity_id: "{{ lautsprecher }}"
-          message: "Bitte Holz nachlegen. Der Kessel hat noch {{ state_attr('sensor.ares_smart_home_holz', 'kessel') | round(0) }} Grad."
+          message: >
+            {% set k = state_attr('sensor.ares_smart_home_holz', 'kessel') | round(0) %}
+            {{ 'Please add wood. The boiler is at ' ~ k ~ ' degrees.' if sprache == 'en'
+               else 'Bitte Holz nachlegen. Der Kessel hat noch ' ~ k ~ ' Grad.' }}

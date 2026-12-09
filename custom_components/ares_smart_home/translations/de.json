@@ -182,16 +182,32 @@
   "entity": {
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "lernt": "Lernt",
+          "wartet_auf_freigabe": "Wartet auf Freigabe",
+          "urlaub": "Urlaub"
+        }
       },
       "vorschlaege": {
         "name": "Vorschläge"
       },
       "holz": {
-        "name": "Holz-Assistent"
+        "name": "Holz-Assistent",
+        "state": {
+          "unbekannt": "Unbekannt",
+          "nachlegen": "Jetzt nachlegen",
+          "bald": "Bald nachlegen",
+          "ok": "Reicht noch",
+          "voll": "Kessel voll",
+          "heizt": "Heizt auf"
+        }
       },
       "anwesenheit": {
         "name": "Zu Hause"
+      },
+      "raum": {
+        "name": "{name} warm in"
       }
     }
   },

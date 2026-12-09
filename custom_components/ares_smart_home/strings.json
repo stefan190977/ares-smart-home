@@ -178,16 +178,32 @@
   "entity": {
     "sensor": {
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "lernt": "Learning",
+          "wartet_auf_freigabe": "Waiting for approval",
+          "urlaub": "Holiday"
+        }
       },
       "vorschlaege": {
         "name": "Suggestions"
       },
       "holz": {
-        "name": "Wood assistant"
+        "name": "Wood assistant",
+        "state": {
+          "unbekannt": "Unknown",
+          "nachlegen": "Add wood now",
+          "bald": "Add wood soon",
+          "ok": "Enough for now",
+          "voll": "Boiler full",
+          "heizt": "Heating up"
+        }
       },
       "anwesenheit": {
         "name": "At home"
+      },
+      "raum": {
+        "name": "{name} warm in"
       }
     }
   },

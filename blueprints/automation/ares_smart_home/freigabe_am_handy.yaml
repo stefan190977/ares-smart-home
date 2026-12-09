@@ -17,12 +17,12 @@ blueprint:
         device:
           integration: mobile_app
     text_ok:
-      name: Text „Freigeben“
+      name: Text „Freigeben“ / “Approve” text
       default: "✓ Freigeben"
       selector:
         text: {}
     text_nein:
-      name: Text „Ablehnen“
+      name: Text „Ablehnen“ / “Reject” text
       default: "✕ Ablehnen"
       selector:
         text: {}

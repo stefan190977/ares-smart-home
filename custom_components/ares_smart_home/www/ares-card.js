@@ -11,7 +11,7 @@ const TXT = {
   de: {
     nicht_eingerichtet: "ARES Smart Home ist noch nicht eingerichtet. Einstellungen → Geräte &amp; Dienste → Integration hinzufügen → „ARES Smart Home“.",
     warten1: "Vorschlag wartet auf dich", warten: "Vorschläge warten auf dich", lernt: "lernt dein Zuhause kennen",
-    lernschritte: "Lernschritte", raeume_n: "Räume", regeln_n: "Regeln", weiss: "weiß", urlaub: "Urlaubsmodus",
+    lernschritte: "Lernschritte", Lernschritte: "Lernschritte", Warm_in: "Warm in", raeume_n: "Räume", regeln_n: "Regeln", weiss: "weiß", urlaub: "Urlaubsmodus",
     wartet: "Wartet auf Freigabe", alle: "Alle freigeben", alle_frage: "Alle offenen Vorschläge freigeben?",
     nichts_offen: "Gerade nichts offen – ARES fragt, sobald es etwas gelernt hat.", seit: "seit",
     freigeben: "✓ Freigeben", ablehnen: "✕ Ablehnen", sicher: "Sicherheit", zuletzt: "Zuletzt entschieden",
@@ -28,7 +28,7 @@ const TXT = {
     keine_regeln: "Noch keine – ARES beobachtet, welche Lichter ihr beim Heimkommen und zu festen Zeiten einschaltet.",
     wenn: "Wenn", heimkommt: "heimkommt", wenn_dunkel: "wenn dunkel", bericht: "Wochenbericht",
     untertitel: "Lernt dein Zuhause kennen · fragt immer zuerst", online: "Aktiv", ereignisse: "Ereignisse", zurueck: "Zurück zu ARES",
-    vorschlaege_btn: "Vorschläge", heizregler: "ARES Heizregler", heizt: "heizt", ruht: "ruht", gelernt: "Gelernt",
+    vorschlaege_btn: "Vorschläge", vorschlag_1: "Vorschlag", heizregler: "ARES Heizregler", heizt: "heizt", ruht: "ruht", gelernt: "Gelernt",
     protokoll: "Letzte Ereignisse", alle_f: "Alle", f_heizung: "Heizung", f_licht: "Licht", f_fenster: "Fenster", f_holz: "Holz",
     f_anwesenheit: "Anwesenheit", f_freigabe: "Freigaben", heute: "Heute", gestern: "Gestern", keine_ereignisse: "Noch keine Ereignisse.",
     heizung_raum: "Heizung je Raum", aufheizen: "Aufheizen (aktiv → neu gelernt)", auskuehlen: "Auskühlen (aktiv → neu gelernt)",
@@ -39,7 +39,7 @@ const TXT = {
   en: {
     nicht_eingerichtet: "ARES Smart Home is not set up yet. Settings → Devices &amp; services → Add integration → “ARES Smart Home”.",
     warten1: "suggestion is waiting for you", warten: "suggestions are waiting for you", lernt: "is getting to know your home",
-    lernschritte: "learning steps", raeume_n: "rooms", regeln_n: "rules", weiss: "knows", urlaub: "Holiday mode",
+    lernschritte: "learning steps", Lernschritte: "Learning steps", Warm_in: "Warm in", raeume_n: "rooms", regeln_n: "rules", weiss: "knows", urlaub: "Holiday mode",
     wartet: "Waiting for approval", alle: "Approve all", alle_frage: "Approve all open suggestions?",
     nichts_offen: "Nothing open right now – ARES asks as soon as it has learned something.", seit: "since",
     freigeben: "✓ Approve", ablehnen: "✕ Reject", sicher: "Confidence", zuletzt: "Recently decided",
@@ -56,7 +56,7 @@ const TXT = {
     keine_regeln: "None yet – ARES watches which lights you switch on when you get home and at fixed times.",
     wenn: "When", heimkommt: "comes home", wenn_dunkel: "if dark", bericht: "Weekly report",
     untertitel: "Learns your home · always asks first", online: "Active", ereignisse: "Events", zurueck: "Back to ARES",
-    vorschlaege_btn: "Suggestions", heizregler: "ARES heating", heizt: "heating", ruht: "idle", gelernt: "Learned",
+    vorschlaege_btn: "Suggestions", vorschlag_1: "Suggestion", heizregler: "ARES heating", heizt: "heating", ruht: "idle", gelernt: "Learned",
     protokoll: "Recent events", alle_f: "All", f_heizung: "Heating", f_licht: "Lights", f_fenster: "Windows", f_holz: "Wood",
     f_anwesenheit: "Presence", f_freigabe: "Approvals", heute: "Today", gestern: "Yesterday", keine_ereignisse: "No events yet.",
     heizung_raum: "Heating per room", aufheizen: "Heat-up (active → newly learned)", auskuehlen: "Cool-down (active → newly learned)",
@@ -113,10 +113,12 @@ button:active{transform:scale(.97)}
 .ber{font-size:12.5px;line-height:1.4;margin:-4px 0 12px;padding:8px 12px;border-radius:12px;border:1px dashed var(--rand)}
 .leer{font-size:13px;color:var(--mu)}
 :host([bild]) ha-card{background:linear-gradient(150deg,rgba(20,15,10,.72),rgba(8,6,4,.86)),var(--bild) center/cover}
-.z{display:grid;gap:12px;grid-template-columns:1.15fr 1fr 1fr;grid-template-areas:"vs vs vs" "hero heiz gel" "hero holz wer"}
+.z{display:grid;gap:12px;grid-template-columns:1.15fr 1fr 1fr;grid-template-areas:var(--za);min-height:100%}
+:host([seite]) ha-card{min-height:calc(100vh - var(--header-height, 56px) - 8px);display:flex;flex-direction:column}
+:host([seite]) #c{flex:1;display:flex;flex-direction:column}:host([seite]) #c>.z,:host([seite]) #c>.ev{flex:1}
 .z>.box{min-height:0}.z .a-vs{grid-area:vs}.z .a-hero{grid-area:hero}.z .a-heiz{grid-area:heiz}.z .a-gel{grid-area:gel}.z .a-holz{grid-area:holz}.z .a-wer{grid-area:wer}
 .ev{display:grid;gap:12px;grid-template-columns:1.25fr 1fr 1fr;align-items:start}
-@media (max-width:900px){.z{grid-template-columns:1fr;grid-template-areas:"hero" "vs" "heiz" "gel" "holz" "wer"}.ev{grid-template-columns:1fr}}
+@media (max-width:900px){.z{grid-template-columns:1fr;grid-template-rows:none!important;grid-template-areas:"hero" "vs" "heiz" "gel" "holz" "wer"!important}.ev{grid-template-columns:1fr}}
 .hero{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:18px 10px;height:100%;box-sizing:border-box}
 .hero .n{font-family:Lora,Georgia,serif;font-size:34px;letter-spacing:.3em;color:var(--a);margin-top:4px;padding-left:.3em}
 .hero .logo circle{stroke:var(--a)}.hero .logo .f{fill:var(--a);stroke:none}
@@ -251,6 +253,7 @@ class AresCard extends HTMLElement {
     this.toggleAttribute("kompakt", !!this._cfg.kompakt);
     this.toggleAttribute("transparent", !!this._cfg.transparent);
     this.toggleAttribute("bild", !!this._cfg.hintergrund);
+    this.toggleAttribute("seite", ["zentrale", "ereignisse"].includes(this._cfg.ansicht));
     if (this._cfg.hintergrund) this.style.setProperty("--bild", `url("${String(this._cfg.hintergrund).replace(/"/g, "")}")`);
     const ak = this._cfg.akzent;
     if (Array.isArray(ak) && ak.length === 3) this.style.setProperty("--a", `rgb(${ak.join(",")})`);
@@ -471,7 +474,7 @@ Object.assign(AresCard.prototype, {
     const holz = this._s(E("holz"));
     const chips = [
       `<span class="chip"><span class="dot"></span>${a.urlaub ? "✈ " + t.urlaub : t.online}</span>`,
-      n ? `<span class="chip rt">● ${n} ${t.vorschlaege_btn}</span>` : "",
+      n ? `<span class="chip rt">● ${n} ${n === 1 ? t.vorschlag_1 : t.vorschlaege_btn}</span>` : "",
       holz ? `<span class="chip"><span class="dot ${["nachlegen", "bald"].includes(holz.state) ? "off" : ""}"></span>${esc(t.holz_status[holz.state] || holz.state)}</span>` : "",
       ...(a.fenster_vermutet || []).map((r) => `<span class="chip rt">${esc(r)}: ${t.fenster_vermutet}</span>`),
     ].join("");
@@ -486,12 +489,12 @@ Object.assign(AresCard.prototype, {
     const gel = `<div class="cap">${t.gelernt}</div>` + ((a.gelernt || []).map((g) => `<div class="row"><span>${{ holz: "🌲", heizung: "🔥", komfort: "🛋", licht: "💡", vorheizen: "⏱" }[g.art] || "•"} ${esc(g.text)}</span></div>`).join("") || `<div class="leer">${t.noch_nichts}</div>`)
       + (a.wochenbericht ? `<div class="cap" style="margin-top:12px">${t.bericht}</div><div style="font-size:12.5px;line-height:1.4">${esc(a.wochenbericht)}</div>` : "")
       + `<div class="cap" style="margin-top:12px">${t.protokoll}</div>` + this._protokoll((a.protokoll || []).slice(0, 5), false);
-    const holzBox = holz ? this._holz() : this._licht();
-    const wer = holz ? this._licht() : (this._s(E("vorschlaege"))?.attributes?.verlauf?.length ? this._vorschlaege() : "");
     const vsBox = n ? `<div class="box a-vs">${this._vorschlaege()}</div>` : "";
-    return `<div class="z" style="${n ? "" : 'grid-template-areas:"hero heiz gel" "hero holz wer"'}">${vsBox}
+    const zeilen = holz ? '"hero heiz gel" "hero holz wer"' : '"hero heiz gel" "hero wer gel"';
+    const bereiche = (n ? '"vs vs vs" ' : "") + zeilen;
+    return `<div class="z" style='--za:${bereiche};grid-template-rows:${n ? "auto " : ""}1fr 1fr'>${vsBox}
       <div class="box a-hero">${hero}</div><div class="box a-heiz">${heiz}</div><div class="box a-gel">${gel}</div>
-      <div class="box a-holz">${holzBox}</div>${wer ? `<div class="box a-wer">${wer}</div>` : ""}</div>`;
+      ${holz ? `<div class="box a-holz">${this._holz()}</div>` : ""}<div class="box a-wer">${this._licht()}</div></div>`;
   },
 
   _heizregler() {
@@ -548,8 +551,8 @@ Object.assign(AresCard.prototype, {
       mitte += `<div class="tag">${esc(r.name)}</div>
         <div class="row"><span class="mu">${t.aufheizen}</span><span>${f((r.aufheizen_aktiv || 0) * 100, 2)} → ${f((r.aufheizen_gelernt || 0) * 100, 2)}</span></div>
         <div class="row"><span class="mu">${t.auskuehlen}</span><span>${f((r.auskuehlen_aktiv || 0) * 100, 2)} → ${f((r.auskuehlen_gelernt || 0) * 100, 2)}</span></div>
-        <div class="row"><span class="mu">${t.lernschritte}</span><span>${r.lernschritte || 0} (${r.fortschritt || 0} %)</span></div>
-        <div class="row"><span class="mu">${t.warm_in}</span><span>${this._minTxt(r.warm_in_min)}</span></div>
+        <div class="row"><span class="mu">${t.Lernschritte}</span><span>${r.lernschritte || 0} (${r.fortschritt || 0} %)</span></div>
+        <div class="row"><span class="mu">${t.Warm_in}</span><span>${this._minTxt(r.warm_in_min)}</span></div>
         <div class="row"><span class="mu">${t.freigegeben_q}</span><span>${r.freigegeben ? t.ja : t.startwerte}</span></div>`;
     }
     let rechts = `<div class="cap">${t.komfort}</div>`;

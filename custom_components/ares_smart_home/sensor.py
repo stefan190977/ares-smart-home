@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant, callback
@@ -50,6 +50,8 @@ class _Base(SensorEntity):
 class AresStatus(_Base):
     _attr_translation_key = "status"
     _attr_icon = "mdi:atom"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["lernt", "wartet_auf_freigabe", "urlaub"]
     _unrecorded_attributes = frozenset({"protokoll", "komfort_verlauf", "wochenbericht"})
 
     def __init__(self, brain: AresBrain) -> None:
@@ -58,7 +60,9 @@ class AresStatus(_Base):
     @property
     def native_value(self) -> str:
         n = len(self.brain.vorschlaege.offen)
-        return "wartet auf freigabe" if n else "lernt"
+        if n:
+            return "wartet_auf_freigabe"
+        return "urlaub" if self.brain.urlaub else "lernt"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -119,7 +123,8 @@ class AresRaum(_Base):
     def __init__(self, brain: AresBrain, rid: str, name: str) -> None:
         super().__init__(brain, f"raum_{rid}")
         self.rid = rid
-        self._attr_name = f"{name} warm in"
+        self._attr_translation_key = "raum"
+        self._attr_translation_placeholders = {"name": name}
 
     @property
     def native_value(self) -> int | None:
@@ -140,6 +145,8 @@ class AresRaum(_Base):
 class AresHolz(_Base):
     _attr_translation_key = "holz"
     _attr_icon = "mdi:fire"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["unbekannt", "nachlegen", "bald", "ok", "voll", "heizt"]
 
     def __init__(self, brain: AresBrain) -> None:
         super().__init__(brain, "holz")

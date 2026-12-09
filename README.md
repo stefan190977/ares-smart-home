@@ -5,8 +5,9 @@
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge" alt="HACS Custom"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.6%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2024.6+">
-  <img src="https://img.shields.io/badge/Version-0.3.0-d4b478?style=for-the-badge" alt="Version 0.3.0">
-  <img src="https://img.shields.io/badge/Data-100%25%20local-5a8f3c?style=for-the-badge" alt="100% local">
+  <img src="https://img.shields.io/github/v/release/stefan190977/ares-smart-home?style=for-the-badge&color=d4b478&label=Version" alt="Version">
+  <a href="https://github.com/stefan190977/ares-smart-home/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/stefan190977/ares-smart-home/validate.yml?style=for-the-badge&label=Checks" alt="Checks"></a>
+  <img src="https://img.shields.io/badge/License-MIT-5a8f3c?style=for-the-badge" alt="MIT">
 </p>
 
 <p align="center">
@@ -15,27 +16,28 @@
 
 <p align="center">
   <b>ARES learns how your home works and turns it into suggestions.</b><br>
-  How fast your rooms heat up. When you like it warmer. When the wood boiler needs another load.<br>
-  Which lights you switch on when you get home. <b>Nothing is applied until you approve it.</b>
+  How fast your rooms heat up. When you like it warmer. When to pre-heat before you get home. When the wood boiler needs another load.<br>
+  Which lights you switch on when you arrive. <b>Nothing is applied until you approve it.</b>
 </p>
 
 ---
 
 <p align="center">
-  <img src="docs/bilder/karte-uebersicht.png" alt="ARES card: overview" width="100%">
+  <img src="docs/bilder/seite-zentrale-en.png" alt="ARES hub" width="100%">
 </p>
-
-> **Note:** The card and the screenshots are currently in German. The integration's setup and settings dialogs are available in English and German.
 
 ## Contents
 
 - [Why ARES?](#why-ares)
 - [What ARES learns](#what-ares-learns)
-- [The ARES card](#the-ares-card)
 - [Installation](#installation)
+- [Automatic setup](#automatic-setup)
+- [The ready-made ARES dashboard](#the-ready-made-ares-dashboard)
+- [The ARES card](#the-ares-card)
 - [Integration settings](#integration-settings)
-- [Sensors & services](#sensors--services)
 - [Blueprints](#blueprints)
+- [Hardware & performance](#hardware--performance)
+- [Sensors, events & services](#sensors-events--services)
 - [Privacy](#privacy)
 - [FAQ](#faq)
 
@@ -45,10 +47,12 @@ With most smart homes you have to think up every automation yourself and maintai
 
 | | |
 |---|---|
-| 🧠 **Learns along** | Heat-up rates, comfort preferences, wood boiler, light and arrival times |
-| ✋ **Always asks first** | Every rule is a suggestion with a reason. You approve or reject it |
-| 🎛️ **Point and click** | Rooms, thermostats, lights and people are set up in the UI, no YAML |
-| 🖼️ **Card included** | A polished dashboard card with a visual editor, no extra HACS cards needed |
+| 🧠 **Learns along** | Heat-up rates, comfort preferences, arrival times, lights, wood boiler |
+| ✋ **Always asks first** | Every rule is a suggestion with a reason and a confidence score. You approve or reject it |
+| 🔍 **Sets itself up** | Finds thermostats, window contacts, sensors, lights and people on its own |
+| 🖼️ **Complete dashboard included** | Hub and events page, ready in one line, no extra HACS cards |
+| 🌍 **German & English** | Follows your Home Assistant language: settings, card, suggestions, reports |
+| 🪶 **Lightweight** | Runs on a Raspberry Pi next to Home Assistant |
 | 🔒 **Stays at home** | No cloud, no account, no telemetry |
 
 ## What ARES learns
@@ -56,113 +60,22 @@ With most smart homes you have to think up every automation yourself and maintai
 | Module | What ARES observes | What you get |
 |---|---|---|
 | 🔥 **Heating** | How fast each room heats up and cools down, depending on the outdoor temperature | "Living room warm in 25 minutes" |
-| 🛋️ **Comfort** | Your manual thermostat changes, split into workdays and days off, in time windows | After repeated identical changes: "Workdays 6–8 pm +1 °C?" |
-| 🌲 **Wood boiler** *(optional)* | At which boiler and flow temperature you add wood, and how long one load lasts | "Wood lasts about 2 h 30 more", plus an optional announcement when it's time |
-| 💡 **Lights** | Which lights are switched on after arriving home in the dark, and which lights always go on at the same time | "When the kid comes home: turn on the hallway light?" |
-| 🏠 **Presence** | Typical arrival times per person and which light goes on first | "Who's home" overview with learned habits |
+| ⏱ **Pre-heating** | When the first person usually comes home + how long each room needs | "Pre-heat the living room on workdays by 17:30?" – starts automatically earlier when it's cold outside |
+| 🛋️ **Comfort** | Your manual thermostat changes, split into workdays and days off | "Workdays 6–8 pm +1 °C?" |
+| 🪟 **Open windows** | Sudden temperature drops in rooms without a window contact | Marked on the card, logged, optional phone alert and thermostat set-back |
+| 💡 **Lights** | Which lights are switched on after arriving home in the dark, and which go on at fixed times | "When the kid comes home: turn on the hallway?" |
+| 🏠 **Presence** | Arrival times per person, which light goes on first, holiday detection | "Who's home" overview; holiday mode with optional presence simulation |
+| 🌲 **Wood boiler** *(optional)* | At which boiler/flow temperature wood is added and how long a load lasts | "Wood lasts about 2 h 30 more" |
+| 📊 **Weekly report** | Everything ARES learned and did this week | A short summary every Sunday |
 
 **How a suggestion is made:**
 
 ```
-  observe  ──►  detect a pattern  ──►  suggestion with reason  ──►  you decide
-  (quietly in    (e.g. 4 of the last     "Should ARES do this          ✓ Approve
-   background)    5 arrivals)             automatically?"              ✕ Reject
+  observe  ──►  detect a pattern  ──►  suggestion with reason + confidence  ──►  you decide
+  (quietly)      (e.g. 4 of the last 5 arrivals)    "Should ARES do this?"          ✓ Approve  ✕ Reject
 ```
 
-Rejected suggestions don't keep coming back. Approved rules can be removed at any time, in the settings or right on the card.
-
-## The ARES card
-
-The card **ships with the integration** and is loaded automatically. In your dashboard: **Add card → "ARES Smart Home"**. Without any settings it shows everything.
-
-### Visual editor
-
-Everything is configured by clicking, grouped into collapsible sections. No YAML needed.
-
-<table>
-  <tr>
-    <td width="45%" valign="top"><img src="docs/bilder/karten-editor.png" alt="Card editor"></td>
-    <td width="55%" valign="top">
-
-| Section | Settings |
-|---|---|
-| ⚙️ **General** | Title, view, style, columns (auto or 1–3), accent colour, compact, no background |
-| ▭ **Header** | ARES logo on/off, counters on/off, **any extra values** such as outdoor temperature, solar power or energy price |
-| ✅ **Suggestions & approval** | Open suggestions, "Approve all" button, history and how many entries |
-| 🌡️ **Rooms & heating** | All rooms or only selected ones, heat-up trend, valve bar, learning steps, open-window hint |
-| 🔥 **Wood boiler assistant** | On/off, refill thresholds and burn time, latest refills |
-| 🏠 **Lights & presence** | Who's home, profile pictures, arrival times, first light, approved light rules |
-
-</td>
-  </tr>
-</table>
-
-### Two styles
-
-<table>
-  <tr>
-    <td width="62%"><img src="docs/bilder/karte-ha-design.png" alt="Card in Home Assistant style"></td>
-    <td width="38%"><img src="docs/bilder/karte-vorschlaege-handy.png" alt="Suggestions on a phone"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Style "Home Assistant"</b>: follows your theme colours, light or dark</sub></td>
-    <td align="center"><sub><b>View "Suggestions only"</b>: ideal for phones</sub></td>
-  </tr>
-</table>
-
-### YAML (optional)
-
-If you prefer YAML, every option can be set directly. Option names are German:
-
-```yaml
-type: custom:ares-card
-ansicht: alles          # view: alles | vorschlaege | raeume | holz | licht
-stil: champagner        # style: champagner | ha
-spalten: "2"            # columns: auto | 1 | 2 | 3
-akzent: amber           # accent colour: colour name or #hex (optional)
-extra:                  # extra values in the header
-  - sensor.outdoor_temperature
-  - sensor.solar_power
-raum_auswahl: []        # rooms to show, empty = all
-fotos: true             # profile pictures
-verlauf_anzahl: 5       # history entries
-```
-
-<details>
-<summary><b>All options</b></summary>
-
-| Option | Default | Meaning |
-|---|---|---|
-| `titel` | ARES | Title |
-| `ansicht` | `alles` | View: `alles` (everything), `vorschlaege` (suggestions), `raeume` (rooms), `holz` (wood boiler), `licht` (lights & presence) |
-| `stil` | `champagner` | `champagner` (dark, gold) or `ha` (theme colours) |
-| `spalten` | `auto` | Columns: `auto`, `1`, `2`, `3` |
-| `akzent` | – | Accent colour, e.g. `amber`, `teal` or `#e3c98f` |
-| `kompakt` | `false` | Less spacing |
-| `transparent` | `false` | No background or border |
-| `kopf` | `true` | Header with logo |
-| `kopf_zahlen` | `true` | Learning steps, rooms and rules in the header |
-| `extra` | `[]` | Your own entities shown as values in the header |
-| `vorschlaege` | `true` | Open suggestions |
-| `alle_freigeben` | `true` | "Approve all" button |
-| `verlauf` | `true` | Recently decided |
-| `verlauf_anzahl` | `5` | Entries in the history |
-| `raeume` | `true` | Show rooms |
-| `raum_auswahl` | `[]` | Only these room sensors |
-| `trend` | `true` | Heat-up trend in K/h |
-| `ventil` | `true` | Valve opening as a bar |
-| `lernschritte` | `true` | Learning steps per room |
-| `fenster` | `true` | "Window open" hint |
-| `holz` | `true` | Wood boiler assistant |
-| `holz_grenzen` | `true` | Refill thresholds and burn time |
-| `holz_verlauf` | `3` | Latest refills |
-| `anwesenheit` | `true` | Who's home |
-| `fotos` | `true` | Profile pictures |
-| `heimkommen` | `true` | Typical arrival times |
-| `erstes_licht` | `true` | Which light goes on first |
-| `licht_regeln` | `true` | Approved light rules |
-
-</details>
+Rejected suggestions don't keep coming back. Approved rules can be removed at any time. ARES only learns from **manual** changes – automations and ARES itself are ignored. While you're on holiday, ARES learns nothing.
 
 ## Installation
 
@@ -172,17 +85,120 @@ verlauf_anzahl: 5       # history entries
 2. Add `https://github.com/stefan190977/ares-smart-home` with type **Integration**
 3. Search for **ARES Smart Home**, download it and **restart** Home Assistant
 4. **Settings → Devices & services → Add integration → ARES Smart Home**
-5. Click **Configure** on the integration and set up rooms, lights and people
 
 ### Manual
 
 Copy the folder `custom_components/ares_smart_home` into your `config/custom_components/` and restart Home Assistant.
 
-**Requirements:** Home Assistant 2024.6 or newer with the recorder (enabled by default). For lights and presence you need people (`person.*`) with a device tracker, e.g. the Companion app or your Wi-Fi router.
+## Automatic setup
+
+When you add the integration, ARES looks at **every device in your home** and sorts it automatically:
+
+| ARES finds | How |
+|---|---|
+| 🌡 **Rooms** | One room per thermostat, named after its Home Assistant area |
+| 🌡 **Room sensors** | Temperature sensors in the same area (not the one built into the thermostat) |
+| 🪟 **Window contacts** / 🚪 **door contacts** | By device class (`window`, `door`, `opening`) and name |
+| 🎚 **Valve position** | Percentage sensors named valve / position / heating demand |
+| 🌤 **Outdoor temperature** | Temperature sensors named outdoor / garden / balcony / weather station |
+| 📅 **Public holidays** | The Workday integration |
+| 🌲 **Wood boiler & flow** | Temperature sensors named boiler / wood / stove / flow |
+| 💡 **Lights** · 👤 **people** · 🔊 **TTS** | All lights and light switches, all people, the first TTS service |
+
+You see a summary and can accept it with one click – or set everything up yourself. Later, **Configure → 🔍 Detect automatically** adds new rooms, lights and people without touching what you already set up.
+
+> **Tip:** Assign your devices to areas in Home Assistant. ARES then gets rooms and sensors right straight away.
+
+## The ready-made ARES dashboard
+
+A complete dashboard with two pages – **ARES hub** and **Events & knowledge** – in one line:
+
+1. **Settings → Dashboards → Add dashboard → New dashboard from scratch**, name it "ARES"
+2. Open it → **✏️ Edit** → **⋮** → **Raw configuration editor**
+3. Replace everything with:
+
+```yaml
+strategy:
+  type: custom:ares
+  # optional:
+  # hintergrund: /local/house.jpg   # background photo from your www folder
+  # stil: ha                         # use your theme colours
+```
+
+<p align="center">
+  <img src="docs/bilder/seite-ereignisse-en.png" alt="Events & knowledge" width="100%">
+</p>
+
+The events page shows a filterable timeline (heating, lights, windows, wood, presence, approvals), open suggestions, what ARES learned per room, your comfort changes, the wood boiler and all approved rules.
+
+## The ARES card
+
+The card **ships with the integration**, no extra HACS cards needed. In any dashboard: **Add card → "ARES Smart Home"**. Everything is set in the visual editor, grouped into collapsible sections.
+
+<table>
+  <tr>
+    <td width="45%" valign="top"><img src="docs/bilder/karten-editor.png" alt="Card editor"></td>
+    <td width="55%" valign="top">
+
+| Section | Settings |
+|---|---|
+| ⚙️ **General** | View, title, style, columns, accent colour, background photo, compact, no background |
+| ▭ **Header** | Logo, counters, learning progress ring, weekly report, **any extra values** (outdoor temperature, solar power, energy price …) |
+| ✅ **Suggestions** | Open suggestions, confidence, "Approve all", history |
+| 🌡️ **Rooms** | All or selected rooms, trend, valve bar, learning progress, window hint |
+| 🔥 **Wood boiler** | Thresholds, burn time, latest refills |
+| 🏠 **Lights & presence** | Profile pictures, arrival times, first light, approved rules |
+
+</td>
+  </tr>
+</table>
+
+| View | Shows |
+|---|---|
+| `zentrale` | ARES hub – full page (see top) |
+| `ereignisse` | Events & knowledge – full page |
+| `alles` | Everything in one card |
+| `vorschlaege` · `raeume` · `holz` · `licht` | Single sections, e.g. suggestions on your phone |
+
+<table>
+  <tr>
+    <td width="62%"><img src="docs/bilder/karte-ha-design.png" alt="Card in Home Assistant style"></td>
+    <td width="38%"><img src="docs/bilder/karte-vorschlaege-handy.png" alt="Suggestions on a phone"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Style "Home Assistant"</b>: follows your theme colours</sub></td>
+    <td align="center"><sub><b>Suggestions only</b>: ideal for phones</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>All card options (YAML)</b></summary>
+
+| Option | Default | Meaning |
+|---|---|---|
+| `ansicht` | `alles` | View: `zentrale`, `ereignisse`, `alles`, `vorschlaege`, `raeume`, `holz`, `licht` |
+| `titel` | ARES | Title |
+| `stil` | `champagner` | `champagner` (dark, gold) or `ha` (theme colours) |
+| `spalten` | `auto` | Columns: `auto`, `1`, `2`, `3` |
+| `akzent` | – | Accent colour, e.g. `amber`, `teal` or `#e3c98f` |
+| `hintergrund` | – | Background photo, e.g. `/local/house.jpg` |
+| `kompakt` / `transparent` | `false` | Less spacing / no background |
+| `kopf`, `kopf_zahlen`, `fortschritt`, `bericht` | `true` | Header, counters, progress ring, weekly report |
+| `extra` | `[]` | Extra entities shown in the header |
+| `vorschlaege`, `sicherheit`, `alle_freigeben`, `verlauf` | `true` | Suggestions, confidence, "Approve all", history |
+| `verlauf_anzahl` | `5` | History entries |
+| `raeume`, `trend`, `ventil`, `lernschritte`, `fenster` | `true` | Rooms and their details |
+| `raum_auswahl` | `[]` | Only these room sensors |
+| `holz`, `holz_grenzen` | `true` | Wood boiler assistant |
+| `holz_verlauf` | `3` | Latest refills |
+| `anwesenheit`, `fotos`, `heimkommen`, `erstes_licht`, `licht_regeln` | `true` | Presence, pictures, arrival times, first light, rules |
+| `ereignisse_pfad` / `zurueck_pfad` | `ereignisse` / `ares` | Page links between hub and events |
+
+</details>
 
 ## Integration settings
 
-What ARES should observe is set here: **Settings → Devices & services → ARES Smart Home → Configure**.
+**Settings → Devices & services → ARES Smart Home → Configure**
 
 <p align="center">
   <img src="docs/bilder/einstellungen.png" alt="Settings menu" width="90%">
@@ -190,57 +206,95 @@ What ARES should observe is set here: **Settings → Devices & services → ARES
 
 | Menu | What you set |
 |---|---|
-| **Rooms & thermostats** | Add, edit and remove rooms. Per room: thermostat, temperature sensor, valve opening, window contact, priority room, learning on/off |
-| **Heating & comfort learning** | Outdoor temperature, workday sensor (public holidays), after how many days a suggestion appears, maximum offset, size of the time window |
-| **Wood boiler** | Boiler and flow temperature, from which temperature the boiler counts as "full" |
-| **Lights & presence** | People and lights, time window after arriving, hit threshold, learn fixed times, tolerance, darkness by sun elevation, only switch when someone is home |
-| **Announcements** | TTS service and speaker, announce new suggestions or when wood needs adding, quiet hours |
-| **Approved light rules** | View active rules and delete them one by one |
-| **Reset learned data** | Forget single areas or everything, with a safety confirmation |
+| **🔍 Detect automatically** | Search again for new rooms, lights and people |
+| **Rooms & thermostats** | Per room: thermostat, temperature sensor, valve, window contact, priority room, learning on/off |
+| **Heating & comfort learning** | Outdoor temperature, workday sensor, comfort learning, **pre-heating** and target temperature, **open-window detection** and sensitivity |
+| **Wood boiler** | Boiler and flow temperature, "full" temperature |
+| **Lights & presence** | People and lights, arrival window, thresholds, fixed times, darkness, **holiday mode** and **presence simulation** |
+| **Announcements & weekly report** | TTS and speaker, announcements, quiet hours, **weekly report** day/time |
+| **Approved rules** | View and delete light and pre-heating rules |
+| **Reset learned data** | Forget single areas, rooms or everything |
 
 Every setting has a sensible default, so you can also just let ARES run.
 
-## Sensors & services
-
-| Sensor | Content |
-|---|---|
-| `sensor.ares_smart_home_status` | Learning / waiting for approval, number of learning steps |
-| `sensor.ares_smart_home_vorschlaege` | Number of open suggestions, list, history, active light rules |
-| `sensor.ares_smart_home_raum_<room>` | "Warm in … minutes", learned rates, comfort offsets |
-| `sensor.ares_smart_home_holz` | Wood boiler status, time left, refill thresholds |
-| `sensor.ares_smart_home_anwesenheit` | Who's home, typical arrival times, first light |
-
-You can use these sensors in your own automations and dashboards.
-
-```yaml
-# Approve or reject a suggestion
-action: ares_smart_home.freigabe
-data:
-  id: "licht|person.kid|light.hallway"   # or "alle" (all)
-  ok: true                                 # false = reject
-```
-
 ## Blueprints
 
-Ready-made automations, imported with one click:
+Ready-made automations, imported with one click. All are bilingual.
 
 | Blueprint | What it does | Import |
 |---|---|---|
-| 📱 **Approve on your phone** | Every new suggestion arrives as a phone notification with **Approve** and **Reject** buttons | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Ffreigabe_am_handy.yaml) |
-| 🔥 **Wood refill reminder** | Notifies you (and optionally announces on a speaker) when wood needs adding, with quiet hours | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fholz_nachlegen.yaml) |
+| 📱 **Approve on your phone** | Every new suggestion as a phone notification with **Approve** / **Reject** buttons | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Ffreigabe_am_handy.yaml) |
+| 🪟 **Open window alert** | Notification when ARES detects an open window, optional set-back of the thermostat | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Ffenster_offen.yaml) |
+| 🔥 **Wood refill reminder** | Notification (and optional announcement) when wood needs adding, with quiet hours | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fholz_nachlegen.yaml) |
+| 📊 **Weekly report** | The Sunday summary on your phone | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fwochenbericht.yaml) |
 
-Both need the Home Assistant Companion app on your phone.
+These need the Home Assistant Companion app on your phone.
+
+## Hardware & performance
+
+**ARES runs on the same device as Home Assistant. You don't need a second Raspberry Pi, a mini PC or any extra hardware.**
+
+ARES sounds like AI, but it's deliberately lean: no neural network, no cloud, no extra add-on. It uses simple statistics (moving averages, trend lines and pattern counting), which are fast and easy to understand.
+
+| | |
+|---|---|
+| **Minimum** | Raspberry Pi 4 (2 GB) or anything that runs Home Assistant well |
+| **CPU** | Under 10 ms every 2 minutes, even with 20 rooms on a Pi 4 |
+| **Memory** | A few megabytes at most |
+| **Storage** | A few hundred kilobytes of learned data (`.storage/ares_smart_home.*`) |
+| **SD card friendly** | Saves at most every 10 minutes, and only when something changed |
+| **Database** | Reads 5-minute statistics once per hour (wood boiler only), not every single value. ARES' own sensors exclude their large attributes from the recorder |
+
+Measured: learning one room takes 0.03 ms on a desktop (about 0.3 ms on a Pi 4), learning the wood boiler from 10 days of history about 2 ms (about 20 ms on a Pi 4).
+
+## Sensors, events & services
+
+| Sensor | Content |
+|---|---|
+| `sensor.ares_smart_home_status` | Learning / waiting for approval / holiday, learning progress, learned knowledge, weekly report, event log |
+| `sensor.ares_smart_home_vorschlaege` | Open suggestions (with confidence), history, light and pre-heating rules |
+| `sensor.ares_smart_home_raum_<room>` | Minutes until warm, learned rates, progress, open-window suspicion, comfort details |
+| `sensor.ares_smart_home_holz` | Wood boiler status, time left, thresholds |
+| `sensor.ares_smart_home_anwesenheit` | People at home, arrival times, first light |
+
+| Event | When |
+|---|---|
+| `ares_smart_home_vorschlag` | New suggestion (`id`, `titel`, `text`, `sicherheit`) |
+| `ares_smart_home_gelernt` | Suggestion approved |
+| `ares_smart_home_fenster` | Open window suspected (`raum`, `name`, `climate`, `temperatur`) |
+| `ares_smart_home_urlaub` | Holiday mode on/off |
+| `ares_smart_home_wochenbericht` | Weekly report (`titel`, `text` and the figures) |
+
+```yaml
+action: ares_smart_home.freigabe          # approve or reject
+data:
+  id: "vorheizen|wohnzimmer|werktag"      # or "alle" (all)
+  ok: true
+
+action: ares_smart_home.regel_entfernen   # remove an approved rule
+data:
+  art: vorheizen                          # ankunft | zeit | vorheizen
+  schluessel: "wohnzimmer|werktag"
+```
+
+**Diagnostics:** *Settings → Devices & services → ARES Smart Home → ⋮ → Download diagnostics* creates a file for bug reports. Names, people and texts are removed.
 
 ## Privacy
 
-Everything stays **local in your Home Assistant** (`.storage/ares_smart_home.*`). ARES sends no data, needs no account and uses no cloud. Learning data is read from your own recorder.
+Everything stays **local in your Home Assistant**. ARES sends no data, needs no account and uses no cloud. Learning data comes from your own recorder.
 
 ## FAQ
 
 <details>
+<summary><b>Do I need a second Raspberry Pi or a mini PC for ARES?</b></summary>
+
+No. ARES is an integration that runs inside Home Assistant on the same device. See [Hardware & performance](#hardware--performance).
+</details>
+
+<details>
 <summary><b>How long until ARES has learned something?</b></summary>
 
-Heat-up rates show up after one or two heating cycles. Comfort and light suggestions appear once a pattern has repeated several times (default: on 3 days, or 3 of the last 5 arrivals). You can change the thresholds under **Configure**.
+Heat-up rates show up after one or two heating cycles; a room is "well known" after about 150 learning steps (shown as a progress ring). Comfort, light and pre-heating suggestions appear once a pattern has repeated (default: 3 days, or 3 of the last 5 arrivals).
 </details>
 
 <details>
@@ -250,31 +304,26 @@ No. ARES only runs rules you have explicitly approved. Everything else stays a s
 </details>
 
 <details>
-<summary><b>Do I need a wood boiler?</b></summary>
+<summary><b>What if I'm home but my phone says I'm away?</b></summary>
 
-No, the wood boiler assistant is optional. Without a boiler sensor it's simply hidden on the card.
+As soon as someone switches a light or thermostat by hand, ARES knows someone is home: holiday mode ends right away.
 </details>
 
 <details>
-<summary><b>Can ARES tell whether I or an automation changed the thermostat?</b></summary>
+<summary><b>Do I need a wood boiler or window contacts?</b></summary>
 
-Yes. ARES only learns from manual changes, made in the app, on a dashboard or on the device itself. Your own automations and ARES itself are ignored.
+No. The wood boiler is optional, and ARES detects open windows even without contacts.
 </details>
 
 <details>
-<summary><b>I made a mistake. Can I delete what was learned?</b></summary>
+<summary><b>Can I delete what was learned?</b></summary>
 
-Yes, under **Configure → Reset learned data**, separately for heating, comfort, wood boiler, lights, or everything.
+Yes, under **Configure → Reset learned data**, for single areas, single rooms or everything.
 </details>
 
 ## Contributing
 
-Found a bug or have an idea? Feel free to open an [issue](https://github.com/stefan190977/ares-smart-home/issues). Pull requests are welcome. Run the tests with:
-
-```bash
-pip install pytest-homeassistant-custom-component
-pytest
-```
+Bug reports and ideas are welcome as [issues](https://github.com/stefan190977/ares-smart-home/issues), pull requests too – see [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under the [MIT License](LICENSE).
 
 <p align="center">
   <img src="docs/bilder/logo.png" width="72" alt=""><br>
