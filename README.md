@@ -112,7 +112,7 @@ type: custom:ares-card
 ansicht: alles          # alles | vorschlaege | raeume | holz | licht
 stil: champagner        # champagner | ha
 spalten: "2"            # auto | 1 | 2 | 3
-akzent: [227, 201, 143] # optional, RGB
+akzent: amber           # optional, Farbname oder #hex
 extra:                  # eigene Werte in der Kopfzeile
   - sensor.aussentemperatur
   - sensor.pv_leistung
@@ -130,7 +130,7 @@ verlauf_anzahl: 5
 | `ansicht` | `alles` | `alles`, `vorschlaege`, `raeume`, `holz`, `licht` |
 | `stil` | `champagner` | `champagner` oder `ha` (Theme-Farben) |
 | `spalten` | `auto` | `auto`, `1`, `2`, `3` |
-| `akzent` | – | Akzentfarbe als `[R, G, B]` |
+| `akzent` | – | Akzentfarbe, z. B. `amber`, `teal` oder `#e3c98f` |
 | `kompakt` | `false` | Weniger Abstand |
 | `transparent` | `false` | Ohne Hintergrund und Rahmen |
 | `kopf` | `true` | Kopfzeile mit Logo |

@@ -63,7 +63,7 @@ const STANDARD = {
 
 const LABEL = {
   titel: "Titel", stil: "Stil", ansicht: "Ansicht", spalten: "Spalten", kompakt: "Kompakt (weniger Abstand)", transparent: "Ohne Hintergrund",
-  akzent: "Akzentfarbe", kopf: "Kopfzeile mit ARES-Logo", kopf_zahlen: "Lernschritte, Räume und Regeln in der Kopfzeile",
+  akzent: "Akzentfarbe (leer = Stil-Farbe)", kopf: "Kopfzeile mit ARES-Logo", kopf_zahlen: "Lernschritte, Räume und Regeln in der Kopfzeile",
   extra: "Zusätzliche Werte in der Kopfzeile",
   vorschlaege: "Offene Vorschläge", alle_freigeben: "Knopf „Alle freigeben“", verlauf: "Zuletzt entschieden", verlauf_anzahl: "Einträge im Verlauf",
   raeume: "Räume anzeigen", raum_auswahl: "Nur diese Räume (leer = alle)", trend: "Aufheiz-Trend (K/h)", ventil: "Ventilöffnung als Balken",
@@ -97,7 +97,7 @@ class AresCard extends HTMLElement {
             { name: "spalten", selector: { select: { mode: "dropdown", options: [
               { value: "auto", label: "Automatisch" }, { value: "1", label: "1" }, { value: "2", label: "2" }, { value: "3", label: "3" }] } } },
           ] },
-          { name: "akzent", selector: { color_rgb: {} } },
+          { name: "akzent", selector: { ui_color: { include_none: true } } },
           { type: "grid", name: "", flatten: true, schema: [bool("kompakt"), bool("transparent")] },
         ], true),
         bereich("Kopfzeile", "mdi:page-layout-header", [
@@ -127,7 +127,7 @@ class AresCard extends HTMLElement {
     };
   }
 
-  static getStubConfig() { return { ansicht: "alles" }; }
+  static getStubConfig() { return { ansicht: "alles", stil: "champagner", spalten: "auto" }; }
 
   setConfig(config) {
     this._cfg = { ...STANDARD, ...config };
@@ -141,6 +141,7 @@ class AresCard extends HTMLElement {
     this.toggleAttribute("transparent", !!this._cfg.transparent);
     const ak = this._cfg.akzent;
     if (Array.isArray(ak) && ak.length === 3) this.style.setProperty("--a", `rgb(${ak.join(",")})`);
+    else if (typeof ak === "string" && ak && ak !== "none" && ak !== "state") this.style.setProperty("--a", ak.startsWith("#") ? ak : `var(--${ak}-color, ${ak})`);
     else this.style.removeProperty("--a");
     this._last = null;
     this._render();
