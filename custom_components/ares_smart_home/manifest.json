@@ -3,12 +3,12 @@
   "name": "ARES Smart Home",
   "codeowners": ["@stefan190977"],
   "config_flow": true,
-  "after_dependencies": ["recorder"],
+  "after_dependencies": ["recorder", "frontend", "http"],
   "dependencies": [],
   "documentation": "https://github.com/stefan190977/ares-smart-home",
   "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/stefan190977/ares-smart-home/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

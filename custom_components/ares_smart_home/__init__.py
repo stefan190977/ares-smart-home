@@ -9,7 +9,9 @@ from homeassistant.core import HomeAssistant, ServiceCall
 import homeassistant.helpers.config_validation as cv
 
 from .brain import AresBrain
-from .const import DOMAIN
+from .const import DOMAIN, VERSION
+
+CARD_URL = "/ares_smart_home/ares-card.js"
 
 PLATFORMS = [Platform.SENSOR]
 
@@ -17,7 +19,29 @@ SCHEMA_FREIGABE = vol.Schema({vol.Required("id"): cv.string, vol.Required("ok"):
 SCHEMA_REGEL = vol.Schema({vol.Required("art"): vol.In(["ankunft", "zeit"]), vol.Required("schluessel"): cv.string})
 
 
+async def _karte_registrieren(hass: HomeAssistant) -> None:
+    """Die ARES-Karte mitliefern – niemand muss sie extra installieren."""
+    if hass.data.get(f"{DOMAIN}_karte"):
+        return
+    hass.data[f"{DOMAIN}_karte"] = True
+    try:
+        from pathlib import Path
+
+        from homeassistant.components.frontend import add_extra_js_url
+        from homeassistant.components.http import StaticPathConfig
+
+        pfad = Path(__file__).parent / "www" / "ares-card.js"
+        await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(pfad), False)])
+        add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
+    except Exception as err:  # noqa: BLE001 - Karte ist optional
+        import logging
+
+        logging.getLogger(__name__).warning("ARES-Karte konnte nicht registriert werden: %s", err)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    if hass.http is not None:
+        await _karte_registrieren(hass)
     brain = AresBrain(hass, entry)
     await brain.async_start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = brain

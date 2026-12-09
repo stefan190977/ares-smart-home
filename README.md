@@ -2,7 +2,7 @@
 
 **ARES lernt dein Zuhause kennen**: wie schnell deine Räume warm werden, wann du es lieber wärmer hast, wann beim Holzkessel nachgelegt werden muss und welches Licht ihr beim Heimkommen einschaltet. Daraus macht ARES **Vorschläge**, und **nichts wird übernommen, ohne dass du zustimmst**.
 
-> Status: frühe Testversion (0.1.0), noch nicht für den Alltag gedacht.
+> Status: frühe Testversion (0.2.0), noch nicht für den Alltag gedacht.
 
 ## Was ARES lernt
 
@@ -42,7 +42,39 @@ data:
   ok: true                               # false = ablehnen
 ```
 
-Eine eigene ARES-Karte mit Freigabe-Knöpfen folgt.
+## ARES-Karte
+
+Die Karte wird mit der Integration automatisch mitgeliefert, du brauchst keine weiteren HACS-Karten. Im Dashboard: **Karte hinzufügen → „ARES Smart Home“**.
+
+```yaml
+type: custom:ares-card
+ansicht: alles        # alles | vorschlaege | raeume | holz | licht | anlage
+stil: champagner      # champagner | ha (Farben deines Themes)
+```
+
+Vorschläge lassen sich direkt auf der Karte freigeben oder ablehnen.
+
+### Heizungsanlage als animiertes Schema
+
+Stell dir deine Anlage aus Bausteinen zusammen. Flammen, Pumpen und Wasserfluss bewegen sich, solange die Anlage läuft:
+
+```yaml
+type: custom:ares-card
+ansicht: anlage
+anlage:
+  - typ: holzkessel
+    temperatur: sensor.kessel_temperatur
+  - typ: laddomat
+  - typ: gastherme
+    laeuft: binary_sensor.gastherme_brenner   # optional
+  - typ: pumpe
+    temperatur: sensor.vorlauf
+  - typ: heizkoerper
+  - typ: warmwasser
+    temperatur: sensor.warmwasser
+```
+
+Bausteine: `holzkessel`, `gastherme`, `waermepumpe`, `laddomat`, `pumpe`, `puffer`, `heizkoerper`, `fussboden`, `warmwasser`.
 
 ## Datenschutz
 

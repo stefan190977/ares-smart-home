@@ -1,7 +1,7 @@
 """Konstanten für ARES Smart Home."""
 DOMAIN = "ares_smart_home"
 NAME = "ARES Smart Home"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 STORE_VERSION = 1
 
 # Konfiguration (Optionen)
