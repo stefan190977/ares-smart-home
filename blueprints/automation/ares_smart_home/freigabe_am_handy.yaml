@@ -8,7 +8,7 @@ blueprint:
   source_url: https://github.com/stefan190977/ares-smart-home/blob/main/blueprints/automation/ares_smart_home/freigabe_am_handy.yaml
   author: ARES Smart Home
   homeassistant:
-    min_version: "2024.6.0"
+    min_version: "2024.10.0"
   input:
     handy:
       name: Handy / Phone

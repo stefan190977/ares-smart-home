@@ -3,7 +3,7 @@
  * Fully configurable in the visual editor. German and English, following the Home Assistant language.
  * No other HACS cards needed.
  */
-const ARES_VERSION = "0.4.0";
+const ARES_VERSION = "1.0.0-beta.1";
 const E = (id) => `sensor.ares_smart_home_${id}`;
 
 /* ------------------------------------------------------------------ Texte / texts */

@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge" alt="HACS Custom"></a>
-  <img src="https://img.shields.io/badge/Home%20Assistant-2024.6%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2024.6+">
-  <img src="https://img.shields.io/github/v/release/stefan190977/ares-smart-home?style=for-the-badge&color=d4b478&label=Version" alt="Version">
+  <img src="https://img.shields.io/badge/Home%20Assistant-2024.10%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2024.10+">
+  <a href="https://github.com/stefan190977/ares-smart-home/releases"><img src="https://img.shields.io/badge/Version-1.0%20Beta-d4b478?style=for-the-badge" alt="Version 1.0 Beta"></a>
   <a href="https://github.com/stefan190977/ares-smart-home/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/stefan190977/ares-smart-home/validate.yml?style=for-the-badge&label=Checks" alt="Checks"></a>
   <img src="https://img.shields.io/badge/License-MIT-5a8f3c?style=for-the-badge" alt="MIT">
 </p>
@@ -79,16 +79,62 @@ Rejected suggestions don't keep coming back. Approved rules can be removed at an
 
 ## Installation
 
-### Via HACS (recommended)
+You need Home Assistant **2024.10 or newer** and [HACS](https://hacs.xyz). It takes about 5 minutes.
+
+### Step 1 – Download ARES with HACS
+
+Click the button – it opens HACS in your own Home Assistant with ARES already selected:
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stefan190977&repository=ares-smart-home&category=integration)
+
+Then click **Download** (bottom right) and confirm.
+
+<details>
+<summary>Button doesn't work? Add it by hand</summary>
 
 1. Open **HACS** → **⋮** in the top right → **Custom repositories**
-2. Add `https://github.com/stefan190977/ares-smart-home` with type **Integration**
-3. Search for **ARES Smart Home**, download it and **restart** Home Assistant
-4. **Settings → Devices & services → Add integration → ARES Smart Home**
+2. Repository: `https://github.com/stefan190977/ares-smart-home`, type: **Integration** → **Add**
+3. Search for **ARES Smart Home** in HACS → **Download**
+</details>
 
-### Manual
+### Step 2 – Restart Home Assistant
 
-Copy the folder `custom_components/ares_smart_home` into your `config/custom_components/` and restart Home Assistant.
+**Settings → System → ⏻ (top right) → Restart Home Assistant**. ARES is only loaded after a restart.
+
+### Step 3 – Add ARES
+
+[![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ares_smart_home)
+
+Or: **Settings → Devices & services → Add integration → ARES Smart Home**. ARES now looks at your devices and shows what it found ([Automatic setup](#automatic-setup)). Click **Submit** – done.
+
+### Step 4 – Add the dashboard *(optional, recommended)*
+
+See [The ready-made ARES dashboard](#the-ready-made-ares-dashboard) – one line of YAML.
+
+### Step 5 – Get suggestions on your phone *(optional)*
+
+Import the blueprint [Approve on your phone](#blueprints) and pick your phone.
+
+### Manual installation (without HACS)
+
+Download the [latest release](https://github.com/stefan190977/ares-smart-home/releases), copy the folder `custom_components/ares_smart_home` into `config/custom_components/` on your Home Assistant and restart.
+
+### Updating & uninstalling
+
+- **Update:** HACS shows a new version automatically → **Update** → restart.
+- **Uninstall:** **Settings → Devices & services → ARES Smart Home → ⋮ → Delete**, then remove it in HACS and restart. Learned data is removed with it.
+
+### Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| ARES doesn't appear in "Add integration" | Restart Home Assistant after downloading, then refresh the browser (Ctrl+F5) |
+| Card or dashboard shows "Custom element doesn't exist" | Refresh the browser (Ctrl+F5); on the phone app: **Settings → Companion app → Debugging → Reset frontend cache** |
+| Dashboard shows an error right after a restart | ARES is still loading – wait a moment and refresh |
+| No rooms found | Assign your thermostats to areas in Home Assistant, then **Configure → 🔍 Detect automatically** |
+| Someone at home is shown as away | Their phone isn't seen on Wi-Fi (guest network, rotating private Wi-Fi address). The Home Assistant Companion app is the most reliable presence source |
+| No suggestions yet | ARES needs a few days of normal use – see the [FAQ](#faq) |
+| Anything else | Open an [issue](https://github.com/stefan190977/ares-smart-home/issues) and attach the diagnostics file (**⋮ → Download diagnostics**) |
 
 ## Automatic setup
 

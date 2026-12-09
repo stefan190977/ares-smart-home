@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0 Beta 1 – 2026-12-09
+First public beta. Everything from 0.4.0, plus one-click install buttons, troubleshooting guide and Home Assistant 2024.10 as minimum.
+*Erste öffentliche Beta. Alles aus 0.4.0, dazu Ein-Klick-Installation, Hilfe bei Problemen und Home Assistant 2024.10 als Mindestversion.*
+
 ## 0.4.0 – 2026-12-09
 
 ### New / Neu
