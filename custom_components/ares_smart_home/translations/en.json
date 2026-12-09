@@ -1,0 +1,121 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up ARES Smart Home",
+        "description": "ARES learns your home. Add rooms, wood boiler, lights and persons afterwards via “Configure”.",
+        "data": {
+          "outdoor_sensor": "Outdoor temperature",
+          "workday_sensor": "Workday sensor (optional)"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "ARES is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ARES Smart Home",
+        "menu_options": {
+          "raum_neu": "Add room",
+          "raum_weg": "Remove room",
+          "allgemein": "Outdoor temperature & workdays",
+          "holz": "Wood boiler (optional)",
+          "licht": "Lights & presence",
+          "fertig": "Save"
+        }
+      },
+      "raum_neu": {
+        "title": "Add room",
+        "description": "Only the thermostat is required.",
+        "data": {
+          "name": "Room name",
+          "climate": "Thermostat",
+          "temperature_sensor": "Room temperature sensor (optional)",
+          "valve_sensor": "Valve opening % (optional)",
+          "window_sensor": "Window contact (optional)"
+        }
+      },
+      "raum_weg": {
+        "title": "Remove room",
+        "data": {
+          "raeume": "Rooms"
+        }
+      },
+      "allgemein": {
+        "title": "General",
+        "data": {
+          "outdoor_sensor": "Outdoor temperature",
+          "workday_sensor": "Workday sensor"
+        }
+      },
+      "holz": {
+        "title": "Wood boiler",
+        "description": "Only if you heat with wood.",
+        "data": {
+          "boiler_sensor": "Boiler temperature",
+          "flow_sensor": "Flow temperature"
+        }
+      },
+      "licht": {
+        "title": "Lights & presence",
+        "description": "ARES watches which lights you switch on when coming home and at which times, and makes suggestions. Nothing happens without your approval.",
+        "data": {
+          "persons": "Persons",
+          "lights": "Lights"
+        }
+      }
+    },
+    "error": {
+      "raum_doppelt": "This room already exists."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status"
+      },
+      "vorschlaege": {
+        "name": "Suggestions"
+      },
+      "holz": {
+        "name": "Wood assistant"
+      },
+      "anwesenheit": {
+        "name": "At home"
+      }
+    }
+  },
+  "services": {
+    "freigabe": {
+      "name": "Approve/reject suggestion",
+      "description": "Apply or reject a learned suggestion.",
+      "fields": {
+        "id": {
+          "name": "Suggestion ID",
+          "description": "ID from the suggestions sensor (or “alle”)."
+        },
+        "ok": {
+          "name": "Approve",
+          "description": "On = apply, off = reject."
+        }
+      }
+    },
+    "regel_entfernen": {
+      "name": "Remove light rule",
+      "description": "Delete an approved light rule.",
+      "fields": {
+        "art": {
+          "name": "Type",
+          "description": "ankunft or zeit"
+        },
+        "schluessel": {
+          "name": "Key",
+          "description": "Rule key"
+        }
+      }
+    }
+  }
+}

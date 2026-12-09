@@ -1,0 +1,121 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ARES Smart Home einrichten",
+        "description": "ARES lernt dein Zuhause kennen. Räume, Holzkessel, Licht und Personen fügst du danach unter „Konfigurieren“ hinzu.",
+        "data": {
+          "outdoor_sensor": "Außentemperatur",
+          "workday_sensor": "Arbeitstag-Sensor (optional)"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "ARES ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ARES Smart Home",
+        "menu_options": {
+          "raum_neu": "Raum hinzufügen",
+          "raum_weg": "Raum entfernen",
+          "allgemein": "Außentemperatur & Arbeitstage",
+          "holz": "Holzkessel (optional)",
+          "licht": "Licht & Anwesenheit",
+          "fertig": "Speichern"
+        }
+      },
+      "raum_neu": {
+        "title": "Raum hinzufügen",
+        "description": "Pflicht ist nur das Thermostat. Eigener Raumfühler, Ventilöffnung und Fenster machen das Lernen genauer.",
+        "data": {
+          "name": "Name des Raums",
+          "climate": "Thermostat",
+          "temperature_sensor": "Raumtemperatur-Fühler (optional)",
+          "valve_sensor": "Ventilöffnung in % (optional)",
+          "window_sensor": "Fensterkontakt (optional)"
+        }
+      },
+      "raum_weg": {
+        "title": "Raum entfernen",
+        "data": {
+          "raeume": "Räume"
+        }
+      },
+      "allgemein": {
+        "title": "Allgemein",
+        "data": {
+          "outdoor_sensor": "Außentemperatur",
+          "workday_sensor": "Arbeitstag-Sensor"
+        }
+      },
+      "holz": {
+        "title": "Holzkessel",
+        "description": "Nur ausfüllen, wenn du mit Holz heizt. ARES lernt dann, wann nachgelegt werden muss.",
+        "data": {
+          "boiler_sensor": "Kesseltemperatur",
+          "flow_sensor": "Vorlauftemperatur"
+        }
+      },
+      "licht": {
+        "title": "Licht & Anwesenheit",
+        "description": "ARES beobachtet, welche Lichter ihr beim Heimkommen und zu welchen Uhrzeiten einschaltet, und macht daraus Vorschläge. Nichts passiert ohne deine Freigabe.",
+        "data": {
+          "persons": "Personen",
+          "lights": "Lichter"
+        }
+      }
+    },
+    "error": {
+      "raum_doppelt": "Diesen Raum gibt es schon."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status"
+      },
+      "vorschlaege": {
+        "name": "Vorschläge"
+      },
+      "holz": {
+        "name": "Holz-Assistent"
+      },
+      "anwesenheit": {
+        "name": "Zu Hause"
+      }
+    }
+  },
+  "services": {
+    "freigabe": {
+      "name": "Vorschlag freigeben/ablehnen",
+      "description": "Einen gelernten Vorschlag übernehmen oder ablehnen.",
+      "fields": {
+        "id": {
+          "name": "Vorschlag-ID",
+          "description": "ID aus sensor.ares_smart_home_vorschlage (oder „alle“)."
+        },
+        "ok": {
+          "name": "Freigeben",
+          "description": "An = übernehmen, aus = ablehnen."
+        }
+      }
+    },
+    "regel_entfernen": {
+      "name": "Licht-Regel entfernen",
+      "description": "Eine freigegebene Licht-Regel wieder löschen.",
+      "fields": {
+        "art": {
+          "name": "Art",
+          "description": "ankunft oder zeit"
+        },
+        "schluessel": {
+          "name": "Schlüssel",
+          "description": "Schlüssel der Regel"
+        }
+      }
+    }
+  }
+}

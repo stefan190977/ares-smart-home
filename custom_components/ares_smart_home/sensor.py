@@ -1,0 +1,152 @@
+"""Sensoren von ARES Smart Home."""
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfTime
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .brain import AresBrain
+from .const import CONF_BOILER, CONF_PERSONS, CONF_ROOM_ID, CONF_ROOM_NAME, DOMAIN, NAME, SIGNAL_UPDATE, VERSION
+from .engine import licht
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
+    brain: AresBrain = hass.data[DOMAIN][entry.entry_id]
+    ents: list[SensorEntity] = [AresStatus(brain), AresVorschlaege(brain)]
+    ents += [AresRaum(brain, r[CONF_ROOM_ID], r.get(CONF_ROOM_NAME, r[CONF_ROOM_ID])) for r in brain.rooms]
+    if brain.opt.get(CONF_BOILER):
+        ents.append(AresHolz(brain))
+    if brain.opt.get(CONF_PERSONS):
+        ents.append(AresAnwesenheit(brain))
+    add(ents)
+
+
+class _Base(SensorEntity):
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+
+    def __init__(self, brain: AresBrain, key: str) -> None:
+        self.brain = brain
+        self._attr_unique_id = f"{brain.entry.entry_id}_{key}"
+        self.entity_id = f"sensor.ares_smart_home_{key}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, brain.entry.entry_id)}, name=NAME,
+                                            manufacturer="ARES Smart Home", model="Lern-Zentrale", sw_version=VERSION)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, f"{SIGNAL_UPDATE}_{self.brain.entry.entry_id}", self._upd))
+
+    @callback
+    def _upd(self) -> None:
+        self.async_write_ha_state()
+
+
+class AresStatus(_Base):
+    _attr_translation_key = "status"
+    _attr_icon = "mdi:atom"
+
+    def __init__(self, brain: AresBrain) -> None:
+        super().__init__(brain, "status")
+
+    @property
+    def native_value(self) -> str:
+        n = len(self.brain.vorschlaege.offen)
+        return "wartet auf freigabe" if n else "lernt"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        b = self.brain
+        return {
+            "raeume": len(b.rooms),
+            "lernschritte": sum(s.get("lernschritte", 0) for s in b.raum_status.values()),
+            "offene_vorschlaege": len(b.vorschlaege.offen),
+            "licht_regeln": sum(len(v) for v in b.data.get("regeln", {}).get("ankunft", {}).values())
+            + len(b.data.get("regeln", {}).get("zeit", {})),
+            "komfort_verlauf": list(reversed(b.data.get("komfort_verlauf", [])[-8:])),
+        }
+
+
+class AresVorschlaege(_Base):
+    _attr_translation_key = "vorschlaege"
+    _attr_icon = "mdi:check-decagram"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, brain: AresBrain) -> None:
+        super().__init__(brain, "vorschlaege")
+
+    @property
+    def native_value(self) -> int:
+        return len(self.brain.vorschlaege.offen)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        v = self.brain.vorschlaege
+        regeln = self.brain.data.get("regeln", {})
+        return {
+            "offen": [x.as_dict() for x in v.offen.values()],
+            "verlauf": list(reversed(v.verlauf[-15:])),
+            "regeln_ankunft": [{"person": p, "licht": li, "schluessel": f"{p}|{li}"}
+                               for p, ls in regeln.get("ankunft", {}).items() for li in ls],
+            "regeln_zeit": [{"licht": k.split("|")[0], "art": k.split("|")[1], "uhrzeit": licht.hhmm(m),
+                             "schluessel": k} for k, m in regeln.get("zeit", {}).items()],
+        }
+
+
+class AresRaum(_Base):
+    _attr_icon = "mdi:radiator"
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+
+    def __init__(self, brain: AresBrain, rid: str, name: str) -> None:
+        super().__init__(brain, f"raum_{rid}")
+        self.rid = rid
+        self._attr_name = f"{name} warm in"
+
+    @property
+    def native_value(self) -> int | None:
+        return self.brain.raum_status.get(self.rid, {}).get("warm_in_min")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        s = dict(self.brain.raum_status.get(self.rid, {}))
+        komf = self.brain.data.get("komfort", {}).get(self.rid, {})
+        s["komfort_zuschlaege"] = {k: v.get("offset") for k, v in komf.items() if v.get("offset")}
+        s["komfort_gemerkt"] = {k: len(v.get("log", {})) for k, v in komf.items() if v.get("log")}
+        return s
+
+
+class AresHolz(_Base):
+    _attr_translation_key = "holz"
+    _attr_icon = "mdi:fire"
+
+    def __init__(self, brain: AresBrain) -> None:
+        super().__init__(brain, "holz")
+
+    @property
+    def native_value(self) -> str | None:
+        return self.brain.holz_status.get("status")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {k: v for k, v in self.brain.holz_status.items() if k != "status"}
+
+
+class AresAnwesenheit(_Base):
+    _attr_translation_key = "anwesenheit"
+    _attr_icon = "mdi:home-account"
+
+    def __init__(self, brain: AresBrain) -> None:
+        super().__init__(brain, "anwesenheit")
+
+    @property
+    def native_value(self) -> int:
+        return sum(1 for p in self.brain.anwesenheit().values() if p["zu_hause"])
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"personen": self.brain.anwesenheit()}
