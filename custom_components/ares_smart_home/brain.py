@@ -15,9 +15,12 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    ARRIVAL_WINDOW_MIN, CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS,
+    CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS,
     CONF_ROOM_ID, CONF_ROOM_NAME, CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY,
-    DARK_ELEVATION, DOMAIN, EVENT_LEARNED, EVENT_PROPOSAL, SIGNAL_UPDATE, STORE_VERSION,
+    DEFAULTS, DOMAIN, EVENT_LEARNED, EVENT_PROPOSAL, OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG,
+    OPT_DUNKEL, OPT_HOLZ_VOLL, OPT_KOMFORT_AN, OPT_KOMFORT_BLOCK, OPT_KOMFORT_MAX, OPT_KOMFORT_TAGE, OPT_LICHT_AN,
+    OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_NUR_JEMAND, OPT_PLAYER, OPT_ROOM_LEARN, OPT_RUHE_BIS, OPT_RUHE_VON,
+    OPT_TTS, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL, SIGNAL_UPDATE, STORE_VERSION,
 )
 from .engine import heizung, holz, komfort, licht
 from .engine.vorschlaege import Vorschlaege, Vorschlag
@@ -48,6 +51,11 @@ class AresBrain:
     @property
     def opt(self) -> dict:
         return {**self.entry.data, **self.entry.options}
+
+    def p(self, key: str) -> Any:
+        """Einstellung mit Standardwert."""
+        v = self.opt.get(key)
+        return DEFAULTS.get(key) if v is None else v
 
     @property
     def rooms(self) -> list[dict]:
@@ -136,7 +144,7 @@ class AresBrain:
         if s is None:
             return True
         el = s.attributes.get("elevation")
-        return el is None or float(el) < DARK_ELEVATION
+        return el is None or float(el) < float(self.p(OPT_DUNKEL))
 
     def _ctx(self) -> Context:
         c = Context()
@@ -158,7 +166,42 @@ class AresBrain:
         if self.vorschlaege.neu(v):
             self.hass.bus.async_fire(EVENT_PROPOSAL, {"id": v.id, "quelle": v.quelle, "titel": v.titel, "text": v.text})
             _LOGGER.info("Neuer Vorschlag: %s", v.titel)
+            if self.p(OPT_ANSAGE_VORSCHLAG):
+                self._ansage(f"ARES hat etwas gelernt. {v.titel}. Bitte auf dem Tablet freigeben oder ablehnen.")
             self._dirty()
+
+    def _ruhezeit(self) -> bool:
+        jetzt = dt_util.now().strftime("%H:%M:%S")
+        von, bis = str(self.p(OPT_RUHE_VON)), str(self.p(OPT_RUHE_BIS))
+        return (von <= jetzt or jetzt < bis) if von > bis else (von <= jetzt < bis)
+
+    def _ansage(self, text: str) -> None:
+        tts, player = self.opt.get(OPT_TTS), self.opt.get(OPT_PLAYER)
+        if not tts or not player or self._ruhezeit():
+            return
+        self.hass.async_create_task(self.hass.services.async_call(
+            "tts", "speak", {"entity_id": tts, "media_player_entity_id": player, "message": text},
+            context=self._ctx()))
+
+    async def async_vergessen(self, was: str) -> None:
+        """Gelerntes zurücksetzen: 'alles', 'komfort', 'licht', 'holz' oder 'raum:<id>'."""
+        d = self.data
+        if was in ("alles", "komfort"):
+            d["komfort"] = {}
+        if was in ("alles", "licht"):
+            d["lichter"], d["regeln"] = {}, {"ankunft": {}, "zeit": {}}
+            for pd in d["personen"].values():
+                pd.pop("ankuenfte", None)
+        if was in ("alles", "holz"):
+            d["holz"] = {"events": [], "burns": []}
+        if was == "alles":
+            d["raeume"], d["personen"] = {}, {}
+            self.vorschlaege = Vorschlaege()
+        if was.startswith("raum:"):
+            d["raeume"].pop(was[5:], None)
+            d["komfort"].pop(was[5:], None)
+        await self._save()
+        self._dirty()
 
     # ------------------------------------------------------------------ Freigabe
     async def async_freigabe(self, vid: str, ok: bool) -> bool:
@@ -223,7 +266,7 @@ class AresBrain:
             rd = self.data["raeume"].setdefault(rid, {})
             w = heizung.RaumWissen.from_dict(rd.get("lernen"))
             fenster = r.get(CONF_WINDOW) and (s := self.hass.states.get(r[CONF_WINDOW])) and s.state == STATE_ON
-            if not fenster and heizung.lerne(w, ventil, trend, vorlauf, ist, aussen):
+            if not fenster and r.get(OPT_ROOM_LEARN, True) and heizung.lerne(w, ventil, trend, vorlauf, ist, aussen):
                 rd["lernen"] = w.as_dict()
                 self._save_pending = True
             aktiv = heizung.RaumWissen.from_dict(rd.get("aktiv") or rd.get("lernen"))
@@ -288,7 +331,7 @@ class AresBrain:
         rid = r[CONF_ROOM_ID]
         jetzt = dt_util.now()
         frei = self._frei(jetzt)
-        key = komfort.slot_key(frei, jetzt.hour)
+        key = komfort.slot_key(frei, jetzt.hour, int(self.p(OPT_KOMFORT_BLOCK)))
         slot = self.data["komfort"].setdefault(rid, {}).setdefault(key, {"offset": 0.0, "log": {}})
         if new.context.id in self._eigene:
             return  # unsere eigene Anpassung
@@ -301,9 +344,12 @@ class AresBrain:
                     "climate", "set_temperature", {"entity_id": new.entity_id, "temperature": neu_t + off},
                     context=self._ctx()))
             return
+        if not self.p(OPT_KOMFORT_AN):
+            return
         basis = self._basis_soll.get(rid, alt_t)
         delta = neu_t - basis
-        neu = komfort.lerne(slot, delta, jetzt.date().isoformat())
+        noetig = int(self.p(OPT_KOMFORT_TAGE))
+        neu = komfort.lerne(slot, delta, jetzt.date().isoformat(), noetig, float(self.p(OPT_KOMFORT_MAX)))
         name = r.get(CONF_ROOM_NAME, rid)
         self.data.setdefault("komfort_verlauf", []).append(
             f"{jetzt.strftime('%d.%m. %H:%M')} {name} von Hand auf {neu_t:.1f} °C")
@@ -314,9 +360,9 @@ class AresBrain:
             self._vorschlag(Vorschlag(
                 id=f"komfort|{rid}|{key}", quelle="komfort",
                 titel=f"{name} {wann}: {'wärmer' if neu > 0 else 'kühler'} ({neu:+.1f} °C)".replace(".", ","),
-                text=f"Du hast im {name} {wann} an {komfort.NOETIG} Tagen von Hand "
+                text=f"Du hast im {name} {wann} an {noetig} Tagen von Hand "
                      f"{'höher' if neu > 0 else 'tiefer'} gestellt. Vorschlag: dort künftig {neu:+.1f} °C.",
-                details=[f"Korrekturen: {', '.join(f'{x:+.1f}' for x in list(slot['log'].values())[-komfort.NOETIG:])} °C"],
+                details=[f"Korrekturen: {', '.join(f'{x:+.1f}' for x in list(slot['log'].values())[-noetig:])} °C"],
                 daten={"raum": rid, "slot": key, "offset": neu}))
         self._dirty()
 
@@ -355,12 +401,14 @@ class AresBrain:
         tag = jetzt.date().isoformat()
         lid = new.entity_id
         dunkel = self._dunkel()
-        if dunkel:
+        if not self.p(OPT_LICHT_AN):
+            return
+        if dunkel and self.p(OPT_ZEIT_AN):
             licht.zeit_merken(self.data["lichter"].setdefault(lid, {}), tag, jetzt.hour * 60 + jetzt.minute,
                               self._frei(jetzt))
             self._zeit_vorschlag(lid, jetzt)
         for pid, t in list(self._ankunft.items()):
-            if jetzt - t <= timedelta(minutes=ARRIVAL_WINDOW_MIN) and dunkel:
+            if jetzt - t <= timedelta(minutes=int(self.p(OPT_LICHT_FENSTER))) and dunkel:
                 pd = self.data["personen"].setdefault(pid, {})
                 licht.ankunft_merken(pd, f"{tag}T{t.strftime('%H:%M')}", [lid])
                 self._ankunft_vorschlag(pid, pd)
@@ -373,7 +421,7 @@ class AresBrain:
     def _ankunft_vorschlag(self, pid: str, pd: dict) -> None:
         schon = set(self.data["regeln"]["ankunft"].get(pid, []))
         abg = {k.split("|", 2)[2] for k in self.vorschlaege.abgelehnt if k.startswith(f"licht|{pid}|")}
-        for li, n in licht.ankunft_vorschlaege(pd, abg | schon):
+        for li, n in licht.ankunft_vorschlaege(pd, abg | schon, min_treffer=int(self.p(OPT_LICHT_TREFFER))):
             pn, ln = self._name(pid), self._name(li)
             self._vorschlag(Vorschlag(
                 id=f"licht|{pid}|{li}", quelle="licht",
@@ -385,7 +433,7 @@ class AresBrain:
     def _zeit_vorschlag(self, lid: str, jetzt: datetime) -> None:
         frei = self._frei(jetzt)
         art = "frei" if frei else "werktag"
-        m = licht.zeit_muster(self.data["lichter"].get(lid, {}), frei)
+        m = licht.zeit_muster(self.data["lichter"].get(lid, {}), frei, int(self.p(OPT_ZEIT_TAGE)), int(self.p(OPT_ZEIT_TOL)))
         if m is None or self.data["regeln"]["zeit"].get(f"{lid}|{art}") == m:
             return
         ln = self._name(lid)
@@ -407,7 +455,7 @@ class AresBrain:
         art = "frei" if self._frei(jetzt) else "werktag"
         m = jetzt.hour * 60 + jetzt.minute
         jemand = any((s := self.hass.states.get(p)) and s.state == STATE_HOME for p in self.opt.get(CONF_PERSONS, [])) \
-            or not self.opt.get(CONF_PERSONS)
+            or not self.opt.get(CONF_PERSONS) or not self.p(OPT_NUR_JEMAND)
         if not jemand or not self._dunkel():
             return
         an = [k.split("|")[0] for k, v in regeln.items() if k.endswith(f"|{art}") and v == m]
@@ -490,8 +538,11 @@ class AresBrain:
         tv.add(now, v)
         kt, vt = tk.k_pro_h(now), tv.k_pro_h(now)
         hd = self.data["holz"]
-        w = hd.get("aktiv") or {"k_grenze": holz.DEF_K_GRENZE, "v_grenze": holz.DEF_V_GRENZE, "k_voll": holz.DEF_K_VOLL}
+        w = dict(hd.get("aktiv") or {"k_grenze": holz.DEF_K_GRENZE, "v_grenze": holz.DEF_V_GRENZE})
+        w["k_voll"] = float(self.p(OPT_HOLZ_VOLL))
         status, rest, text = holz.bewerten(k, v, kt, vt, w)
+        if status == "nachlegen" and self.holz_status.get("status") not in (None, "nachlegen") and self.p(OPT_ANSAGE_HOLZ):
+            self._ansage("Hinweis von ARES: Der Holzkessel braucht Holz. Bitte jetzt nachlegen.")
         bd = holz.brenndauer_fuer(w, a)
         self.holz_status = {
             "status": status, "text": text, "restzeit_min": None if rest is None else int(round(rest * 60)),

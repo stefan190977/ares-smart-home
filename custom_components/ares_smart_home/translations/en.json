@@ -18,13 +18,25 @@
     "step": {
       "init": {
         "title": "ARES Smart Home",
+        "description": "What would you like to configure?",
+        "menu_options": {
+          "raeume": "Rooms & thermostats",
+          "heizung": "Heating & comfort learning",
+          "holz": "Wood boiler",
+          "licht": "Lights & presence",
+          "ansagen": "Announcements",
+          "regeln": "Approved light rules",
+          "wissen": "Reset learned data",
+          "fertig": "Save & close"
+        }
+      },
+      "raeume": {
+        "title": "Rooms & thermostats",
         "menu_options": {
           "raum_neu": "Add room",
+          "raum_waehlen": "Edit room",
           "raum_weg": "Remove room",
-          "allgemein": "Outdoor temperature & workdays",
-          "holz": "Wood boiler (optional)",
-          "licht": "Lights & presence",
-          "fertig": "Save"
+          "init": "← Back"
         }
       },
       "raum_neu": {
@@ -33,9 +45,29 @@
         "data": {
           "name": "Room name",
           "climate": "Thermostat",
-          "temperature_sensor": "Room temperature sensor (optional)",
-          "valve_sensor": "Valve opening % (optional)",
-          "window_sensor": "Window contact (optional)"
+          "temperature_sensor": "Room temperature sensor",
+          "valve_sensor": "Valve opening %",
+          "window_sensor": "Window contact",
+          "vorrang": "Priority room",
+          "lernen": "Learn in this room"
+        }
+      },
+      "raum_waehlen": {
+        "title": "Edit room",
+        "data": {
+          "raum": "Which room?"
+        }
+      },
+      "raum_bearbeiten": {
+        "title": "Edit {raum}",
+        "data": {
+          "name": "Room name",
+          "climate": "Thermostat",
+          "temperature_sensor": "Room temperature sensor",
+          "valve_sensor": "Valve opening %",
+          "window_sensor": "Window contact",
+          "vorrang": "Priority room",
+          "lernen": "Learn in this room"
         }
       },
       "raum_weg": {
@@ -44,27 +76,64 @@
           "raeume": "Rooms"
         }
       },
-      "allgemein": {
-        "title": "General",
+      "heizung": {
+        "title": "Heating & comfort",
         "data": {
           "outdoor_sensor": "Outdoor temperature",
-          "workday_sensor": "Workday sensor"
+          "workday_sensor": "Workday sensor",
+          "komfort_an": "Comfort learning enabled",
+          "komfort_tage": "Suggest after days",
+          "komfort_max": "Max offset",
+          "komfort_block_h": "Time window"
         }
       },
       "holz": {
         "title": "Wood boiler",
-        "description": "Only if you heat with wood.",
         "data": {
           "boiler_sensor": "Boiler temperature",
-          "flow_sensor": "Flow temperature"
+          "flow_sensor": "Flow temperature",
+          "holz_kessel_voll": "Boiler full from"
         }
       },
       "licht": {
         "title": "Lights & presence",
-        "description": "ARES watches which lights you switch on when coming home and at which times, and makes suggestions. Nothing happens without your approval.",
         "data": {
           "persons": "Persons",
-          "lights": "Lights"
+          "lights": "Lights & switches",
+          "licht_lernen": "Light learning enabled",
+          "licht_heimkommen_min": "Count lights up to … after arriving",
+          "licht_treffer": "Suggest when in this many of the last 5 arrivals",
+          "zeit_lernen": "Learn fixed times",
+          "zeit_tage": "Time suggestion after days",
+          "zeit_toleranz": "Time tolerance ±",
+          "dunkel_sonne": "Dark when sun elevation below",
+          "nur_wenn_jemand_da": "Only switch on when someone is home"
+        }
+      },
+      "ansagen": {
+        "title": "Announcements",
+        "data": {
+          "tts_entity": "TTS service",
+          "media_player": "Speaker",
+          "ansage_vorschlag": "Announce new suggestions",
+          "ansage_holz": "Announce when wood must be added",
+          "ruhe_von": "Quiet time from",
+          "ruhe_bis": "Quiet time until"
+        }
+      },
+      "regeln": {
+        "title": "Approved light rules",
+        "description": "{anzahl} rules active. Selected rules are deleted on save.",
+        "data": {
+          "loeschen": "Delete"
+        }
+      },
+      "wissen": {
+        "title": "Reset learned data",
+        "description": "Warning: learned data will be lost.",
+        "data": {
+          "was": "What to reset?",
+          "sicher": "Yes, really reset"
         }
       }
     },

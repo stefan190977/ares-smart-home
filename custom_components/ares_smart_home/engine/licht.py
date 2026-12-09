@@ -32,17 +32,18 @@ def ankunft_merken(person_daten: dict, tag: str, lichter: list[str]) -> None:
     del log[:-20]
 
 
-def ankunft_vorschlaege(person_daten: dict, abgelehnt: set[str] | None = None) -> list[tuple[str, int]]:
+def ankunft_vorschlaege(person_daten: dict, abgelehnt: set[str] | None = None,
+                        fenster: int = FENSTER, min_treffer: int = MIN_TREFFER) -> list[tuple[str, int]]:
     """Lichter, die bei genug der letzten Heimkünfte dabei waren: [(licht, treffer)]."""
     abgelehnt = abgelehnt or set()
-    letzte = person_daten.get("ankuenfte", [])[-FENSTER:]
-    if len(letzte) < MIN_TREFFER:
+    letzte = person_daten.get("ankuenfte", [])[-fenster:]
+    if len(letzte) < min_treffer:
         return []
     zaehl: dict[str, int] = {}
     for a in letzte:
         for li in set(a["lichter"]):
             zaehl[li] = zaehl.get(li, 0) + 1
-    return sorted(((li, n) for li, n in zaehl.items() if n >= MIN_TREFFER and li not in abgelehnt),
+    return sorted(((li, n) for li, n in zaehl.items() if n >= min_treffer and li not in abgelehnt),
                   key=lambda x: -x[1])
 
 
@@ -63,15 +64,15 @@ def zeit_merken(licht_daten: dict, tag: str, minute: int, frei: bool) -> None:
         log.pop(d, None)
 
 
-def zeit_muster(licht_daten: dict, frei: bool) -> int | None:
+def zeit_muster(licht_daten: dict, frei: bool, min_tage: int = MIN_TAGE, tol_min: int = TOL_MIN) -> int | None:
     """Typische Einschaltminute, wenn an genug Tagen ähnlich. Sonst None."""
     log = licht_daten.get("frei" if frei else "werktag", {})
-    werte = [log[d] for d in sorted(log)[-ZEIT_TAGE:]]
-    if len(werte) < MIN_TAGE:
+    werte = [log[d] for d in sorted(log)[-max(ZEIT_TAGE, min_tage + 3):]]
+    if len(werte) < min_tage:
         return None
     med = st.median(werte)
-    nah = [w for w in werte if abs(w - med) <= TOL_MIN]
-    if len(nah) < MIN_TAGE:
+    nah = [w for w in werte if abs(w - med) <= tol_min]
+    if len(nah) < min_tage:
         return None
     return int(round(st.median(nah) / 5) * 5)
 

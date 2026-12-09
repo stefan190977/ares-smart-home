@@ -33,3 +33,35 @@ SIGNAL_UPDATE = f"{DOMAIN}_update"
 
 ARRIVAL_WINDOW_MIN = 10   # Lichter, die bis 10 Min. nach Heimkommen eingeschaltet werden
 DARK_ELEVATION = 3.0      # Sonne unter 3° = dunkel genug für Licht
+
+# Einstellbare Werte (Optionen) mit Standardwerten
+OPT_ROOM_PRIORITY = "vorrang"
+OPT_ROOM_LEARN = "lernen"
+OPT_KOMFORT_AN = "komfort_an"
+OPT_KOMFORT_TAGE = "komfort_tage"
+OPT_KOMFORT_MAX = "komfort_max"
+OPT_KOMFORT_BLOCK = "komfort_block_h"
+OPT_HOLZ_VOLL = "holz_kessel_voll"
+OPT_LICHT_AN = "licht_lernen"
+OPT_LICHT_FENSTER = "licht_heimkommen_min"
+OPT_LICHT_TREFFER = "licht_treffer"
+OPT_ZEIT_AN = "zeit_lernen"
+OPT_ZEIT_TAGE = "zeit_tage"
+OPT_ZEIT_TOL = "zeit_toleranz"
+OPT_DUNKEL = "dunkel_sonne"
+OPT_NUR_JEMAND = "nur_wenn_jemand_da"
+OPT_TTS = "tts_entity"
+OPT_PLAYER = "media_player"
+OPT_ANSAGE_VORSCHLAG = "ansage_vorschlag"
+OPT_ANSAGE_HOLZ = "ansage_holz"
+OPT_RUHE_VON = "ruhe_von"
+OPT_RUHE_BIS = "ruhe_bis"
+
+DEFAULTS = {
+    OPT_KOMFORT_AN: True, OPT_KOMFORT_TAGE: 3, OPT_KOMFORT_MAX: 2.0, OPT_KOMFORT_BLOCK: 2,
+    OPT_HOLZ_VOLL: 72.0,
+    OPT_LICHT_AN: True, OPT_LICHT_FENSTER: 10, OPT_LICHT_TREFFER: 3,
+    OPT_ZEIT_AN: True, OPT_ZEIT_TAGE: 4, OPT_ZEIT_TOL: 30,
+    OPT_DUNKEL: 3.0, OPT_NUR_JEMAND: True,
+    OPT_ANSAGE_VORSCHLAG: False, OPT_ANSAGE_HOLZ: False, OPT_RUHE_VON: "22:00:00", OPT_RUHE_BIS: "07:00:00",
+}

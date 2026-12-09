@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Vorschlag:
-    id: str            # eindeutig, z. B. "licht|person.stefan|light.flur"
+    id: str            # eindeutig, z. B. "licht|person.papa|light.flur"
     quelle: str        # heizung, komfort, holz, licht, zeit
     titel: str
     text: str

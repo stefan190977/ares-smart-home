@@ -2,7 +2,7 @@ freigabe:
   fields:
     id:
       required: true
-      example: "licht|person.stefan|light.flur"
+      example: "licht|person.papa|light.flur"
       selector:
         text:
     ok:
