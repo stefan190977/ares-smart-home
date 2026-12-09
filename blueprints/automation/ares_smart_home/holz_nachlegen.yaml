@@ -1,0 +1,97 @@
+blueprint:
+  name: "ARES – Holz nachlegen melden / Wood refill reminder"
+  description: >
+    Meldet sich, wenn der ARES-Holz-Assistent sagt, dass bald oder jetzt nachgelegt werden muss.
+    Per Handy-Mitteilung und optional als Sprachansage.
+    Notifies you when the ARES wood boiler assistant says it is time to add wood.
+  domain: automation
+  source_url: https://github.com/stefan190977/ares-smart-home/blob/main/blueprints/automation/ares_smart_home/holz_nachlegen.yaml
+  author: ARES Smart Home
+  homeassistant:
+    min_version: "2024.6.0"
+  input:
+    handy:
+      name: Handy / Phone
+      selector:
+        device:
+          integration: mobile_app
+    wann:
+      name: Wann melden? / When?
+      default: nachlegen
+      selector:
+        select:
+          options:
+            - label: "Wenn nachgelegt werden muss / When wood is needed"
+              value: nachlegen
+            - label: "Schon wenn es bald soweit ist / Already when it is due soon"
+              value: bald
+    lautsprecher:
+      name: Lautsprecher für Ansage (optional) / Speaker (optional)
+      default: []
+      selector:
+        entity:
+          domain: media_player
+          multiple: true
+    tts:
+      name: Sprachdienst (optional) / TTS service (optional)
+      default: ""
+      selector:
+        entity:
+          domain: tts
+          multiple: false
+    ruhe_von:
+      name: Ruhezeit ab / Quiet from
+      default: "22:00:00"
+      selector:
+        time: {}
+    ruhe_bis:
+      name: Ruhezeit bis / Quiet until
+      default: "07:00:00"
+      selector:
+        time: {}
+
+mode: single
+
+variables:
+  wann: !input wann
+  lautsprecher: !input lautsprecher
+  tts: !input tts
+
+triggers:
+  - trigger: state
+    entity_id: sensor.ares_smart_home_holz
+    to: nachlegen
+  - trigger: state
+    entity_id: sensor.ares_smart_home_holz
+    to: bald
+
+conditions:
+  - condition: template
+    value_template: "{{ wann == 'bald' or trigger.to_state.state == 'nachlegen' }}"
+  - condition: not
+    conditions:
+      - condition: time
+        after: !input ruhe_von
+        before: !input ruhe_bis
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input handy
+    title: "🔥 Holz nachlegen"
+    message: >
+      {{ state_attr('sensor.ares_smart_home_holz', 'text') or 'Zeit zum Nachlegen' }}
+      · Kessel {{ state_attr('sensor.ares_smart_home_holz', 'kessel') | round(0) }}°
+      · Vorlauf {{ state_attr('sensor.ares_smart_home_holz', 'vorlauf') | round(0) }}°
+    data:
+      tag: ares_holz
+  - if:
+      - condition: template
+        value_template: "{{ lautsprecher | count > 0 and tts | count > 0 }}"
+    then:
+      - action: tts.speak
+        target:
+          entity_id: "{{ tts }}"
+        data:
+          media_player_entity_id: "{{ lautsprecher }}"
+          message: "Bitte Holz nachlegen. Der Kessel hat noch {{ state_attr('sensor.ares_smart_home_holz', 'kessel') | round(0) }} Grad."
