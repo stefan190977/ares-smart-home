@@ -15,7 +15,7 @@ regel_entfernen:
       required: true
       selector:
         select:
-          options: ["ankunft", "zeit"]
+          options: ["ankunft", "zeit", "vorheizen"]
     schluessel:
       required: true
       selector:

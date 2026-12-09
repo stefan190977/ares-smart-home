@@ -50,6 +50,7 @@ class _Base(SensorEntity):
 class AresStatus(_Base):
     _attr_translation_key = "status"
     _attr_icon = "mdi:atom"
+    _unrecorded_attributes = frozenset({"protokoll", "komfort_verlauf", "wochenbericht"})
 
     def __init__(self, brain: AresBrain) -> None:
         super().__init__(brain, "status")
@@ -69,6 +70,15 @@ class AresStatus(_Base):
             "licht_regeln": sum(len(v) for v in b.data.get("regeln", {}).get("ankunft", {}).values())
             + len(b.data.get("regeln", {}).get("zeit", {})),
             "komfort_verlauf": list(reversed(b.data.get("komfort_verlauf", [])[-8:])),
+            "fortschritt": round(sum(s.get("fortschritt", 0) for s in b.raum_status.values()) / len(b.raum_status))
+            if b.raum_status else 0,
+            "urlaub": b.urlaub,
+            "fenster_vermutet": [s.get("name") for s in b.raum_status.values() if s.get("fenster_vermutet")],
+            "vorheiz_regeln": len(b.data.get("regeln", {}).get("vorheizen", {})),
+            "wochenbericht": b.data.get("letzter_bericht", {}).get("text"),
+            "wochenbericht_datum": b.data.get("letzter_bericht", {}).get("datum"),
+            "protokoll": list(reversed(b.data.get("protokoll", [])[-60:])),
+            "gelernt": b.gelernt(),
         }
 
 
@@ -95,11 +105,15 @@ class AresVorschlaege(_Base):
                                for p, ls in regeln.get("ankunft", {}).items() for li in ls],
             "regeln_zeit": [{"licht": k.split("|")[0], "art": k.split("|")[1], "uhrzeit": licht.hhmm(m),
                              "schluessel": k} for k, m in regeln.get("zeit", {}).items()],
+            "regeln_vorheizen": [{"raum": k.split("|")[0], "name": self.brain.raum_status.get(k.split("|")[0], {}).get("name"),
+                                  "art": k.split("|")[1], "uhrzeit": licht.hhmm(v["minute"]), "ziel": v["ziel"],
+                                  "schluessel": k} for k, v in regeln.get("vorheizen", {}).items()],
         }
 
 
 class AresRaum(_Base):
     _attr_icon = "mdi:radiator"
+    _unrecorded_attributes = frozenset({"komfort_details"})
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
 
     def __init__(self, brain: AresBrain, rid: str, name: str) -> None:
@@ -117,6 +131,9 @@ class AresRaum(_Base):
         komf = self.brain.data.get("komfort", {}).get(self.rid, {})
         s["komfort_zuschlaege"] = {k: v.get("offset") for k, v in komf.items() if v.get("offset")}
         s["komfort_gemerkt"] = {k: len(v.get("log", {})) for k, v in komf.items() if v.get("log")}
+        s["komfort_details"] = [{"slot": k, "offset": v.get("offset"), "werte": list(v.get("log", {}).values())[-5:]}
+                                for k, v in komf.items() if v.get("log") or v.get("offset")]
+        s["freigegeben"] = bool(self.brain.data.get("raeume", {}).get(self.rid, {}).get("aktiv"))
         return s
 
 

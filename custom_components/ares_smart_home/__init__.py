@@ -16,7 +16,7 @@ CARD_URL = "/ares_smart_home/ares-card.js"
 PLATFORMS = [Platform.SENSOR]
 
 SCHEMA_FREIGABE = vol.Schema({vol.Required("id"): cv.string, vol.Required("ok"): cv.boolean})
-SCHEMA_REGEL = vol.Schema({vol.Required("art"): vol.In(["ankunft", "zeit"]), vol.Required("schluessel"): cv.string})
+SCHEMA_REGEL = vol.Schema({vol.Required("art"): vol.In(["ankunft", "zeit", "vorheizen"]), vol.Required("schluessel"): cv.string})
 
 
 async def _karte_registrieren(hass: HomeAssistant) -> None:

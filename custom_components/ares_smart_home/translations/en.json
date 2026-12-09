@@ -3,10 +3,14 @@
     "step": {
       "user": {
         "title": "Set up ARES Smart Home",
-        "description": "ARES learns your home. Add rooms, wood boiler, lights and persons afterwards via “Configure”.",
+        "description": "ARES had a look around your home and found:\n\n{gefunden}\n\nRooms are taken from your Home Assistant areas. You can change everything later under “Configure”.",
         "data": {
+          "uebernehmen": "Use what was found",
           "outdoor_sensor": "Outdoor temperature",
-          "workday_sensor": "Workday sensor (optional)"
+          "workday_sensor": "Workday sensor (public holidays)"
+        },
+        "data_description": {
+          "uebernehmen": "Off: you set everything up yourself."
         }
       }
     },
@@ -20,12 +24,13 @@
         "title": "ARES Smart Home",
         "description": "What would you like to configure?",
         "menu_options": {
+          "erkennen": "🔍 Detect automatically",
           "raeume": "Rooms & thermostats",
           "heizung": "Heating & comfort learning",
           "holz": "Wood boiler",
           "licht": "Lights & presence",
-          "ansagen": "Announcements",
-          "regeln": "Approved light rules",
+          "ansagen": "Announcements & weekly report",
+          "regeln": "Approved rules",
           "wissen": "Reset learned data",
           "fertig": "Save & close"
         }
@@ -84,7 +89,16 @@
           "komfort_an": "Comfort learning enabled",
           "komfort_tage": "Suggest after days",
           "komfort_max": "Max offset",
-          "komfort_block_h": "Time window"
+          "komfort_block_h": "Time window",
+          "vorheizen_lernen": "Suggest pre-heating before arrival",
+          "vorheizen_ziel": "Pre-heat to",
+          "fenster_erkennen": "Detect open windows by temperature drop",
+          "fenster_abfall": "Temperature drop within 10 minutes"
+        },
+        "data_description": {
+          "vorheizen_lernen": "ARES knows when people come home and how long each room takes to heat up.",
+          "fenster_erkennen": "Only for rooms without a window contact. While the window is open, ARES doesn't learn there.",
+          "komfort_block_h": "Manual changes are grouped into time windows of this size."
         }
       },
       "holz": {
@@ -107,22 +121,32 @@
           "zeit_tage": "Time suggestion after days",
           "zeit_toleranz": "Time tolerance ±",
           "dunkel_sonne": "Dark when sun elevation below",
-          "nur_wenn_jemand_da": "Only switch on when someone is home"
+          "nur_wenn_jemand_da": "Only switch on when someone is home",
+          "urlaub_ab_stunden": "Holiday mode when everyone has been away for",
+          "anwesenheit_simulieren": "Simulate presence while on holiday"
+        },
+        "data_description": {
+          "anwesenheit_simulieren": "Approved light schedules then also run when nobody is home. ARES doesn't learn while on holiday."
         }
       },
       "ansagen": {
-        "title": "Announcements",
+        "title": "Announcements & weekly report",
         "data": {
           "tts_entity": "TTS service",
           "media_player": "Speaker",
           "ansage_vorschlag": "Announce new suggestions",
           "ansage_holz": "Announce when wood must be added",
           "ruhe_von": "Quiet time from",
-          "ruhe_bis": "Quiet time until"
+          "ruhe_bis": "Quiet time until",
+          "wochenbericht": "Weekly report (Sundays)",
+          "wochenbericht_zeit": "Weekly report at"
+        },
+        "data_description": {
+          "wochenbericht": "Fires the event ares_smart_home_wochenbericht. Use the blueprint to get it on your phone."
         }
       },
       "regeln": {
-        "title": "Approved light rules",
+        "title": "Approved rules",
         "description": "{anzahl} rules active. Selected rules are deleted on save.",
         "data": {
           "loeschen": "Delete"
@@ -134,6 +158,16 @@
         "data": {
           "was": "What to reset?",
           "sicher": "Yes, really reset"
+        }
+      },
+      "erkennen": {
+        "title": "Detect automatically",
+        "description": "ARES searched again:\n\n{gefunden}\n\nNew since last time: {neu_raeume} rooms, {neu_lichter} lights, {neu_personen} people. Rooms you already set up stay unchanged.",
+        "data": {
+          "raeume": "Add new rooms",
+          "lichter": "Add new lights",
+          "personen": "Add new people",
+          "rest": "Fill in missing sensors (outdoor, holidays, boiler, TTS)"
         }
       }
     },
@@ -173,17 +207,35 @@
       }
     },
     "regel_entfernen": {
-      "name": "Remove light rule",
-      "description": "Delete an approved light rule.",
+      "name": "Remove rule",
+      "description": "Delete an approved rule (lights or pre-heating).",
       "fields": {
         "art": {
           "name": "Type",
-          "description": "ankunft or zeit"
+          "description": "ankunft (arrival), zeit (time) or vorheizen (pre-heat)"
         },
         "schluessel": {
           "name": "Key",
           "description": "Rule key"
         }
+      }
+    }
+  },
+  "selector": {
+    "zeitfenster": {
+      "options": {
+        "1": "1 hour",
+        "2": "2 hours",
+        "3": "3 hours",
+        "4": "4 hours"
+      }
+    },
+    "vergessen": {
+      "options": {
+        "komfort": "Comfort (manual thermostat changes)",
+        "licht": "Lights & light rules",
+        "holz": "Wood boiler assistant",
+        "alles": "EVERYTHING (ARES starts from scratch)"
       }
     }
   }

@@ -11,12 +11,9 @@ from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector as sel
 
+from .erkennung import async_erkennen, zusammenfassung
 from .const import (
-    CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS, CONF_ROOM_ID, CONF_ROOM_NAME,
-    CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, DEFAULTS, DOMAIN, NAME, OPT_ANSAGE_HOLZ,
-    OPT_ANSAGE_VORSCHLAG, OPT_DUNKEL, OPT_HOLZ_VOLL, OPT_KOMFORT_AN, OPT_KOMFORT_BLOCK, OPT_KOMFORT_MAX,
-    OPT_KOMFORT_TAGE, OPT_LICHT_AN, OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_NUR_JEMAND, OPT_PLAYER,
-    OPT_ROOM_LEARN, OPT_ROOM_PRIORITY, OPT_RUHE_BIS, OPT_RUHE_VON, OPT_TTS, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL,
+    CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS, CONF_ROOMS, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, DEFAULTS, DOMAIN, NAME, OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG, OPT_BERICHT_AN, OPT_BERICHT_ZEIT, OPT_DUNKEL, OPT_FENSTER_ABFALL, OPT_FENSTER_AN, OPT_HOLZ_VOLL, OPT_KOMFORT_AN, OPT_KOMFORT_BLOCK, OPT_KOMFORT_MAX, OPT_KOMFORT_TAGE, OPT_LICHT_AN, OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_NUR_JEMAND, OPT_PLAYER, OPT_ROOM_LEARN, OPT_ROOM_PRIORITY, OPT_RUHE_BIS, OPT_RUHE_VON, OPT_SIMULIEREN, OPT_TTS, OPT_URLAUB_STD, OPT_VORHEIZEN_AN, OPT_VORHEIZ_ZIEL, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL,
 )
 
 TEMP = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="temperature"))
@@ -55,15 +52,34 @@ def _raum_schema() -> vol.Schema:
 class AresConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
+    _erkannt: dict | None = None
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Einrichtung: ARES schaut sich das ganze Zuhause an und schlägt alles vor."""
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
+        if self._erkannt is None:
+            self._erkannt = await async_erkennen(self.hass)
+        vorschlag = self._erkannt["vorschlag"]
         if user_input is not None:
-            return self.async_create_entry(title=NAME, data={}, options={**_clean(user_input), CONF_ROOMS: []})
-        return self.async_show_form(step_id="user", data_schema=vol.Schema({
+            opts: dict[str, Any] = {CONF_ROOMS: []}
+            if user_input.get("uebernehmen", True):
+                opts.update(vorschlag)
+            for k in (CONF_OUTDOOR, CONF_WORKDAY):
+                if user_input.get(k):
+                    opts[k] = user_input[k]
+                elif not user_input.get("uebernehmen", True):
+                    opts.pop(k, None)
+            return self.async_create_entry(title=NAME, data={}, options=opts)
+        en = not str(self.hass.config.language or "de").startswith("de")
+        schema = vol.Schema({
+            vol.Optional("uebernehmen", default=True): BOOL,
             vol.Optional(CONF_OUTDOOR): TEMP,
             vol.Optional(CONF_WORKDAY): BIN,
-        }))
+        })
+        return self.async_show_form(
+            step_id="user", data_schema=self.add_suggested_values_to_schema(schema, vorschlag),
+            description_placeholders={"gefunden": zusammenfassung(self._erkannt, en)})
 
     @staticmethod
     @callback
@@ -99,7 +115,45 @@ class AresOptionsFlow(config_entries.OptionsFlow):
     # ----------------------------------------------------------------- Hauptmenü
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         return self.async_show_menu(step_id="init", menu_options=[
-            "raeume", "heizung", "holz", "licht", "ansagen", "regeln", "wissen", "fertig"])
+            "erkennen", "raeume", "heizung", "holz", "licht", "ansagen", "regeln", "wissen", "fertig"])
+
+    # ----------------------------------------------------------------- Automatisch erkennen
+    async def async_step_erkennen(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Neu suchen: neue Räume, Lichter und Personen dazunehmen, Vorhandenes bleibt."""
+        erg = await async_erkennen(self.hass)
+        v = erg["vorschlag"]
+        da = {r[CONF_CLIMATE] for r in self.opts[CONF_ROOMS]}
+        neue = [r for r in v.get(CONF_ROOMS, []) if r[CONF_CLIMATE] not in da]
+        neue_l = [x for x in v.get(CONF_LIGHTS, []) if x not in self.opts.get(CONF_LIGHTS, [])]
+        neue_p = [x for x in v.get(CONF_PERSONS, []) if x not in self.opts.get(CONF_PERSONS, [])]
+        if user_input is not None:
+            ids = {r[CONF_ROOM_ID] for r in self.opts[CONF_ROOMS]}
+            for r in neue:
+                if r[CONF_CLIMATE] in user_input.get("raeume", []):
+                    while r[CONF_ROOM_ID] in ids:
+                        r[CONF_ROOM_ID] += "_2"
+                    ids.add(r[CONF_ROOM_ID])
+                    self.opts[CONF_ROOMS] = [*self.opts[CONF_ROOMS], r]
+            if user_input.get("lichter") and neue_l:
+                self.opts[CONF_LIGHTS] = [*self.opts.get(CONF_LIGHTS, []), *neue_l]
+            if user_input.get("personen") and neue_p:
+                self.opts[CONF_PERSONS] = [*self.opts.get(CONF_PERSONS, []), *neue_p]
+            for k in (CONF_OUTDOOR, CONF_WORKDAY, CONF_BOILER, CONF_FLOW, OPT_TTS):
+                if k in v and not self.opts.get(k) and user_input.get("rest", True):
+                    self.opts[k] = v[k]
+            return await self.async_step_init()
+        en = not str(self.hass.config.language or "de").startswith("de")
+        schema: dict = {}
+        if neue:
+            schema[vol.Optional("raeume", default=[r[CONF_CLIMATE] for r in neue])] = sel.SelectSelector(
+                sel.SelectSelectorConfig(options=[sel.SelectOptionDict(value=r[CONF_CLIMATE], label=f"{r[CONF_ROOM_NAME]} ({r[CONF_CLIMATE]})")
+                                                  for r in neue], multiple=True))
+        schema[vol.Optional("lichter", default=bool(neue_l))] = BOOL
+        schema[vol.Optional("personen", default=bool(neue_p))] = BOOL
+        schema[vol.Optional("rest", default=True)] = BOOL
+        return self.async_show_form(step_id="erkennen", data_schema=vol.Schema(schema), description_placeholders={
+            "gefunden": zusammenfassung(erg, en), "neu_raeume": str(len(neue)), "neu_lichter": str(len(neue_l)),
+            "neu_personen": str(len(neue_p))})
 
     async def async_step_fertig(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         return self.async_create_entry(title="", data=self.opts)
@@ -154,7 +208,8 @@ class AresOptionsFlow(config_entries.OptionsFlow):
 
     # ----------------------------------------------------------------- Heizung & Komfort
     async def async_step_heizung(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        keys = [CONF_OUTDOOR, CONF_WORKDAY, OPT_KOMFORT_AN, OPT_KOMFORT_TAGE, OPT_KOMFORT_MAX, OPT_KOMFORT_BLOCK]
+        keys = [CONF_OUTDOOR, CONF_WORKDAY, OPT_KOMFORT_AN, OPT_KOMFORT_TAGE, OPT_KOMFORT_MAX, OPT_KOMFORT_BLOCK,
+                OPT_VORHEIZEN_AN, OPT_VORHEIZ_ZIEL, OPT_FENSTER_AN, OPT_FENSTER_ABFALL]
         if user_input is not None:
             self._merge(user_input, keys)
             return await self.async_step_init()
@@ -164,9 +219,12 @@ class AresOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(OPT_KOMFORT_AN): BOOL,
             vol.Optional(OPT_KOMFORT_TAGE): _num(2, 7, 1, "Tage"),
             vol.Optional(OPT_KOMFORT_MAX): _num(0.5, 4, 0.5, "°C"),
-            vol.Optional(OPT_KOMFORT_BLOCK): sel.SelectSelector(sel.SelectSelectorConfig(options=[
-                sel.SelectOptionDict(value="1", label="1 Stunde"), sel.SelectOptionDict(value="2", label="2 Stunden"),
-                sel.SelectOptionDict(value="3", label="3 Stunden"), sel.SelectOptionDict(value="4", label="4 Stunden")])),
+            vol.Optional(OPT_KOMFORT_BLOCK): sel.SelectSelector(sel.SelectSelectorConfig(
+                options=["1", "2", "3", "4"], translation_key="zeitfenster")),
+            vol.Optional(OPT_VORHEIZEN_AN): BOOL,
+            vol.Optional(OPT_VORHEIZ_ZIEL): _num(16, 25, 0.5, "°C"),
+            vol.Optional(OPT_FENSTER_AN): BOOL,
+            vol.Optional(OPT_FENSTER_ABFALL): _num(0.3, 2, 0.1, "K"),
         }), {**self.opts, OPT_KOMFORT_BLOCK: str(self.opts.get(OPT_KOMFORT_BLOCK, DEFAULTS[OPT_KOMFORT_BLOCK]))})
 
     # ----------------------------------------------------------------- Holz
@@ -184,7 +242,7 @@ class AresOptionsFlow(config_entries.OptionsFlow):
     # ----------------------------------------------------------------- Licht & Anwesenheit
     async def async_step_licht(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         keys = [CONF_PERSONS, CONF_LIGHTS, OPT_LICHT_AN, OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_ZEIT_AN,
-                OPT_ZEIT_TAGE, OPT_ZEIT_TOL, OPT_DUNKEL, OPT_NUR_JEMAND]
+                OPT_ZEIT_TAGE, OPT_ZEIT_TOL, OPT_DUNKEL, OPT_NUR_JEMAND, OPT_URLAUB_STD, OPT_SIMULIEREN]
         if user_input is not None:
             self._merge(user_input, keys)
             return await self.async_step_init()
@@ -199,11 +257,14 @@ class AresOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(OPT_ZEIT_TOL): _num(10, 60, 5, "min"),
             vol.Optional(OPT_DUNKEL): _num(-6, 10, 1, "°"),
             vol.Optional(OPT_NUR_JEMAND): BOOL,
+            vol.Optional(OPT_URLAUB_STD): _num(6, 96, 6, "h"),
+            vol.Optional(OPT_SIMULIEREN): BOOL,
         }))
 
     # ----------------------------------------------------------------- Ansagen
     async def async_step_ansagen(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        keys = [OPT_TTS, OPT_PLAYER, OPT_ANSAGE_VORSCHLAG, OPT_ANSAGE_HOLZ, OPT_RUHE_VON, OPT_RUHE_BIS]
+        keys = [OPT_TTS, OPT_PLAYER, OPT_ANSAGE_VORSCHLAG, OPT_ANSAGE_HOLZ, OPT_RUHE_VON, OPT_RUHE_BIS,
+                OPT_BERICHT_AN, OPT_BERICHT_ZEIT]
         if user_input is not None:
             self._merge(user_input, keys)
             return await self.async_step_init()
@@ -214,6 +275,8 @@ class AresOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(OPT_ANSAGE_HOLZ): BOOL,
             vol.Optional(OPT_RUHE_VON): sel.TimeSelector(),
             vol.Optional(OPT_RUHE_BIS): sel.TimeSelector(),
+            vol.Optional(OPT_BERICHT_AN): BOOL,
+            vol.Optional(OPT_BERICHT_ZEIT): sel.TimeSelector(),
         }))
 
     # ----------------------------------------------------------------- Regeln
@@ -225,6 +288,11 @@ class AresOptionsFlow(config_entries.OptionsFlow):
         for p, ls in regeln.get("ankunft", {}).items():
             opts += [sel.SelectOptionDict(value=f"ankunft:{p}|{li}", label=f"Wenn {name(p)} heimkommt → {name(li)}")
                      for li in ls]
+        for k, v in regeln.get("vorheizen", {}).items():
+            rid, art = k.split("|")
+            rn = next((r.get(CONF_ROOM_NAME, rid) for r in self.opts.get(CONF_ROOMS, []) if r[CONF_ROOM_ID] == rid), rid)
+            opts.append(sel.SelectOptionDict(value=f"vorheizen:{k}", label=f"🔥 {rn} {'frei' if art == 'frei' else 'werktags'} "
+                                             f"bis {v['minute'] // 60:02d}:{v['minute'] % 60:02d} → {v['ziel']} °C"))
         for k, m in regeln.get("zeit", {}).items():
             li, art = k.split("|")
             opts.append(sel.SelectOptionDict(value=f"zeit:{k}",
@@ -247,12 +315,10 @@ class AresOptionsFlow(config_entries.OptionsFlow):
             if user_input.get("sicher") and user_input.get("was"):
                 await self._brain().async_vergessen(user_input["was"])
             return await self.async_step_init()
-        opts = [sel.SelectOptionDict(value="komfort", label="Komfort (Handänderungen am Thermostat)"),
-                sel.SelectOptionDict(value="licht", label="Licht & Licht-Regeln"),
-                sel.SelectOptionDict(value="holz", label="Holz-Assistent"),
-                *[sel.SelectOptionDict(value=f"raum:{r[CONF_ROOM_ID]}", label=f"Raum {r.get(CONF_ROOM_NAME)}")
-                  for r in self.opts[CONF_ROOMS]],
-                sel.SelectOptionDict(value="alles", label="ALLES (ARES fängt von vorne an)")]
+        opts = ["komfort", "licht", "holz", "alles"]
+        raeume = [sel.SelectOptionDict(value=f"raum:{r[CONF_ROOM_ID]}", label=f"🌡 {r.get(CONF_ROOM_NAME)}")
+                  for r in self.opts[CONF_ROOMS]]
         return self.async_show_form(step_id="wissen", data_schema=vol.Schema({
-            vol.Optional("was"): sel.SelectSelector(sel.SelectSelectorConfig(options=opts)),
+            vol.Optional("was"): sel.SelectSelector(sel.SelectSelectorConfig(
+                options=[*opts[:3], *raeume, opts[3]], translation_key="vergessen")),
             vol.Optional("sicher", default=False): BOOL}))

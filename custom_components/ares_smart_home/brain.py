@@ -17,12 +17,14 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS,
     CONF_ROOM_ID, CONF_ROOM_NAME, CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY,
-    DEFAULTS, DOMAIN, EVENT_LEARNED, EVENT_PROPOSAL, OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG,
+    DEFAULTS, DOMAIN, EVENT_BERICHT, EVENT_FENSTER, EVENT_LEARNED, EVENT_PROPOSAL, EVENT_URLAUB,
+    OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG, OPT_BERICHT_AN, OPT_BERICHT_ZEIT, OPT_FENSTER_ABFALL, OPT_FENSTER_AN,
+    OPT_SIMULIEREN, OPT_URLAUB_STD, OPT_VORHEIZ_ZIEL, OPT_VORHEIZEN_AN,
     OPT_DUNKEL, OPT_HOLZ_VOLL, OPT_KOMFORT_AN, OPT_KOMFORT_BLOCK, OPT_KOMFORT_MAX, OPT_KOMFORT_TAGE, OPT_LICHT_AN,
     OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_NUR_JEMAND, OPT_PLAYER, OPT_ROOM_LEARN, OPT_RUHE_BIS, OPT_RUHE_VON,
     OPT_TTS, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL, SIGNAL_UPDATE, STORE_VERSION,
 )
-from .engine import heizung, holz, komfort, licht
+from .engine import extras, heizung, holz, komfort, licht
 from .engine.vorschlaege import Vorschlaege, Vorschlag
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,6 +48,9 @@ class AresBrain:
         self._ankunft: dict[str, datetime] = {}  # person -> Zeitpunkt Heimkunft
         self._basis_soll: dict[str, float] = {}  # Raum -> zuletzt automatisch gesetzter Sollwert
         self._save_pending = False
+        self.urlaub = False
+        self._urlaub_bis_heim = False
+        self._fenster: dict[str, float] = {}     # Raum -> Zeitpunkt, seit dem ein offenes Fenster vermutet wird
 
     # ------------------------------------------------------------------ Konfiguration
     @property
@@ -71,6 +76,9 @@ class AresBrain:
         self.data.setdefault("personen", {})
         self.data.setdefault("lichter", {})
         self.data.setdefault("regeln", {"ankunft": {}, "zeit": {}})
+        self.data["regeln"].setdefault("vorheizen", {})
+        self.data.setdefault("woche", {})
+        self.data.setdefault("vorheizen_erledigt", {})
         self.vorschlaege = Vorschlaege(self.data.get("vorschlaege"))
 
         o = self.opt
@@ -119,6 +127,27 @@ class AresBrain:
         async_dispatcher_send(self.hass, f"{SIGNAL_UPDATE}_{self.entry.entry_id}")
 
     # ------------------------------------------------------------------ Hilfen
+    @property
+    def en(self) -> bool:
+        """Texte auf Englisch, wenn Home Assistant nicht auf Deutsch läuft."""
+        return not str(self.hass.config.language or "de").lower().startswith("de")
+
+    def _wann(self, frei: bool) -> str:
+        if self.en:
+            return "on days off" if frei else "on workdays"
+        return "an freien Tagen" if frei else "werktags"
+
+    def _log(self, art: str, titel: str, text: str = "") -> None:
+        """Ereignis-Protokoll für die Karte (die letzten 150 Einträge)."""
+        p = self.data.setdefault("protokoll", [])
+        p.append({"ts": dt_util.now().isoformat(timespec="seconds"), "art": art, "titel": titel, "text": text})
+        del p[:-150]
+        self._save_pending = True
+
+    def _zaehle(self, key: str, n: int = 1) -> None:
+        w = self.data.setdefault("woche", {})
+        w[key] = w.get(key, 0) + n
+
     def _f(self, entity_id: str | None, attr: str | None = None) -> float | None:
         if not entity_id:
             return None
@@ -164,10 +193,14 @@ class AresBrain:
     def _vorschlag(self, v: Vorschlag) -> None:
         v.erstellt = dt_util.now().strftime("%d.%m.%Y %H:%M")
         if self.vorschlaege.neu(v):
-            self.hass.bus.async_fire(EVENT_PROPOSAL, {"id": v.id, "quelle": v.quelle, "titel": v.titel, "text": v.text})
+            self._zaehle("vorschlaege")
+            self._log("vorschlag", v.titel, "New suggestion" if self.en else "Neuer Vorschlag")
+            self.hass.bus.async_fire(EVENT_PROPOSAL, {"id": v.id, "quelle": v.quelle, "titel": v.titel, "text": v.text,
+                                                      "sicherheit": v.sicherheit})
             _LOGGER.info("Neuer Vorschlag: %s", v.titel)
             if self.p(OPT_ANSAGE_VORSCHLAG):
-                self._ansage(f"ARES hat etwas gelernt. {v.titel}. Bitte auf dem Tablet freigeben oder ablehnen.")
+                self._ansage(f"ARES learned something. {v.titel}. Please approve or reject it on the dashboard." if self.en
+                             else f"ARES hat etwas gelernt. {v.titel}. Bitte auf dem Tablet freigeben oder ablehnen.")
             self._dirty()
 
     def _ruhezeit(self) -> bool:
@@ -179,6 +212,7 @@ class AresBrain:
         tts, player = self.opt.get(OPT_TTS), self.opt.get(OPT_PLAYER)
         if not tts or not player or self._ruhezeit():
             return
+        self._log("ansage", "Announcement" if self.en else "Ansage", text)
         self.hass.async_create_task(self.hass.services.async_call(
             "tts", "speak", {"entity_id": tts, "media_player_entity_id": player, "message": text},
             context=self._ctx()))
@@ -189,7 +223,7 @@ class AresBrain:
         if was in ("alles", "komfort"):
             d["komfort"] = {}
         if was in ("alles", "licht"):
-            d["lichter"], d["regeln"] = {}, {"ankunft": {}, "zeit": {}}
+            d["lichter"], d["regeln"] = {}, {"ankunft": {}, "zeit": {}, "vorheizen": {}}
             for pd in d["personen"].values():
                 pd.pop("ankuenfte", None)
         if was in ("alles", "holz"):
@@ -215,6 +249,8 @@ class AresBrain:
             if v is None:
                 continue
             erledigt = True
+            self._zaehle("freigegeben" if ok else "abgelehnt")
+            self._log("freigabe", v.titel, ("approved" if ok else "rejected") if self.en else ("freigegeben" if ok else "abgelehnt"))
             if ok:
                 self._uebernehmen(v)
                 self.hass.bus.async_fire(EVENT_LEARNED, {"id": v.id, "quelle": v.quelle, "titel": v.titel})
@@ -238,12 +274,16 @@ class AresBrain:
                 self.data["regeln"]["ankunft"][d["person"]].append(d["licht"])
         elif v.quelle == "zeit":
             self.data["regeln"]["zeit"][f"{d['licht']}|{d['art']}"] = d["minute"]
+        elif v.quelle == "vorheizen":
+            self.data["regeln"]["vorheizen"][f"{d['raum']}|{d['art']}"] = {"minute": d["minute"], "ziel": d["ziel"]}
 
     async def async_regel_entfernen(self, art: str, schluessel: str) -> None:
         if art == "ankunft":
             person, li = schluessel.split("|", 1)
             if li in self.data["regeln"]["ankunft"].get(person, []):
                 self.data["regeln"]["ankunft"][person].remove(li)
+        elif art == "vorheizen":
+            self.data["regeln"]["vorheizen"].pop(schluessel, None)
         else:
             self.data["regeln"]["zeit"].pop(schluessel, None)
         await self._save()
@@ -266,21 +306,28 @@ class AresBrain:
             rd = self.data["raeume"].setdefault(rid, {})
             w = heizung.RaumWissen.from_dict(rd.get("lernen"))
             fenster = r.get(CONF_WINDOW) and (s := self.hass.states.get(r[CONF_WINDOW])) and s.state == STATE_ON
+            vermutet = self._fenster_pruefen(rid, r, tr, now, ist, soll, bool(fenster))
+            if vermutet:
+                fenster = True
             if not fenster and r.get(OPT_ROOM_LEARN, True) and heizung.lerne(w, ventil, trend, vorlauf, ist, aussen):
                 rd["lernen"] = w.as_dict()
                 self._save_pending = True
             aktiv = heizung.RaumWissen.from_dict(rd.get("aktiv") or rd.get("lernen"))
             self.raum_status[rid] = {
                 "name": r.get(CONF_ROOM_NAME, rid), "ist": ist, "soll": soll, "trend_k_h": trend,
-                "ventil": ventil, "fenster": bool(fenster),
+                "ventil": ventil, "fenster": bool(fenster), "fenster_vermutet": vermutet,
                 "warm_in_min": heizung.minuten_bis_warm(aktiv, soll, ist, vorlauf, aussen),
                 "aufheizen_aktiv": aktiv.gain, "auskuehlen_aktiv": aktiv.loss,
                 "aufheizen_gelernt": w.gain, "auskuehlen_gelernt": w.loss,
-                "lernschritte": w.lernschritte,
+                "lernschritte": w.lernschritte, "fortschritt": extras.fortschritt(w.lernschritte),
+                "vorheizen": {k.split("|")[1]: licht.hhmm(v["minute"]) for k, v in self.data["regeln"]["vorheizen"].items()
+                              if k.split("|")[0] == rid},
             }
             self._heizung_vorschlag(r, rd, w)
+            self._vorheizen_vorschlag(r, rd)
         if self.opt.get(CONF_BOILER):
             self._holz_bewerten()
+        self._urlaub_pruefen()
         async_dispatcher_send(self.hass, f"{SIGNAL_UPDATE}_{self.entry.entry_id}")
 
     def _ventil(self, r: dict) -> float | None:
@@ -306,12 +353,172 @@ class AresBrain:
         if vid in self.vorschlaege.offen:
             return
         self._vorschlag(Vorschlag(
-            id=vid, quelle="heizung", titel=f"{name}: Heizverhalten gelernt",
-            text=f"Aus {w.lernschritte} Beobachtungen: der Raum heizt mit {w.gain * 100:.2f} und kühlt mit "
-                 f"{w.loss * 100:.2f} (Punkte je Kelvin). Damit werden „warm in …“-Zeiten genauer.",
-            details=[f"Aufheizen: {(aktiv or {}).get('gain', heizung.DEF_GAIN) * 100:.2f} → {w.gain * 100:.2f}",
-                     f"Auskühlen: {(aktiv or {}).get('loss', heizung.DEF_LOSS) * 100:.2f} → {w.loss * 100:.2f}"],
-            daten={"raum": r[CONF_ROOM_ID], "wissen": w.as_dict()}))
+            id=vid, quelle="heizung",
+            titel=f"{name}: heating behaviour learned" if self.en else f"{name}: Heizverhalten gelernt",
+            text=(f"From {w.lernschritte} observations: the room heats at {w.gain * 100:.2f} and cools at "
+                  f"{w.loss * 100:.2f} (points per kelvin). This makes “warm in …” times more accurate.") if self.en else
+                 (f"Aus {w.lernschritte} Beobachtungen: der Raum heizt mit {w.gain * 100:.2f} und kühlt mit "
+                  f"{w.loss * 100:.2f} (Punkte je Kelvin). Damit werden „warm in …“-Zeiten genauer."),
+            details=[f"{'Heat-up' if self.en else 'Aufheizen'}: {(aktiv or {}).get('gain', heizung.DEF_GAIN) * 100:.2f} → {w.gain * 100:.2f}",
+                     f"{'Cool-down' if self.en else 'Auskühlen'}: {(aktiv or {}).get('loss', heizung.DEF_LOSS) * 100:.2f} → {w.loss * 100:.2f}"],
+            daten={"raum": r[CONF_ROOM_ID], "wissen": w.as_dict()}, sicherheit=extras.fortschritt(w.lernschritte)))
+
+    # ------------------------------------------------------------------ Fenster-Erkennung
+    def _fenster_pruefen(self, rid: str, r: dict, tr: heizung.Trend, now: float, ist: float | None,
+                         soll: float | None, kontakt: bool) -> bool:
+        """Offenes Fenster ohne Kontakt erkennen: plötzlicher Temperatursturz beim Heizen."""
+        if kontakt or not self.p(OPT_FENSTER_AN) or r.get(CONF_WINDOW):
+            self._fenster.pop(rid, None)
+            return False
+        seit = self._fenster.get(rid)
+        if seit is not None:
+            # Ende: Temperatur steigt wieder oder 45 Minuten vorbei
+            trend = tr.k_pro_h(now)
+            if now - seit > 45 * 60 or (now - seit > 15 * 60 and trend is not None and trend > 0):
+                self._fenster.pop(rid, None)
+                return False
+            return True
+        if ist is None or soll is None or soll - ist < -0.5:
+            return False
+        if extras.fenster_sturz(tr.punkte, now, float(self.p(OPT_FENSTER_ABFALL))):
+            self._fenster[rid] = now
+            self._zaehle("fenster")
+            name = r.get(CONF_ROOM_NAME, rid)
+            self._log("fenster", name, f"Window open? Temperature dropped to {ist:.1f} °C" if self.en
+                      else f"Fenster offen? Temperatur auf {ist:.1f} °C gefallen")
+            self.hass.bus.async_fire(EVENT_FENSTER, {"raum": rid, "name": name, "climate": r.get(CONF_CLIMATE),
+                                                     "temperatur": ist})
+            _LOGGER.info("Offenes Fenster vermutet: %s", name)
+            return True
+        return False
+
+    # ------------------------------------------------------------------ Vorheizen
+    def _ankunftszeiten(self, frei: bool) -> list[int | None]:
+        return [licht.heimkomm_zeit(self.data["personen"].get(p, {}), frei) for p in self.opt.get(CONF_PERSONS, [])]
+
+    def _vorheizen_vorschlag(self, r: dict, rd: dict) -> None:
+        """Wer regelmäßig heimkommt und der Raum ist bekannt: rechtzeitig vorheizen?"""
+        if not self.p(OPT_VORHEIZEN_AN) or not rd.get("aktiv") or not r.get(CONF_CLIMATE):
+            return
+        rid, name = r[CONF_ROOM_ID], r.get(CONF_ROOM_NAME, r[CONF_ROOM_ID])
+        ziel = float(self.p(OPT_VORHEIZ_ZIEL))
+        for frei in (False, True):
+            art = "frei" if frei else "werktag"
+            m = extras.erste_ankunft(self._ankunftszeiten(frei))
+            if m is None:
+                continue
+            regel = self.data["regeln"]["vorheizen"].get(f"{rid}|{art}")
+            if regel and abs(regel["minute"] - m) < 20:
+                continue
+            n = sum(len(self.data["personen"].get(p, {}).get("zeiten_frei" if frei else "zeiten_werktag", []))
+                    for p in self.opt.get(CONF_PERSONS, []))
+            wann = self._wann(frei)
+            z = f"{ziel:.1f}".replace(".0", "")
+            self._vorschlag(Vorschlag(
+                id=f"vorheizen|{rid}|{art}", quelle="vorheizen",
+                titel=f"Pre-heat {name} {wann} by {licht.hhmm(m)}" if self.en else f"{name} {wann} bis {licht.hhmm(m)} vorheizen",
+                text=(f"{wann.capitalize()} the first person usually gets home around {licht.hhmm(m)}. ARES then heats "
+                      f"the room to {z} °C in time – earlier or later depending on the weather, and only when nobody is home.")
+                if self.en else
+                     (f"{wann[0].upper() + wann[1:]} kommt der Erste meist gegen {licht.hhmm(m)} Uhr heim. ARES heizt den Raum "
+                      f"dann rechtzeitig auf {z} °C vor, je nach Wetter früher oder später – nur wenn niemand zu Hause ist."),
+                details=["Start time is calculated daily from what ARES learned (at most 3 h before)" if self.en
+                         else "Start wird täglich aus dem Gelernten berechnet (höchstens 3 h vorher)"],
+                daten={"raum": rid, "art": art, "minute": m, "ziel": ziel},
+                sicherheit=min(100, n * 10)))
+
+    def _vorheizen_ausfuehren(self, jetzt: datetime) -> None:
+        regeln = self.data["regeln"].get("vorheizen", {})
+        if not regeln or self.urlaub:
+            return
+        if any((s := self.hass.states.get(p)) and s.state == STATE_HOME for p in self.opt.get(CONF_PERSONS, [])):
+            return
+        art = "frei" if self._frei(jetzt) else "werktag"
+        m_jetzt = jetzt.hour * 60 + jetzt.minute
+        heute = jetzt.date().isoformat()
+        aussen, vorlauf = self._f(self.opt.get(CONF_OUTDOOR)), self._f(self.opt.get(CONF_FLOW))
+        for key, regel in regeln.items():
+            rid, a = key.split("|", 1)
+            if a != art or self.data["vorheizen_erledigt"].get(key) == heute:
+                continue
+            r = next((x for x in self.rooms if x[CONF_ROOM_ID] == rid), None)
+            if r is None or not r.get(CONF_CLIMATE):
+                continue
+            st = self.raum_status.get(rid, {})
+            ist, soll = st.get("ist"), st.get("soll")
+            if ist is None or (soll is not None and soll >= regel["ziel"]) or st.get("fenster"):
+                continue
+            aktiv = heizung.RaumWissen.from_dict(self.data["raeume"].get(rid, {}).get("aktiv"))
+            dauer = heizung.minuten_bis_warm(aktiv, regel["ziel"], ist, vorlauf, aussen)
+            if extras.vorheizen_jetzt(m_jetzt, regel["minute"], dauer):
+                self.data["vorheizen_erledigt"][key] = heute
+                self._zaehle("vorheizen")
+                self._log("heizung", r.get(CONF_ROOM_NAME, rid),
+                          f"Pre-heating to {regel['ziel']} °C" if self.en else f"Vorheizen auf {regel['ziel']} °C")
+                _LOGGER.info("Vorheizen: %s auf %.1f °C", r.get(CONF_ROOM_NAME, rid), regel["ziel"])
+                self.hass.async_create_task(self.hass.services.async_call(
+                    "climate", "set_temperature", {"entity_id": r[CONF_CLIMATE], "temperature": regel["ziel"]},
+                    context=self._ctx()))
+                self._dirty()
+
+    # ------------------------------------------------------------------ Urlaub
+    def _jemand_da(self) -> None:
+        """Jemand schaltet von Hand: dann ist sicher kein Urlaub (z. B. Handy vergessen, Gäste)."""
+        if self.urlaub:
+            self.urlaub = False
+            self._urlaub_bis_heim = True
+            self.hass.bus.async_fire(EVENT_URLAUB, {"urlaub": False})
+            self._dirty()
+
+    def _urlaub_pruefen(self) -> None:
+        persons = self.opt.get(CONF_PERSONS, [])
+        jetzt = dt_util.now()
+        weg = []
+        for p in persons:
+            s = self.hass.states.get(p)
+            if s is None or s.state == STATE_HOME:
+                weg.append(0.0)
+                continue
+            seit = self.data["personen"].get(p, {}).get("zuletzt_weg")
+            if seit is None:
+                seit = s.last_changed.isoformat()
+            try:
+                weg.append((jetzt - datetime.fromisoformat(seit)).total_seconds() / 3600)
+            except (TypeError, ValueError):
+                weg.append(None)
+        neu = extras.urlaub(weg, float(self.p(OPT_URLAUB_STD)))
+        if self._urlaub_bis_heim:
+            if not neu or any(x == 0.0 for x in weg):
+                self._urlaub_bis_heim = False
+            neu = False
+        if neu != self.urlaub:
+            self.urlaub = neu
+            self.hass.bus.async_fire(EVENT_URLAUB, {"urlaub": neu})
+            self._log("anwesenheit", ("Holiday mode " + ("on" if neu else "off")) if self.en
+                      else ("Urlaubsmodus " + ("an" if neu else "aus")))
+            _LOGGER.info("Urlaubsmodus %s", "an" if neu else "aus")
+            self._dirty()
+
+    # ------------------------------------------------------------------ Wochenbericht
+    def _bericht_pruefen(self, jetzt: datetime) -> None:
+        if not self.p(OPT_BERICHT_AN) or jetzt.weekday() != 6:
+            return
+        if jetzt.strftime("%H:%M") != str(self.p(OPT_BERICHT_ZEIT))[:5]:
+            return
+        heute = jetzt.date().isoformat()
+        if self.data.get("letzter_bericht", {}).get("datum") == heute:
+            return
+        w = dict(self.data.get("woche", {}))
+        gesamt = sum(st.get("lernschritte", 0) for st in self.raum_status.values())
+        w["lernschritte"] = max(0, gesamt - w.get("lernschritte_start", gesamt))
+        w["holz"] = max(0, len(self.data["holz"].get("events", [])) - w.get("holz_start", 0)) if "holz_start" in w else 0
+        text = extras.wochenbericht(w, en=self.en)
+        self.data["letzter_bericht"] = {"datum": heute, "text": text, "zahlen": w}
+        self._log("bericht", "Weekly report" if self.en else "Wochenbericht", text)
+        self.data["woche"] = {"lernschritte_start": gesamt, "holz_start": len(self.data["holz"].get("events", []))}
+        self.hass.bus.async_fire(EVENT_BERICHT, {"titel": "ARES weekly report" if self.en else "ARES Wochenbericht", "text": text, **{
+            k: v for k, v in w.items() if not k.endswith("_start")}})
+        self._dirty()
 
     # ------------------------------------------------------------------ Komfort
     @callback
@@ -344,6 +551,7 @@ class AresBrain:
                     "climate", "set_temperature", {"entity_id": new.entity_id, "temperature": neu_t + off},
                     context=self._ctx()))
             return
+        self._jemand_da()
         if not self.p(OPT_KOMFORT_AN):
             return
         basis = self._basis_soll.get(rid, alt_t)
@@ -354,16 +562,21 @@ class AresBrain:
         self.data.setdefault("komfort_verlauf", []).append(
             f"{jetzt.strftime('%d.%m. %H:%M')} {name} von Hand auf {neu_t:.1f} °C")
         del self.data["komfort_verlauf"][:-30]
+        self._log("komfort", name, f"set to {neu_t:.1f} °C by hand" if self.en else f"von Hand auf {neu_t:.1f} °C gestellt")
         if neu is not None:
             art, zeit = key.split("|")
-            wann = ("an freien Tagen " if art == "frei" else "werktags ") + zeit.replace("-", "–")
+            wann = self._wann(art == "frei") + " " + zeit.replace("-", "–")
+            korr = ", ".join(f"{x:+.1f}" for x in list(slot["log"].values())[-noetig:])
             self._vorschlag(Vorschlag(
                 id=f"komfort|{rid}|{key}", quelle="komfort",
-                titel=f"{name} {wann}: {'wärmer' if neu > 0 else 'kühler'} ({neu:+.1f} °C)".replace(".", ","),
-                text=f"Du hast im {name} {wann} an {noetig} Tagen von Hand "
-                     f"{'höher' if neu > 0 else 'tiefer'} gestellt. Vorschlag: dort künftig {neu:+.1f} °C.",
-                details=[f"Korrekturen: {', '.join(f'{x:+.1f}' for x in list(slot['log'].values())[-noetig:])} °C"],
-                daten={"raum": rid, "slot": key, "offset": neu}))
+                titel=f"{name} {wann}: {'warmer' if neu > 0 else 'cooler'} ({neu:+.1f} °C)" if self.en else
+                      f"{name} {wann}: {'wärmer' if neu > 0 else 'kühler'} ({neu:+.1f} °C)".replace(".", ","),
+                text=(f"On {noetig} days you turned the {name} {'up' if neu > 0 else 'down'} by hand {wann}. "
+                      f"Suggestion: {neu:+.1f} °C there from now on.") if self.en else
+                     (f"Du hast im {name} {wann} an {noetig} Tagen von Hand "
+                      f"{'höher' if neu > 0 else 'tiefer'} gestellt. Vorschlag: dort künftig {neu:+.1f} °C."),
+                details=[f"{'Changes' if self.en else 'Korrekturen'}: {korr} °C"],
+                daten={"raum": rid, "slot": key, "offset": neu}, sicherheit=min(100, 60 + 10 * noetig)))
         self._dirty()
 
     # ------------------------------------------------------------------ Anwesenheit + Licht
@@ -379,15 +592,20 @@ class AresBrain:
             self._ankunft[pid] = jetzt
             licht.heimkomm_merken(pd, jetzt.hour * 60 + jetzt.minute, self._frei(jetzt))
             pd["zuletzt_heim"] = jetzt.isoformat()
+            self._log("anwesenheit", new.name, "came home" if self.en else "ist heimgekommen")
             # freigegebene Regel: Lichter einschalten, wenn dunkel
             regel = self.data["regeln"]["ankunft"].get(pid, [])
             if regel and self._dunkel():
                 aus = [li for li in regel if (s := self.hass.states.get(li)) and s.state != STATE_ON]
                 if aus:
+                    self._zaehle("licht", len(aus))
+                    self._log("licht", ", ".join(self._name(x) for x in aus),
+                              f"{self._name(pid)} came home" if self.en else f"{self._name(pid)} ist heimgekommen")
                     self.hass.async_create_task(self.hass.services.async_call(
                         "light", "turn_on", {"entity_id": aus}, context=self._ctx()))
         elif old.state == STATE_HOME:
             pd["zuletzt_weg"] = jetzt.isoformat()
+            self._log("anwesenheit", new.name, "left" if self.en else "ist gegangen")
         self._dirty()
 
     @callback
@@ -397,11 +615,12 @@ class AresBrain:
             return
         if old.state in BAD or not self._von_hand(new.context):
             return
+        self._jemand_da()
         jetzt = dt_util.now()
         tag = jetzt.date().isoformat()
         lid = new.entity_id
         dunkel = self._dunkel()
-        if not self.p(OPT_LICHT_AN):
+        if not self.p(OPT_LICHT_AN) or self.urlaub:
             return
         if dunkel and self.p(OPT_ZEIT_AN):
             licht.zeit_merken(self.data["lichter"].setdefault(lid, {}), tag, jetzt.hour * 60 + jetzt.minute,
@@ -425,10 +644,14 @@ class AresBrain:
             pn, ln = self._name(pid), self._name(li)
             self._vorschlag(Vorschlag(
                 id=f"licht|{pid}|{li}", quelle="licht",
-                titel=f"Wenn {pn} heimkommt: {ln} einschalten",
-                text=f"{pn} hat bei {n} der letzten {min(len(pd.get('ankuenfte', [])), licht.FENSTER)} Heimkünfte "
-                     f"im Dunkeln „{ln}“ eingeschaltet. Soll ARES das künftig automatisch machen?",
-                daten={"person": pid, "licht": li}))
+                titel=f"When {pn} comes home: turn on {ln}" if self.en else f"Wenn {pn} heimkommt: {ln} einschalten",
+                text=(f"{pn} switched on “{ln}” in the dark on {n} of the last "
+                      f"{min(len(pd.get('ankuenfte', [])), licht.FENSTER)} arrivals. Should ARES do this automatically?")
+                if self.en else
+                     (f"{pn} hat bei {n} der letzten {min(len(pd.get('ankuenfte', [])), licht.FENSTER)} Heimkünfte "
+                      f"im Dunkeln „{ln}“ eingeschaltet. Soll ARES das künftig automatisch machen?"),
+                daten={"person": pid, "licht": li},
+                sicherheit=round(100 * n / max(1, min(len(pd.get("ankuenfte", [])), licht.FENSTER)))))
 
     def _zeit_vorschlag(self, lid: str, jetzt: datetime) -> None:
         frei = self._frei(jetzt)
@@ -437,32 +660,65 @@ class AresBrain:
         if m is None or self.data["regeln"]["zeit"].get(f"{lid}|{art}") == m:
             return
         ln = self._name(lid)
-        wann = "an freien Tagen" if frei else "werktags"
+        wann = self._wann(frei)
         self._vorschlag(Vorschlag(
             id=f"zeit|{lid}|{art}", quelle="zeit",
-            titel=f"{ln} {wann} um {licht.hhmm(m)} einschalten (wenn dunkel)",
-            text=f"Du schaltest „{ln}“ {wann} meistens gegen {licht.hhmm(m)} Uhr ein. "
-                 f"Soll ARES das übernehmen? (nur wenn es dunkel und jemand zu Hause ist)",
-            daten={"licht": lid, "art": art, "minute": m}))
+            titel=f"Turn on {ln} {wann} at {licht.hhmm(m)} (if dark)" if self.en
+            else f"{ln} {wann} um {licht.hhmm(m)} einschalten (wenn dunkel)",
+            text=(f"You usually switch on “{ln}” {wann} around {licht.hhmm(m)}. Should ARES take over? "
+                  f"(only when it's dark and someone is home)") if self.en else
+                 (f"Du schaltest „{ln}“ {wann} meistens gegen {licht.hhmm(m)} Uhr ein. "
+                  f"Soll ARES das übernehmen? (nur wenn es dunkel und jemand zu Hause ist)"),
+            daten={"licht": lid, "art": art, "minute": m}, sicherheit=min(100, 20 * int(self.p(OPT_ZEIT_TAGE)))))
 
     @callback
     def _minute(self, *_: Any) -> None:
-        """Freigegebene Zeit-Regeln ausführen."""
+        """Freigegebene Regeln ausführen, Vorheizen, Wochenbericht."""
+        jetzt = dt_util.now()
+        self._vorheizen_ausfuehren(jetzt)
+        self._bericht_pruefen(jetzt)
         regeln = self.data["regeln"]["zeit"]
         if not regeln:
             return
-        jetzt = dt_util.now()
         art = "frei" if self._frei(jetzt) else "werktag"
         m = jetzt.hour * 60 + jetzt.minute
         jemand = any((s := self.hass.states.get(p)) and s.state == STATE_HOME for p in self.opt.get(CONF_PERSONS, [])) \
-            or not self.opt.get(CONF_PERSONS) or not self.p(OPT_NUR_JEMAND)
+            or not self.opt.get(CONF_PERSONS) or not self.p(OPT_NUR_JEMAND) \
+            or (self.urlaub and self.p(OPT_SIMULIEREN))
         if not jemand or not self._dunkel():
             return
         an = [k.split("|")[0] for k, v in regeln.items() if k.endswith(f"|{art}") and v == m]
         an = [li for li in an if (s := self.hass.states.get(li)) and s.state != STATE_ON]
         if an:
+            self._zaehle("licht", len(an))
+            self._log("licht", ", ".join(self._name(x) for x in an), "Time rule" if self.en else "Zeit-Regel")
             self.hass.async_create_task(self.hass.services.async_call(
                 "light", "turn_on", {"entity_id": an}, context=self._ctx()))
+
+    def gelernt(self) -> list[dict]:
+        """Kurze Liste: was ARES bereits weiß und anwendet."""
+        out = []
+        d = self.data
+        aktiv = d.get("holz", {}).get("aktiv")
+        if aktiv:
+            out.append({"art": "holz", "text": (f"Wood: add at boiler {aktiv['k_grenze']:.0f}° / flow {aktiv['v_grenze']:.0f}°" if self.en
+                        else f"Holz: nachlegen bei Kessel {aktiv['k_grenze']:.0f}° / Vorlauf {aktiv['v_grenze']:.0f}°")})
+        n_r = sum(1 for rd in d.get("raeume", {}).values() if rd.get("aktiv"))
+        if n_r:
+            out.append({"art": "heizung", "text": f"Heating behaviour known for {n_r} rooms" if self.en
+                        else f"Heizverhalten von {n_r} Räumen bekannt"})
+        n_k = sum(1 for slots in d.get("komfort", {}).values() for v in slots.values() if v.get("offset"))
+        n_m = sum(1 for slots in d.get("komfort", {}).values() for v in slots.values() if v.get("log"))
+        out.append({"art": "komfort", "text": f"Comfort: {n_k} applied · {n_m} noted" if self.en
+                    else f"Komfort: {n_k} übernommen · {n_m} gemerkt"})
+        rg = d.get("regeln", {})
+        n_l = sum(len(v) for v in rg.get("ankunft", {}).values()) + len(rg.get("zeit", {}))
+        if n_l:
+            out.append({"art": "licht", "text": f"{n_l} light rules active" if self.en else f"{n_l} Licht-Regeln aktiv"})
+        if rg.get("vorheizen"):
+            out.append({"art": "vorheizen", "text": f"Pre-heating for {len(rg['vorheizen'])} time slots" if self.en
+                        else f"Vorheizen für {len(rg['vorheizen'])} Zeiten"})
+        return out
 
     def anwesenheit(self) -> dict:
         out = {}
@@ -520,11 +776,14 @@ class AresBrain:
         if neu["n_gelernt_k"] >= 3 and anders:
             self._vorschlag(Vorschlag(
                 id="holz|grenzen", quelle="holz",
-                titel=f"Holz: nachlegen bei Kessel {neu['k_grenze']:.0f}° / Vorlauf {neu['v_grenze']:.0f}°",
-                text=f"Aus {neu['n_gelernt_k']} Nachlegevorgängen gelernt.",
-                details=[f"Eine Ladung reicht ca. {neu['brenndauer_median_h'] or '–'} h",
-                         f"Kessel typisch max. {neu['kessel_max_typisch'] or '–'} °C"],
-                daten={"wissen": neu}))
+                titel=f"Wood: add wood at boiler {neu['k_grenze']:.0f}° / flow {neu['v_grenze']:.0f}°" if self.en
+                else f"Holz: nachlegen bei Kessel {neu['k_grenze']:.0f}° / Vorlauf {neu['v_grenze']:.0f}°",
+                text=f"Learned from {neu['n_gelernt_k']} refills." if self.en else f"Aus {neu['n_gelernt_k']} Nachlegevorgängen gelernt.",
+                details=[f"One load lasts about {neu['brenndauer_median_h'] or '–'} h" if self.en
+                         else f"Eine Ladung reicht ca. {neu['brenndauer_median_h'] or '–'} h",
+                         f"Boiler typically peaks at {neu['kessel_max_typisch'] or '–'} °C" if self.en
+                         else f"Kessel typisch max. {neu['kessel_max_typisch'] or '–'} °C"],
+                daten={"wissen": neu}, sicherheit=min(100, 15 * neu["n_gelernt_k"])))
         await self._save()
         self._holz_bewerten()
 
@@ -541,8 +800,12 @@ class AresBrain:
         w = dict(hd.get("aktiv") or {"k_grenze": holz.DEF_K_GRENZE, "v_grenze": holz.DEF_V_GRENZE})
         w["k_voll"] = float(self.p(OPT_HOLZ_VOLL))
         status, rest, text = holz.bewerten(k, v, kt, vt, w)
+        if status in ("nachlegen", "bald") and self.holz_status.get("status") not in (None, status):
+            self._log("holz", ("Add wood now" if status == "nachlegen" else "Add wood soon") if self.en
+                      else ("Jetzt nachlegen" if status == "nachlegen" else "Bald nachlegen"), f"{k or 0:.0f}° / {v or 0:.0f}°")
         if status == "nachlegen" and self.holz_status.get("status") not in (None, "nachlegen") and self.p(OPT_ANSAGE_HOLZ):
-            self._ansage("Hinweis von ARES: Der Holzkessel braucht Holz. Bitte jetzt nachlegen.")
+            self._ansage("Note from ARES: the wood boiler needs wood. Please add some now." if self.en
+                         else "Hinweis von ARES: Der Holzkessel braucht Holz. Bitte jetzt nachlegen.")
         bd = holz.brenndauer_fuer(w, a)
         self.holz_status = {
             "status": status, "text": text, "restzeit_min": None if rest is None else int(round(rest * 60)),

@@ -7,12 +7,13 @@ from dataclasses import dataclass, field
 @dataclass
 class Vorschlag:
     id: str            # eindeutig, z. B. "licht|person.papa|light.flur"
-    quelle: str        # heizung, komfort, holz, licht, zeit
+    quelle: str        # heizung, komfort, holz, licht, zeit, vorheizen
     titel: str
     text: str
     details: list[str] = field(default_factory=list)
     daten: dict = field(default_factory=dict)  # was bei Freigabe übernommen wird
     erstellt: str = ""
+    sicherheit: int = 0  # 0–100: wie sicher ARES sich ist
 
     def as_dict(self) -> dict:
         return self.__dict__.copy()

@@ -124,3 +124,49 @@ async def test_komfort_vorschlag(hass, freezer):
     vs = hass.states.get("sensor.ares_smart_home_vorschlaege")
     ids = [v["id"] for v in vs.attributes["offen"]]
     assert any(i.startswith("komfort|wohnzimmer|") for i in ids), ids
+
+
+async def test_fenster_erkennung_und_diagnose(hass, freezer):
+    from custom_components.ares_smart_home.diagnostics import async_get_config_entry_diagnostics
+
+    entry = await _setup(hass)
+    events = []
+    hass.bus.async_listen("ares_smart_home_fenster", lambda e: events.append(e))
+    brain = hass.data[DOMAIN][entry.entry_id]
+    for i, t in enumerate([21.0, 21.0, 21.0, 21.0, 21.0, 21.0, 20.2]):
+        hass.states.async_set("climate.wz", "heat", {"temperature": 21, "current_temperature": t, "hvac_action": "heating"})
+        freezer.tick(timedelta(minutes=2))
+        brain._zyklus()
+        await hass.async_block_till_done()
+    assert events and events[0].data["raum"] == "wohnzimmer"
+    assert brain.raum_status["wohnzimmer"]["fenster_vermutet"]
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["version"] and "wohnzimmer" in diag["raeume"]
+    assert diag["einstellungen"]["persons"] == "**REDACTED**"
+
+
+async def test_vorheizen_vorschlag_und_ausfuehren(hass, freezer):
+    entry = await _setup(hass)
+    brain = hass.data[DOMAIN][entry.entry_id]
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    brain.data["raeume"]["wohnzimmer"] = {"aktiv": {"gain": 0.05, "loss": 0.02, "n_gain": 100, "n_loss": 100}}
+    brain.data["personen"]["person.kind"] = {"zeiten_werktag": [910, 905, 915, 910], "zeiten_frei": []}
+    freezer.move_to(dt_util.as_utc(dt_util.now().replace(year=2026, month=12, day=9, hour=12, minute=0)))  # Mittwoch
+    brain._zyklus()
+    vid = "vorheizen|wohnzimmer|werktag"
+    assert vid in brain.vorschlaege.offen
+    assert brain.vorschlaege.offen[vid].sicherheit > 0
+    await brain.async_freigabe(vid, True)
+    assert brain.data["regeln"]["vorheizen"]["wohnzimmer|werktag"]["minute"] == 910
+    # kurz vor der Ankunft, niemand zu Hause, Raum kalt -> heizt vor
+    hass.states.async_set("climate.wz", "heat", {"temperature": 18, "current_temperature": 18, "hvac_action": "idle"})
+    brain._zyklus()
+    freezer.move_to(dt_util.as_utc(dt_util.now().replace(hour=15, minute=0)))
+    brain._minute()
+    await hass.async_block_till_done()
+    assert calls and calls[-1].data["temperature"] == 21.0
+    # nur einmal am Tag
+    n = len(calls)
+    brain._minute()
+    await hass.async_block_till_done()
+    assert len(calls) == n
