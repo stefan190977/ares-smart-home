@@ -33,6 +33,7 @@
 - [Installation](#installation)
 - [Einstellungen der Integration](#einstellungen-der-integration)
 - [Sensoren & Dienste](#sensoren--dienste)
+- [Blueprints](#blueprints)
 - [Datenschutz](#datenschutz)
 - [Häufige Fragen](#häufige-fragen)
 
@@ -216,6 +217,17 @@ data:
   id: "licht|person.kind|light.flur"   # oder "alle"
   ok: true                               # false = ablehnen
 ```
+
+## Blueprints
+
+Fertige Automationen, mit einem Klick importiert:
+
+| Blueprint | Was er macht | Import |
+|---|---|---|
+| 📱 **Freigabe am Handy** | Jeder neue Vorschlag kommt als Mitteilung aufs Handy, mit den Knöpfen **Freigeben** und **Ablehnen** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Ffreigabe_am_handy.yaml) |
+| 🔥 **Holz nachlegen melden** | Meldet sich (auf Wunsch auch als Sprachansage), wenn Holz nachgelegt werden muss, mit Ruhezeit | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fholz_nachlegen.yaml) |
+
+Beide brauchen die Home-Assistant-App auf dem Handy.
 
 ## Datenschutz
 

@@ -35,6 +35,7 @@
 - [Installation](#installation)
 - [Integration settings](#integration-settings)
 - [Sensors & services](#sensors--services)
+- [Blueprints](#blueprints)
 - [Privacy](#privacy)
 - [FAQ](#faq)
 
@@ -218,6 +219,17 @@ data:
   id: "licht|person.kid|light.hallway"   # or "alle" (all)
   ok: true                                 # false = reject
 ```
+
+## Blueprints
+
+Ready-made automations, imported with one click:
+
+| Blueprint | What it does | Import |
+|---|---|---|
+| 📱 **Approve on your phone** | Every new suggestion arrives as a phone notification with **Approve** and **Reject** buttons | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Ffreigabe_am_handy.yaml) |
+| 🔥 **Wood refill reminder** | Notifies you (and optionally announces on a speaker) when wood needs adding, with quiet hours | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fholz_nachlegen.yaml) |
+
+Both need the Home Assistant Companion app on your phone.
 
 ## Privacy
 
