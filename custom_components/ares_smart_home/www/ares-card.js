@@ -155,7 +155,7 @@ class AresCard extends HTMLElement {
       h += `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px">
         <span class="b">${esc(a.name)}${a.fenster ? ` <span class="rt">· Fenster offen</span>` : ""}</span>
         <span><span class="b" style="font-size:15px">${fmt(a.ist)}°</span> <span class="mu">/ ${fmt(a.soll)}°</span></span></div>
-        <div style="display:flex;justify-content:space-between;font-size:12px" class="mu"><span>${a.trend_k_h != null ? (a.trend_k_h >= 0 ? "↑ " : "↓ ") + fmt(Math.abs(a.trend_k_h)) + " K/h · " : ""}${s.state === "0" ? "warm" : "warm in " + minTxt(a.warm_in_min)}</span>
+        <div style="display:flex;justify-content:space-between;font-size:12px" class="mu"><span>${a.trend_k_h != null ? (a.trend_k_h >= 0 ? "↑ " : "↓ ") + fmt(Math.abs(a.trend_k_h)) + " K/h · " : ""}${a.ist == null || a.soll == null ? "noch keine Daten" : s.state === "0" ? "warm" : "warm in " + minTxt(a.warm_in_min)}</span>
         <span>${a.lernschritte || 0} Lernschritte</span></div>
         ${ventil != null ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, ventil))}%"></i></div>` : ""}</div>`;
     }
@@ -212,8 +212,10 @@ class AresCard extends HTMLElement {
     const n = teile.length;
     const W = 1000, H = 420, step = W / n;
     const val = (e) => { const s = e && this._s(e); const f = s ? parseFloat(s.state) : NaN; return isNaN(f) ? null : f; };
-    const on = (t) => { if (t.laeuft) { const s = this._s(t.laeuft); return s ? ["on", "heat", "heating", "true"].includes(s.state) : false; } const v = val(t.temperatur); return v === null ? true : v > 40; };
-    const any = teile.some((t) => ["holzkessel", "gastherme", "waermepumpe"].includes(t.typ) && on(t));
+    const QUELLEN = ["holzkessel", "gastherme", "waermepumpe"];
+    const eigen = (t) => { if (t.laeuft) { const s = this._s(t.laeuft); return s ? ["on", "heat", "heating", "true"].includes(s.state) : false; } const v = val(t.temperatur); return v === null ? null : v > 40; };
+    const any = teile.some((t) => QUELLEN.includes(t.typ) && eigen(t) === true);
+    const on = (t) => { const e = eigen(t); if (e !== null) return e; return QUELLEN.includes(t.typ) ? false : any; };
     let defs = `<defs>
       <linearGradient id="st" x1="0" x2="1"><stop offset="0" stop-color="#3b3631"/><stop offset=".38" stop-color="#ece6da"/><stop offset="1" stop-color="#25221e"/></linearGradient>
       <linearGradient id="an" x1="0" x2="1"><stop offset="0" stop-color="#15171a"/><stop offset=".3" stop-color="#5a6068"/><stop offset="1" stop-color="#0e0f11"/></linearGradient>

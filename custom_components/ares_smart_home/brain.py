@@ -10,6 +10,7 @@ from homeassistant.const import STATE_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_U
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -79,8 +80,15 @@ class AresBrain:
         self._unsub.append(async_track_time_interval(self.hass, self._save_cb, timedelta(minutes=10)))
         if o.get(CONF_BOILER):
             self._unsub.append(async_track_time_interval(self.hass, self._holz_lernen, timedelta(hours=1)))
-            self.hass.async_create_task(self._holz_lernen())
-        self._zyklus()
+
+        @callback
+        def _gestartet(_hass: HomeAssistant) -> None:
+            # erst wenn alle Integrationen geladen sind, sonst fehlen Thermostate & Fühler
+            self._zyklus()
+            if self.opt.get(CONF_BOILER):
+                self.hass.async_create_task(self._holz_lernen())
+
+        self._unsub.append(async_at_started(self.hass, _gestartet))
 
     async def async_stop(self) -> None:
         for u in self._unsub:
