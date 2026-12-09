@@ -1,0 +1,14 @@
+name: 💡 Idea / Idee
+description: Suggest something ARES could learn or show / Was ARES noch lernen oder zeigen könnte
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Your idea / Deine Idee
+    validations:
+      required: true
+  - type: textarea
+    id: wozu
+    attributes:
+      label: What would it help with? / Wobei würde es helfen?

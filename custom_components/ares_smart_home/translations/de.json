@@ -1,0 +1,328 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ARES Smart Home einrichten",
+        "description": "ARES hat sich dein Zuhause angesehen und das gefunden:\n\n{gefunden}\n\nDie Räume kommen aus den Bereichen in Home Assistant. Alles lässt sich danach unter „Konfigurieren“ ändern.",
+        "data": {
+          "uebernehmen": "Gefundenes übernehmen",
+          "outdoor_sensor": "Außentemperatur",
+          "workday_sensor": "Arbeitstag-Sensor (Feiertage)"
+        },
+        "data_description": {
+          "uebernehmen": "Aus: du richtest alles selbst ein."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "ARES ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ARES Smart Home",
+        "description": "Was möchtest du einstellen?",
+        "menu_options": {
+          "erkennen": "🔍 Automatisch erkennen",
+          "raeume": "Räume & Thermostate",
+          "heizung": "Heizung & Komfort-Lernen",
+          "holz": "Wärmeerzeuger (Holz, Puffer, Wärmepumpe)",
+          "licht": "Licht & Anwesenheit",
+          "ansagen": "Ansagen & Wochenbericht",
+          "allgemein": "Allgemein, Sprache & Sicherheit",
+          "regeln": "Freigegebene Regeln",
+          "wissen": "Gelerntes zurücksetzen",
+          "fertig": "Speichern & schließen"
+        }
+      },
+      "raeume": {
+        "title": "Räume & Thermostate",
+        "menu_options": {
+          "raum_neu": "Raum hinzufügen",
+          "raum_waehlen": "Raum bearbeiten",
+          "raum_weg": "Raum entfernen",
+          "init": "← Zurück"
+        }
+      },
+      "raum_neu": {
+        "title": "Raum hinzufügen",
+        "description": "Pflicht ist nur das Thermostat. Ein eigener Raumfühler, die Ventilöffnung und ein Fensterkontakt machen das Lernen genauer.",
+        "data": {
+          "name": "Name des Raums",
+          "climate": "Thermostat",
+          "temperature_sensor": "Raumtemperatur-Fühler",
+          "valve_sensor": "Ventilöffnung in %",
+          "window_sensor": "Fensterkontakt",
+          "vorrang": "Vorrang-Raum (wichtigster Raum)",
+          "lernen": "In diesem Raum lernen"
+        }
+      },
+      "raum_waehlen": {
+        "title": "Raum bearbeiten",
+        "data": {
+          "raum": "Welcher Raum?"
+        }
+      },
+      "raum_bearbeiten": {
+        "title": "{raum} bearbeiten",
+        "data": {
+          "name": "Name des Raums",
+          "climate": "Thermostat",
+          "temperature_sensor": "Raumtemperatur-Fühler",
+          "valve_sensor": "Ventilöffnung in %",
+          "window_sensor": "Fensterkontakt",
+          "vorrang": "Vorrang-Raum (wichtigster Raum)",
+          "lernen": "In diesem Raum lernen"
+        }
+      },
+      "raum_weg": {
+        "title": "Raum entfernen",
+        "data": {
+          "raeume": "Räume"
+        }
+      },
+      "heizung": {
+        "title": "Heizung & Komfort-Lernen",
+        "description": "Komfort-Lernen: Stellst du an mehreren Tagen zur gleichen Zeit von Hand wärmer oder kühler, schlägt ARES vor, das zu übernehmen.",
+        "data": {
+          "outdoor_sensor": "Außentemperatur",
+          "workday_sensor": "Arbeitstag-Sensor (Feiertage)",
+          "komfort_an": "Komfort-Lernen aktiv",
+          "komfort_tage": "Vorschlag nach so vielen Tagen",
+          "komfort_max": "Zuschlag höchstens",
+          "komfort_block_h": "Zeitfenster",
+          "vorheizen_lernen": "Vorheizen vor dem Heimkommen vorschlagen",
+          "vorheizen_ziel": "Vorheizen auf",
+          "fenster_erkennen": "Offene Fenster am Temperatursturz erkennen",
+          "fenster_abfall": "Temperatursturz in 10 Minuten"
+        },
+        "data_description": {
+          "vorheizen_lernen": "ARES kennt die Heimkommzeiten und wie lange jeder Raum zum Aufheizen braucht.",
+          "fenster_erkennen": "Nur für Räume ohne Fensterkontakt. Während das Fenster offen ist, lernt ARES dort nichts.",
+          "komfort_block_h": "Handänderungen werden in Zeitfenstern dieser Größe gesammelt."
+        }
+      },
+      "holz": {
+        "title": "Wärmeerzeuger",
+        "description": "Womit heizt du? Holzvergaser: ARES lernt, wann nachgelegt werden muss. Pufferspeicher: ARES rechnet aus, wie lange der Puffer reicht. Wärmepumpe oder Kessel: ARES zählt Starts und Laufzeit und warnt, wenn die Anlage taktet.",
+        "data": {
+          "waermeerzeuger": "Wärmeerzeuger",
+          "boiler_sensor": "Kessel- oder Puffertemperatur (oben)",
+          "flow_sensor": "Vorlauftemperatur",
+          "puffer_unten_sensor": "Puffertemperatur unten (optional)",
+          "holz_kessel_voll": "Kessel/Puffer gilt als voll ab",
+          "puffer_min": "Puffer leer unter",
+          "erzeuger_laeuft": "Läuft-Signal (Leistung in W oder an/aus)",
+          "erzeuger_an_ab_watt": "Läuft ab Leistung",
+          "takt_starts_pro_stunde": "Takten ab Starts pro Stunde"
+        },
+        "data_description": {
+          "erzeuger_laeuft": "Für Wärmepumpe und Kessel: ein Leistungssensor (z. B. Steckdose/Zähler) oder eine an/aus-Entität.",
+          "puffer_min": "Darunter reicht das Wasser nicht mehr zum Heizen."
+        }
+      },
+      "licht": {
+        "title": "Licht & Anwesenheit",
+        "description": "ARES beobachtet, welche Lichter ihr beim Heimkommen und zu festen Uhrzeiten einschaltet, und macht daraus Vorschläge. Nichts passiert ohne deine Freigabe.",
+        "data": {
+          "persons": "Personen",
+          "lights": "Lichter & Schalter",
+          "licht_lernen": "Licht-Lernen aktiv",
+          "licht_heimkommen_min": "Lichter zählen bis … nach dem Heimkommen",
+          "licht_treffer": "Vorschlag, wenn bei so vielen der letzten 5 Heimkünfte",
+          "zeit_lernen": "Feste Uhrzeiten lernen",
+          "zeit_tage": "Uhrzeit-Vorschlag nach so vielen Tagen",
+          "zeit_toleranz": "Uhrzeit darf schwanken um ±",
+          "dunkel_sonne": "Dunkel, wenn die Sonne tiefer steht als",
+          "nur_wenn_jemand_da": "Licht nur einschalten, wenn jemand zu Hause ist",
+          "urlaub_ab_stunden": "Urlaubsmodus, wenn alle so lange weg sind",
+          "anwesenheit_simulieren": "Im Urlaub Anwesenheit simulieren"
+        },
+        "data_description": {
+          "anwesenheit_simulieren": "Freigegebene Zeit-Regeln für Licht laufen dann auch, wenn niemand zu Hause ist. Im Urlaub lernt ARES nichts."
+        }
+      },
+      "ansagen": {
+        "title": "Ansagen & Wochenbericht",
+        "description": "ARES kann über einen Lautsprecher Bescheid sagen. In der Ruhezeit bleibt es still.",
+        "data": {
+          "tts_entity": "Sprachdienst",
+          "media_player": "Lautsprecher",
+          "ansage_vorschlag": "Ansage bei neuem Vorschlag",
+          "ansage_holz": "Ansage, wenn Holz nachgelegt werden muss",
+          "ruhe_von": "Ruhezeit von",
+          "ruhe_bis": "Ruhezeit bis",
+          "wochenbericht": "Wochenbericht (sonntags)",
+          "wochenbericht_zeit": "Wochenbericht um"
+        },
+        "data_description": {
+          "wochenbericht": "Löst das Ereignis ares_smart_home_wochenbericht aus. Mit dem Blueprint kommt er aufs Handy."
+        }
+      },
+      "regeln": {
+        "title": "Freigegebene Regeln",
+        "description": "{anzahl} Regeln aktiv. Markierte Regeln werden beim Speichern gelöscht.",
+        "data": {
+          "loeschen": "Löschen"
+        }
+      },
+      "wissen": {
+        "title": "Gelerntes zurücksetzen",
+        "description": "Achtung: Das Gelernte geht verloren und ARES fängt in diesem Bereich von vorne an.",
+        "data": {
+          "was": "Was zurücksetzen?",
+          "sicher": "Ja, wirklich zurücksetzen"
+        }
+      },
+      "erkennen": {
+        "title": "Automatisch erkennen",
+        "description": "ARES hat neu gesucht:\n\n{gefunden}\n\nNeu dazugekommen: {neu_raeume} Räume, {neu_lichter} Lichter, {neu_personen} Personen. Bereits eingerichtete Räume bleiben unverändert.",
+        "data": {
+          "raeume": "Neue Räume hinzufügen",
+          "lichter": "Neue Lichter hinzufügen",
+          "personen": "Neue Personen hinzufügen",
+          "rest": "Fehlende Sensoren ergänzen (Außen, Feiertage, Kessel, Sprachdienst)"
+        }
+      },
+      "allgemein": {
+        "title": "Allgemein, Sprache & Sicherheit",
+        "description": "ARES schaltet nur freigegebene Regeln. Zusätzlich gelten diese Grenzen immer. Über den Schalter „ARES-Automatik“ kannst du alles jederzeit pausieren.",
+        "data": {
+          "sprache": "Sprache von ARES",
+          "temperatur_min": "ARES stellt nie tiefer als",
+          "temperatur_max": "ARES stellt nie höher als",
+          "max_aktionen_10min": "Höchstens so viele Aktionen in 10 Minuten"
+        },
+        "data_description": {
+          "sprache": "Für Vorschläge, Protokoll, Ansagen, Wochenbericht und die Karte. Die Menüs selbst folgen der Sprache in deinem Profil.",
+          "max_aktionen_10min": "Wird es mehr, pausiert sich ARES selbst und meldet sich."
+        }
+      }
+    },
+    "error": {
+      "raum_doppelt": "Diesen Raum gibt es schon."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "lernt": "Lernt",
+          "wartet_auf_freigabe": "Wartet auf Freigabe",
+          "urlaub": "Urlaub"
+        }
+      },
+      "vorschlaege": {
+        "name": "Vorschläge"
+      },
+      "holz": {
+        "name": "Holz-Assistent",
+        "state": {
+          "unbekannt": "Unbekannt",
+          "nachlegen": "Jetzt nachlegen",
+          "bald": "Bald nachlegen",
+          "ok": "Reicht noch",
+          "voll": "Kessel voll",
+          "heizt": "Heizt auf"
+        }
+      },
+      "anwesenheit": {
+        "name": "Zu Hause"
+      },
+      "raum": {
+        "name": "{name} warm in"
+      },
+      "puffer": {
+        "name": "Pufferspeicher",
+        "state": {
+          "unbekannt": "Unbekannt",
+          "nachlegen": "Leer",
+          "bald": "Bald leer",
+          "ok": "Reicht noch",
+          "voll": "Voll",
+          "heizt": "Wird geladen"
+        }
+      },
+      "erzeuger": {
+        "name": "Wärmeerzeuger",
+        "state": {
+          "laeuft": "Läuft",
+          "aus": "Aus",
+          "taktet": "Taktet",
+          "unbekannt": "Unbekannt"
+        }
+      }
+    },
+    "switch": {
+      "automatik": {
+        "name": "ARES-Automatik"
+      }
+    }
+  },
+  "services": {
+    "freigabe": {
+      "name": "Vorschlag freigeben/ablehnen",
+      "description": "Einen gelernten Vorschlag übernehmen oder ablehnen.",
+      "fields": {
+        "id": {
+          "name": "Vorschlag-ID",
+          "description": "ID aus sensor.ares_smart_home_vorschlage (oder „alle“)."
+        },
+        "ok": {
+          "name": "Freigeben",
+          "description": "An = übernehmen, aus = ablehnen."
+        }
+      }
+    },
+    "regel_entfernen": {
+      "name": "Regel entfernen",
+      "description": "Eine freigegebene Regel löschen (Licht oder Vorheizen).",
+      "fields": {
+        "art": {
+          "name": "Art",
+          "description": "ankunft, zeit oder vorheizen"
+        },
+        "schluessel": {
+          "name": "Schlüssel",
+          "description": "Schlüssel der Regel"
+        }
+      }
+    }
+  },
+  "selector": {
+    "zeitfenster": {
+      "options": {
+        "1": "1 Stunde",
+        "2": "2 Stunden",
+        "3": "3 Stunden",
+        "4": "4 Stunden"
+      }
+    },
+    "vergessen": {
+      "options": {
+        "komfort": "Komfort (Handänderungen am Thermostat)",
+        "licht": "Licht & Licht-Regeln",
+        "holz": "Holz-Assistent",
+        "alles": "ALLES (ARES fängt von vorne an)"
+      }
+    },
+    "erzeuger": {
+      "options": {
+        "holz": "Holzvergaser / Holzkessel",
+        "puffer": "Pufferspeicher",
+        "waermepumpe": "Wärmepumpe",
+        "kessel": "Gas-, Öl- oder Pelletkessel",
+        "keiner": "Nichts davon / Fernwärme"
+      }
+    },
+    "sprache": {
+      "options": {
+        "auto": "Automatisch (wie Home Assistant)",
+        "de": "Deutsch",
+        "en": "English"
+      }
+    }
+  }
+}

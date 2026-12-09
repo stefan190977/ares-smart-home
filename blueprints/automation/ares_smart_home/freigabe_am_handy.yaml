@@ -1,0 +1,74 @@
+blueprint:
+  name: "ARES – Vorschläge am Handy freigeben / Approve suggestions on your phone"
+  description: >
+    Schickt bei jedem neuen ARES-Vorschlag eine Mitteilung mit den Knöpfen
+    „Freigeben“ und „Ablehnen“ an dein Handy (Companion-App).
+    Sends a notification with "Approve" and "Reject" buttons for every new ARES suggestion.
+  domain: automation
+  source_url: https://github.com/stefan190977/ares-smart-home/blob/main/blueprints/automation/ares_smart_home/freigabe_am_handy.yaml
+  author: ARES Smart Home
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    handy:
+      name: Handy / Phone
+      description: Gerät mit der Home-Assistant-App / Device running the Companion app
+      selector:
+        device:
+          integration: mobile_app
+    text_ok:
+      name: Text „Freigeben“ / “Approve” text
+      default: "✓ Freigeben"
+      selector:
+        text: {}
+    text_nein:
+      name: Text „Ablehnen“ / “Reject” text
+      default: "✕ Ablehnen"
+      selector:
+        text: {}
+
+mode: queued
+max: 20
+
+triggers:
+  - trigger: event
+    event_type: ares_smart_home_vorschlag
+    id: neu
+  - trigger: event
+    event_type: mobile_app_notification_action
+    id: antwort
+
+conditions:
+  - condition: template
+    value_template: >
+      {{ trigger.id == 'neu' or (trigger.event.data.action | default('')).startswith('ARES_') }}
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: neu
+        sequence:
+          - domain: mobile_app
+            type: notify
+            device_id: !input handy
+            title: "ARES: {{ trigger.event.data.titel }}"
+            message: "{{ trigger.event.data.text }}"
+            data:
+              tag: "ares_{{ trigger.event.data.id | replace('|', '_') }}"
+              group: ares
+              actions:
+                - action: "ARES_OK|{{ trigger.event.data.id }}"
+                  title: !input text_ok
+                - action: "ARES_NO|{{ trigger.event.data.id }}"
+                  title: !input text_nein
+      - conditions:
+          - condition: trigger
+            id: antwort
+        sequence:
+          - variables:
+              teil: "{{ trigger.event.data.action.split('|', 1) }}"
+          - action: ares_smart_home.freigabe
+            data:
+              id: "{{ teil[1] }}"
+              ok: "{{ teil[0] == 'ARES_OK' }}"

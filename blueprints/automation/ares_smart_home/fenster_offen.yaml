@@ -1,0 +1,89 @@
+blueprint:
+  name: "ARES – Offenes Fenster melden / Open window alert"
+  description: >
+    ARES erkennt offene Fenster auch ohne Fensterkontakt am plötzlichen Temperatursturz.
+    Dieser Blueprint schickt dann eine Mitteilung und kann das Thermostat für eine Weile absenken.
+    ARES detects open windows by a sudden temperature drop, even without a window contact.
+    This blueprint notifies you and can lower the thermostat for a while.
+  domain: automation
+  source_url: https://github.com/stefan190977/ares-smart-home/blob/main/blueprints/automation/ares_smart_home/fenster_offen.yaml
+  author: ARES Smart Home
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    sprache:
+      name: Sprache / Language
+      default: de
+      selector:
+        select:
+          options:
+            - label: Deutsch
+              value: de
+            - label: English
+              value: en
+    handy:
+      name: Handy / Phone
+      selector:
+        device:
+          integration: mobile_app
+    absenken:
+      name: Thermostat absenken / Lower thermostat
+      default: false
+      selector:
+        boolean: {}
+    temperatur:
+      name: Absenken auf / Lower to
+      default: 12
+      selector:
+        number:
+          min: 5
+          max: 18
+          step: 0.5
+          unit_of_measurement: "°C"
+    dauer:
+      name: Wie lange / For how long
+      default: 20
+      selector:
+        number:
+          min: 5
+          max: 60
+          unit_of_measurement: min
+
+mode: parallel
+
+variables:
+  absenken: !input absenken
+  sprache: !input sprache
+
+triggers:
+  - trigger: event
+    event_type: ares_smart_home_fenster
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input handy
+    title: "🪟 {{ trigger.event.data.name }}"
+    message: >
+      {% if sprache == 'en' %}Window open? The temperature suddenly dropped to {{ trigger.event.data.temperatur | round(1) }} °C.
+      {% else %}Fenster offen? Die Temperatur ist plötzlich auf {{ trigger.event.data.temperatur | round(1) }} °C gefallen.{% endif %}
+    data:
+      tag: "ares_fenster_{{ trigger.event.data.raum }}"
+  - if:
+      - condition: template
+        value_template: "{{ absenken and trigger.event.data.climate }}"
+    then:
+      - variables:
+          vorher: "{{ state_attr(trigger.event.data.climate, 'temperature') }}"
+      - action: climate.set_temperature
+        target:
+          entity_id: "{{ trigger.event.data.climate }}"
+        data:
+          temperature: !input temperatur
+      - delay:
+          minutes: !input dauer
+      - action: climate.set_temperature
+        target:
+          entity_id: "{{ trigger.event.data.climate }}"
+        data:
+          temperature: "{{ vorher }}"

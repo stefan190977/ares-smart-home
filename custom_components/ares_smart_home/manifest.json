@@ -1,0 +1,20 @@
+{
+  "domain": "ares_smart_home",
+  "name": "ARES Smart Home",
+  "after_dependencies": [
+    "recorder",
+    "frontend",
+    "http"
+  ],
+  "codeowners": [
+    "@stefan190977"
+  ],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/stefan190977/ares-smart-home",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/stefan190977/ares-smart-home/issues",
+  "requirements": [],
+  "version": "1.0.0b1"
+}

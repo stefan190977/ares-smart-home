@@ -1,0 +1,325 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up ARES Smart Home",
+        "description": "ARES had a look around your home and found:\n\n{gefunden}\n\nRooms are taken from your Home Assistant areas. You can change everything later under “Configure”.",
+        "data": {
+          "uebernehmen": "Use what was found",
+          "outdoor_sensor": "Outdoor temperature",
+          "workday_sensor": "Workday sensor (public holidays)"
+        },
+        "data_description": {
+          "uebernehmen": "Off: you set everything up yourself."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "ARES is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ARES Smart Home",
+        "description": "What would you like to configure?",
+        "menu_options": {
+          "erkennen": "🔍 Detect automatically",
+          "raeume": "Rooms & thermostats",
+          "heizung": "Heating & comfort learning",
+          "holz": "Heat source (wood, buffer, heat pump)",
+          "licht": "Lights & presence",
+          "ansagen": "Announcements & weekly report",
+          "allgemein": "General, language & safety",
+          "regeln": "Approved rules",
+          "wissen": "Reset learned data",
+          "fertig": "Save & close"
+        }
+      },
+      "raeume": {
+        "title": "Rooms & thermostats",
+        "menu_options": {
+          "raum_neu": "Add room",
+          "raum_waehlen": "Edit room",
+          "raum_weg": "Remove room",
+          "init": "← Back"
+        }
+      },
+      "raum_neu": {
+        "title": "Add room",
+        "description": "Only the thermostat is required.",
+        "data": {
+          "name": "Room name",
+          "climate": "Thermostat",
+          "temperature_sensor": "Room temperature sensor",
+          "valve_sensor": "Valve opening %",
+          "window_sensor": "Window contact",
+          "vorrang": "Priority room",
+          "lernen": "Learn in this room"
+        }
+      },
+      "raum_waehlen": {
+        "title": "Edit room",
+        "data": {
+          "raum": "Which room?"
+        }
+      },
+      "raum_bearbeiten": {
+        "title": "Edit {raum}",
+        "data": {
+          "name": "Room name",
+          "climate": "Thermostat",
+          "temperature_sensor": "Room temperature sensor",
+          "valve_sensor": "Valve opening %",
+          "window_sensor": "Window contact",
+          "vorrang": "Priority room",
+          "lernen": "Learn in this room"
+        }
+      },
+      "raum_weg": {
+        "title": "Remove room",
+        "data": {
+          "raeume": "Rooms"
+        }
+      },
+      "heizung": {
+        "title": "Heating & comfort",
+        "data": {
+          "outdoor_sensor": "Outdoor temperature",
+          "workday_sensor": "Workday sensor",
+          "komfort_an": "Comfort learning enabled",
+          "komfort_tage": "Suggest after days",
+          "komfort_max": "Max offset",
+          "komfort_block_h": "Time window",
+          "vorheizen_lernen": "Suggest pre-heating before arrival",
+          "vorheizen_ziel": "Pre-heat to",
+          "fenster_erkennen": "Detect open windows by temperature drop",
+          "fenster_abfall": "Temperature drop within 10 minutes"
+        },
+        "data_description": {
+          "vorheizen_lernen": "ARES knows when people come home and how long each room takes to heat up.",
+          "fenster_erkennen": "Only for rooms without a window contact. While the window is open, ARES doesn't learn there.",
+          "komfort_block_h": "Manual changes are grouped into time windows of this size."
+        }
+      },
+      "holz": {
+        "title": "Heat source",
+        "description": "What heats your home? Wood boiler: ARES learns when to add wood. Buffer tank: ARES calculates how long it lasts. Heat pump or boiler: ARES counts starts and runtime and warns when it short-cycles.",
+        "data": {
+          "waermeerzeuger": "Heat source",
+          "boiler_sensor": "Boiler or buffer temperature (top)",
+          "flow_sensor": "Flow temperature",
+          "puffer_unten_sensor": "Buffer temperature bottom (optional)",
+          "holz_kessel_voll": "Boiler/buffer counts as full from",
+          "puffer_min": "Buffer empty below",
+          "erzeuger_laeuft": "Running signal (power in W or on/off)",
+          "erzeuger_an_ab_watt": "Running from power",
+          "takt_starts_pro_stunde": "Short-cycling from starts per hour"
+        },
+        "data_description": {
+          "erzeuger_laeuft": "For heat pumps and boilers: a power sensor (e.g. smart plug/meter) or an on/off entity.",
+          "puffer_min": "Below this the water is too cold for heating."
+        }
+      },
+      "licht": {
+        "title": "Lights & presence",
+        "data": {
+          "persons": "Persons",
+          "lights": "Lights & switches",
+          "licht_lernen": "Light learning enabled",
+          "licht_heimkommen_min": "Count lights up to … after arriving",
+          "licht_treffer": "Suggest when in this many of the last 5 arrivals",
+          "zeit_lernen": "Learn fixed times",
+          "zeit_tage": "Time suggestion after days",
+          "zeit_toleranz": "Time tolerance ±",
+          "dunkel_sonne": "Dark when sun elevation below",
+          "nur_wenn_jemand_da": "Only switch on when someone is home",
+          "urlaub_ab_stunden": "Holiday mode when everyone has been away for",
+          "anwesenheit_simulieren": "Simulate presence while on holiday"
+        },
+        "data_description": {
+          "anwesenheit_simulieren": "Approved light schedules then also run when nobody is home. ARES doesn't learn while on holiday."
+        }
+      },
+      "ansagen": {
+        "title": "Announcements & weekly report",
+        "data": {
+          "tts_entity": "TTS service",
+          "media_player": "Speaker",
+          "ansage_vorschlag": "Announce new suggestions",
+          "ansage_holz": "Announce when wood must be added",
+          "ruhe_von": "Quiet time from",
+          "ruhe_bis": "Quiet time until",
+          "wochenbericht": "Weekly report (Sundays)",
+          "wochenbericht_zeit": "Weekly report at"
+        },
+        "data_description": {
+          "wochenbericht": "Fires the event ares_smart_home_wochenbericht. Use the blueprint to get it on your phone."
+        }
+      },
+      "regeln": {
+        "title": "Approved rules",
+        "description": "{anzahl} rules active. Selected rules are deleted on save.",
+        "data": {
+          "loeschen": "Delete"
+        }
+      },
+      "wissen": {
+        "title": "Reset learned data",
+        "description": "Warning: learned data will be lost.",
+        "data": {
+          "was": "What to reset?",
+          "sicher": "Yes, really reset"
+        }
+      },
+      "erkennen": {
+        "title": "Detect automatically",
+        "description": "ARES searched again:\n\n{gefunden}\n\nNew since last time: {neu_raeume} rooms, {neu_lichter} lights, {neu_personen} people. Rooms you already set up stay unchanged.",
+        "data": {
+          "raeume": "Add new rooms",
+          "lichter": "Add new lights",
+          "personen": "Add new people",
+          "rest": "Fill in missing sensors (outdoor, holidays, boiler, TTS)"
+        }
+      },
+      "allgemein": {
+        "title": "General, language & safety",
+        "description": "ARES only runs approved rules. These limits always apply on top. Use the “ARES automation” switch to pause everything at any time.",
+        "data": {
+          "sprache": "ARES language",
+          "temperatur_min": "ARES never sets below",
+          "temperatur_max": "ARES never sets above",
+          "max_aktionen_10min": "At most this many actions in 10 minutes"
+        },
+        "data_description": {
+          "sprache": "For suggestions, log, announcements, weekly report and the card. The menus themselves follow the language in your profile.",
+          "max_aktionen_10min": "If exceeded, ARES pauses itself and notifies you."
+        }
+      }
+    },
+    "error": {
+      "raum_doppelt": "This room already exists."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "lernt": "Learning",
+          "wartet_auf_freigabe": "Waiting for approval",
+          "urlaub": "Holiday"
+        }
+      },
+      "vorschlaege": {
+        "name": "Suggestions"
+      },
+      "holz": {
+        "name": "Wood assistant",
+        "state": {
+          "unbekannt": "Unknown",
+          "nachlegen": "Add wood now",
+          "bald": "Add wood soon",
+          "ok": "Enough for now",
+          "voll": "Boiler full",
+          "heizt": "Heating up"
+        }
+      },
+      "anwesenheit": {
+        "name": "At home"
+      },
+      "raum": {
+        "name": "{name} warm in"
+      },
+      "puffer": {
+        "name": "Buffer tank",
+        "state": {
+          "unbekannt": "Unknown",
+          "nachlegen": "Empty",
+          "bald": "Empty soon",
+          "ok": "Enough for now",
+          "voll": "Full",
+          "heizt": "Charging"
+        }
+      },
+      "erzeuger": {
+        "name": "Heat source",
+        "state": {
+          "laeuft": "Running",
+          "aus": "Off",
+          "taktet": "Short-cycling",
+          "unbekannt": "Unknown"
+        }
+      }
+    },
+    "switch": {
+      "automatik": {
+        "name": "ARES automation"
+      }
+    }
+  },
+  "services": {
+    "freigabe": {
+      "name": "Approve/reject suggestion",
+      "description": "Apply or reject a learned suggestion.",
+      "fields": {
+        "id": {
+          "name": "Suggestion ID",
+          "description": "ID from the suggestions sensor (or “alle”)."
+        },
+        "ok": {
+          "name": "Approve",
+          "description": "On = apply, off = reject."
+        }
+      }
+    },
+    "regel_entfernen": {
+      "name": "Remove rule",
+      "description": "Delete an approved rule (lights or pre-heating).",
+      "fields": {
+        "art": {
+          "name": "Type",
+          "description": "ankunft (arrival), zeit (time) or vorheizen (pre-heat)"
+        },
+        "schluessel": {
+          "name": "Key",
+          "description": "Rule key"
+        }
+      }
+    }
+  },
+  "selector": {
+    "zeitfenster": {
+      "options": {
+        "1": "1 hour",
+        "2": "2 hours",
+        "3": "3 hours",
+        "4": "4 hours"
+      }
+    },
+    "vergessen": {
+      "options": {
+        "komfort": "Comfort (manual thermostat changes)",
+        "licht": "Lights & light rules",
+        "holz": "Wood boiler assistant",
+        "alles": "EVERYTHING (ARES starts from scratch)"
+      }
+    },
+    "erzeuger": {
+      "options": {
+        "holz": "Wood gasification boiler",
+        "puffer": "Buffer tank",
+        "waermepumpe": "Heat pump",
+        "kessel": "Gas, oil or pellet boiler",
+        "keiner": "None of these / district heating"
+      }
+    },
+    "sprache": {
+      "options": {
+        "auto": "Automatic (like Home Assistant)",
+        "de": "Deutsch",
+        "en": "English"
+      }
+    }
+  }
+}

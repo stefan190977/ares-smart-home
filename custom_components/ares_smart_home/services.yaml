@@ -1,0 +1,22 @@
+freigabe:
+  fields:
+    id:
+      required: true
+      example: "licht|person.papa|light.flur"
+      selector:
+        text:
+    ok:
+      required: true
+      selector:
+        boolean:
+regel_entfernen:
+  fields:
+    art:
+      required: true
+      selector:
+        select:
+          options: ["ankunft", "zeit", "vorheizen"]
+    schluessel:
+      required: true
+      selector:
+        text:
