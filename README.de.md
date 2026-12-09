@@ -30,11 +30,14 @@
 
 - [Warum ARES?](#warum-ares)
 - [Was ARES lernt](#was-ares-lernt)
+- [Was brauche ich?](#was-brauche-ich)
 - [Installation](#installation)
 - [Automatische Einrichtung](#automatische-einrichtung)
 - [Das fertige ARES-Dashboard](#das-fertige-ares-dashboard)
 - [Die ARES-Karte](#die-ares-karte)
 - [Einstellungen der Integration](#einstellungen-der-integration)
+- [Sicherheit](#sicherheit)
+- [Sprache](#sprache)
 - [Blueprints](#blueprints)
 - [Hardware & Leistung](#hardware--leistung)
 - [Sensoren, Ereignisse & Dienste](#sensoren-ereignisse--dienste)
@@ -52,6 +55,7 @@ Die meisten Automationen musst du dir selbst ausdenken und von Hand pflegen. ARE
 | 🔍 **Richtet sich selbst ein** | Findet Thermostate, Fensterkontakte, Fühler, Lichter und Personen von allein |
 | 🖼️ **Komplettes Dashboard dabei** | Zentrale und Ereignisseite mit einer Zeile, keine weiteren HACS-Karten |
 | 🌍 **Deutsch & Englisch** | Richtet sich nach der Sprache von Home Assistant: Einstellungen, Karte, Vorschläge, Berichte |
+| 🛡 **Sicher gebaut** | Pause-Schalter, Temperaturgrenzen, Notbremse – siehe [Sicherheit](#sicherheit) |
 | 🪶 **Leichtgewicht** | Läuft auf einem Raspberry Pi neben Home Assistant |
 | 🔒 **Bleibt zu Hause** | Keine Cloud, kein Konto, keine Telemetrie |
 
@@ -66,6 +70,8 @@ Die meisten Automationen musst du dir selbst ausdenken und von Hand pflegen. ARE
 | 💡 **Licht** | Welche Lichter nach dem Heimkommen im Dunkeln angehen und welche zu festen Zeiten | „Wenn das Kind heimkommt: Flur einschalten?“ |
 | 🏠 **Anwesenheit** | Heimkommzeiten je Person, erstes Licht, Urlaub | „Wer ist zu Hause“, Urlaubsmodus mit Anwesenheitssimulation |
 | 🌲 **Holzkessel** *(optional)* | Bei welcher Kessel-/Vorlauftemperatur nachgelegt wird, wie lange eine Ladung reicht | „Holz reicht noch ca. 2 h 30“ |
+| 🛢 **Pufferspeicher** *(optional)* | Wie schnell der Puffer auskühlt | „Puffer reicht noch 4 h 10“, Warnung bevor er leer ist |
+| ♨ **Wärmepumpe / Kessel** *(optional)* | Starts, Laufzeit und Takten (auch Gas, Öl, Pellets) | Starts heute, Laufzeit, Warnung wenn sie taktet |
 | 📊 **Wochenbericht** | Alles, was ARES in der Woche gelernt und getan hat | Jeden Sonntag eine kurze Zusammenfassung |
 
 **So entsteht ein Vorschlag:**
@@ -76,6 +82,17 @@ Die meisten Automationen musst du dir selbst ausdenken und von Hand pflegen. ARE
 ```
 
 Abgelehnte Vorschläge kommen nicht ständig wieder. Freigegebene Regeln lassen sich jederzeit entfernen. ARES lernt nur aus **Handänderungen** – Automationen und ARES selbst werden ignoriert. Im Urlaub lernt ARES nichts.
+
+## Was brauche ich?
+
+| | |
+|---|---|
+| **Pflicht** | Home Assistant 2024.10 oder neuer · [HACS](https://hacs.xyz) |
+| **Empfohlen** | Thermostate (`climate`), die Bereichen zugeordnet sind · die **Home-Assistant-App** auf allen Handys für zuverlässige Anwesenheit |
+| **Optional** | Fensterkontakte · Raumfühler · Außentemperatur · Arbeitstag-Integration · Lautsprecher mit Sprachausgabe · Holzkessel-/Puffertemperaturen · Leistungssensor der Wärmepumpe |
+| **Nicht nötig** | ❌ Telegram-Bot · ❌ Cloud oder Konto · ❌ zweiter Raspberry Pi oder Mini-PC · ❌ MQTT · ❌ weitere HACS-Karten · ❌ Add-ons |
+
+Mitteilungen kommen über die Home-Assistant-App. Wer lieber Telegram, Signal oder E-Mail nutzt, kann die [Ereignisse](#sensoren-ereignisse--dienste) von ARES in einer eigenen Automation verwenden.
 
 ## Installation
 
@@ -255,13 +272,39 @@ Die Karte wird **mit der Integration mitgeliefert**, keine weiteren HACS-Karten 
 | **🔍 Automatisch erkennen** | Neu suchen nach Räumen, Lichtern und Personen |
 | **Räume & Thermostate** | Je Raum: Thermostat, Fühler, Ventil, Fensterkontakt, Vorrang-Raum, Lernen an/aus |
 | **Heizung & Komfort-Lernen** | Außentemperatur, Arbeitstag-Sensor, Komfort-Lernen, **Vorheizen** und Zieltemperatur, **Fenster-Erkennung** und Empfindlichkeit |
-| **Holzkessel** | Kessel- und Vorlauftemperatur, „voll“-Temperatur |
+| **Wärmeerzeuger** | Holzvergaser, **Pufferspeicher**, **Wärmepumpe**, Gas-/Öl-/Pelletkessel oder keiner · Temperaturen · Läuft-Signal (Leistung oder an/aus) · Takt-Grenze |
 | **Licht & Anwesenheit** | Personen und Lichter, Zeitfenster, Schwellen, feste Zeiten, Dunkelheit, **Urlaubsmodus** und **Anwesenheitssimulation** |
+| **Allgemein, Sprache & Sicherheit** | **Sprache** (automatisch / Deutsch / English) · tiefste und höchste Temperatur, die ARES stellen darf · Notbremse |
 | **Ansagen & Wochenbericht** | Sprachdienst und Lautsprecher, Ansagen, Ruhezeit, **Wochenbericht** |
 | **Freigegebene Regeln** | Licht- und Vorheiz-Regeln ansehen und löschen |
 | **Gelerntes zurücksetzen** | Einzelne Bereiche, Räume oder alles vergessen |
 
 Jede Einstellung hat einen sinnvollen Standardwert. Du kannst ARES also auch einfach laufen lassen.
+
+## Sicherheit
+
+ARES ist so gebaut, dass es nichts tun kann, dem du nicht zugestimmt hast:
+
+| | |
+|---|---|
+| ✋ **Erst Freigabe** | Nur freigegebene Regeln werden ausgeführt. Alles andere bleibt ein Vorschlag. |
+| ⏸ **Pause-Schalter** | `switch.ares_smart_home_automatik` (auch als Knopf in der Zentrale) stoppt sofort alle Aktionen. ARES lernt und schlägt weiter vor. |
+| 🌡 **Temperaturgrenzen** | ARES stellt nie tiefer oder höher als deine Grenzen (Standard 12–25 °C) und hält immer die Min/Max des Thermostats ein. |
+| 🛑 **Notbremse** | Mehr als 30 Aktionen in 10 Minuten (einstellbar) → ARES pausiert sich selbst, protokolliert es und zeigt eine Meldung. |
+| 🎯 **Ein Weg für alles** | Jede Schaltaktion läuft durch eine einzige geprüfte Funktion. |
+| 🧠 **Lernt nur von Menschen** | Änderungen durch Automationen oder durch ARES selbst werden ignoriert. |
+| 🔒 **Nur lokal** | Keine Cloud, kein Konto, keine Verbindungen nach außen, keine Telemetrie, keine fremden Python-Pakete. |
+| ✅ **Automatisch geprüft** | Jede Änderung durchläuft Hassfest, HACS-Prüfung, Tests und den Sicherheits-Scan GitHub CodeQL. |
+
+Sicherheitsproblem gefunden? Bitte vertraulich melden – siehe [SECURITY.md](SECURITY.md).
+
+## Sprache
+
+ARES spricht **Deutsch und Englisch**. Standardmäßig richtet es sich nach der Sprache von Home Assistant. Umstellen geht jederzeit:
+
+- **Integration:** *Konfigurieren → Allgemein, Sprache & Sicherheit → Sprache* – für Vorschläge, Protokoll, Ansagen, Wochenbericht und die Karte.
+- **Karte:** *Karte bearbeiten → Allgemein → Sprache* – nur für diese eine Karte.
+- Die Einstellungsmenüs selbst folgen der Sprache in deinem Home-Assistant-**Profil**.
 
 ## Blueprints
 
@@ -272,6 +315,7 @@ Fertige Automationen, mit einem Klick importiert. Alle zweisprachig.
 | 📱 **Freigabe am Handy** | Jeder neue Vorschlag als Mitteilung mit **Freigeben** / **Ablehnen** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Ffreigabe_am_handy.yaml) |
 | 🪟 **Offenes Fenster melden** | Mitteilung, wenn ARES ein offenes Fenster erkennt, auf Wunsch Thermostat absenken | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Ffenster_offen.yaml) |
 | 🔥 **Holz nachlegen melden** | Mitteilung (und auf Wunsch Sprachansage), wenn Holz nachgelegt werden muss, mit Ruhezeit | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fholz_nachlegen.yaml) |
+| ♨ **Warnungen der Anlage** | Wärmepumpe/Kessel taktet oder ARES-Notbremse | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fanlage_warnung.yaml) |
 | 📊 **Wochenbericht** | Die Sonntags-Zusammenfassung aufs Handy | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fwochenbericht.yaml) |
 
 Dafür braucht es die Home-Assistant-App auf dem Handy.
@@ -300,7 +344,9 @@ Gemessen: Ein Raum-Lernschritt dauert 0,03 ms am Desktop (ca. 0,3 ms auf einem P
 | `sensor.ares_smart_home_status` | Lernt / wartet auf Freigabe / Urlaub, Lernfortschritt, Gelerntes, Wochenbericht, Protokoll |
 | `sensor.ares_smart_home_vorschlaege` | Offene Vorschläge (mit Sicherheit), Verlauf, Licht- und Vorheiz-Regeln |
 | `sensor.ares_smart_home_raum_<raum>` | Minuten bis warm, gelernte Raten, Fortschritt, Fenster-Verdacht, Komfort-Details |
-| `sensor.ares_smart_home_holz` | Holz-Status, Restzeit, Grenzen |
+| `sensor.ares_smart_home_holz` | Holzkessel oder Pufferspeicher: Status, Restzeit, Grenzen |
+| `sensor.ares_smart_home_erzeuger` | Wärmepumpe / Kessel: läuft, aus, taktet, Starts, Laufzeit |
+| `switch.ares_smart_home_automatik` | Pause-Schalter – aus = ARES lernt und schlägt nur vor |
 | `sensor.ares_smart_home_anwesenheit` | Wer ist zu Hause, Heimkommzeiten, erstes Licht |
 
 | Ereignis | Wann |
@@ -310,6 +356,8 @@ Gemessen: Ein Raum-Lernschritt dauert 0,03 ms am Desktop (ca. 0,3 ms auf einem P
 | `ares_smart_home_fenster` | Offenes Fenster vermutet (`raum`, `name`, `climate`, `temperatur`) |
 | `ares_smart_home_urlaub` | Urlaubsmodus an/aus |
 | `ares_smart_home_wochenbericht` | Wochenbericht (`titel`, `text` und die Zahlen) |
+| `ares_smart_home_takten` | Wärmepumpe/Kessel taktet (`text`, `starts_stunde`) |
+| `ares_smart_home_schutz` | Notbremse ausgelöst (`text`) |
 
 ```yaml
 action: ares_smart_home.freigabe          # freigeben oder ablehnen
@@ -358,7 +406,13 @@ Sobald jemand von Hand Licht oder Thermostat schaltet, weiß ARES, dass jemand d
 <details>
 <summary><b>Brauche ich einen Holzkessel oder Fensterkontakte?</b></summary>
 
-Nein. Der Holzkessel ist optional, und offene Fenster erkennt ARES auch ohne Kontakte.
+Nein. ARES funktioniert mit jeder Heizung – Holz, Pufferspeicher, Wärmepumpe, Gas, Öl, Pellets oder Fernwärme – und erkennt offene Fenster auch ohne Kontakte.
+</details>
+
+<details>
+<summary><b>Brauche ich einen Telegram-Bot oder sonst etwas?</b></summary>
+
+Nein. Mitteilungen kommen über die Home-Assistant-App. Siehe [Was brauche ich?](#was-brauche-ich).
 </details>
 
 <details>

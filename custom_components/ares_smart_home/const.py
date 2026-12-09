@@ -31,6 +31,8 @@ EVENT_LEARNED = f"{DOMAIN}_gelernt"
 EVENT_FENSTER = f"{DOMAIN}_fenster"
 EVENT_URLAUB = f"{DOMAIN}_urlaub"
 EVENT_BERICHT = f"{DOMAIN}_wochenbericht"
+EVENT_TAKTEN = f"{DOMAIN}_takten"
+EVENT_SCHUTZ = f"{DOMAIN}_schutz"
 
 SIGNAL_UPDATE = f"{DOMAIN}_update"
 
@@ -67,6 +69,16 @@ OPT_URLAUB_STD = "urlaub_ab_stunden"
 OPT_SIMULIEREN = "anwesenheit_simulieren"
 OPT_BERICHT_AN = "wochenbericht"
 OPT_BERICHT_ZEIT = "wochenbericht_zeit"
+OPT_ERZEUGER = "waermeerzeuger"          # holz | puffer | waermepumpe | kessel | keiner
+CONF_PUFFER_UNTEN = "puffer_unten_sensor"
+CONF_ERZEUGER_LAEUFT = "erzeuger_laeuft"  # Leistungssensor (W) oder an/aus-Entität
+OPT_PUFFER_MIN = "puffer_min"
+OPT_LEISTUNG_AN = "erzeuger_an_ab_watt"
+OPT_TAKT_STARTS = "takt_starts_pro_stunde"
+OPT_SPRACHE = "sprache"                   # auto | de | en
+OPT_T_MIN = "temperatur_min"
+OPT_T_MAX = "temperatur_max"
+OPT_MAX_AKTIONEN = "max_aktionen_10min"
 
 DEFAULTS = {
     OPT_KOMFORT_AN: True, OPT_KOMFORT_TAGE: 3, OPT_KOMFORT_MAX: 2.0, OPT_KOMFORT_BLOCK: 2,
@@ -79,4 +91,6 @@ DEFAULTS = {
     OPT_FENSTER_AN: True, OPT_FENSTER_ABFALL: 0.6,
     OPT_URLAUB_STD: 24, OPT_SIMULIEREN: False,
     OPT_BERICHT_AN: True, OPT_BERICHT_ZEIT: "18:00:00",
+    OPT_ERZEUGER: "holz", OPT_PUFFER_MIN: 40.0, OPT_LEISTUNG_AN: 300, OPT_TAKT_STARTS: 4,
+    OPT_SPRACHE: "auto", OPT_T_MIN: 12.0, OPT_T_MAX: 25.0, OPT_MAX_AKTIONEN: 30,
 }

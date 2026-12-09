@@ -1,8 +1,12 @@
 # Changelog
 
 ## 1.0.0 Beta 1 – 2026-12-09
-First public beta. Everything from 0.4.0, plus one-click install buttons, troubleshooting guide and Home Assistant 2024.10 as minimum.
-*Erste öffentliche Beta. Alles aus 0.4.0, dazu Ein-Klick-Installation, Hilfe bei Problemen und Home Assistant 2024.10 als Mindestversion.*
+First public beta. Everything from 0.4.0, plus:
+- 🛢 Buffer tank and ♨ heat pump / boiler support (runtime, starts, short-cycling warning)
+- 🛡 Safety: pause switch, temperature limits, emergency brake, CodeQL scan, SECURITY.md
+- 🌍 Language setting (automatic / Deutsch / English) in the integration and the card
+- One-click install buttons, troubleshooting guide, "What do I need?", Home Assistant 2024.10 as minimum
+*Erste öffentliche Beta: dazu Pufferspeicher und Wärmepumpe, Sicherheitsfunktionen, Sprachwahl, Ein-Klick-Installation und Hilfe bei Problemen.*
 
 ## 0.4.0 – 2026-12-09
 

@@ -1,0 +1,36 @@
+blueprint:
+  name: "ARES – Warnungen der Anlage / System warnings"
+  description: >
+    Meldet aufs Handy, wenn die Wärmepumpe oder der Kessel taktet, oder wenn ARES sich
+    zur Sicherheit selbst pausiert hat (Notbremse).
+    Notifies you when the heat pump or boiler short-cycles, or when ARES paused itself for safety.
+  domain: automation
+  source_url: https://github.com/stefan190977/ares-smart-home/blob/main/blueprints/automation/ares_smart_home/anlage_warnung.yaml
+  author: ARES Smart Home
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    handy:
+      name: Handy / Phone
+      selector:
+        device:
+          integration: mobile_app
+
+mode: queued
+
+triggers:
+  - trigger: event
+    event_type: ares_smart_home_takten
+    id: takten
+  - trigger: event
+    event_type: ares_smart_home_schutz
+    id: schutz
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input handy
+    title: "{{ '♨ ARES' if trigger.id == 'takten' else '🛑 ARES' }}"
+    message: "{{ trigger.event.data.text }}"
+    data:
+      tag: "ares_{{ trigger.id }}"

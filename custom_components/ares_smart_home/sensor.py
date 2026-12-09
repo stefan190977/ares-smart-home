@@ -12,7 +12,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .brain import AresBrain
-from .const import CONF_BOILER, CONF_PERSONS, CONF_ROOM_ID, CONF_ROOM_NAME, DOMAIN, NAME, SIGNAL_UPDATE, VERSION
+from .const import CONF_BOILER, CONF_ERZEUGER_LAEUFT, CONF_PERSONS, CONF_ROOM_ID, CONF_ROOM_NAME, DOMAIN, NAME, SIGNAL_UPDATE, VERSION
 from .engine import licht
 
 
@@ -20,8 +20,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     brain: AresBrain = hass.data[DOMAIN][entry.entry_id]
     ents: list[SensorEntity] = [AresStatus(brain), AresVorschlaege(brain)]
     ents += [AresRaum(brain, r[CONF_ROOM_ID], r.get(CONF_ROOM_NAME, r[CONF_ROOM_ID])) for r in brain.rooms]
-    if brain.opt.get(CONF_BOILER):
+    if brain.opt.get(CONF_BOILER) and brain.erzeuger in ("holz", "puffer"):
         ents.append(AresHolz(brain))
+    if brain.opt.get(CONF_ERZEUGER_LAEUFT):
+        ents.append(AresErzeuger(brain))
     if brain.opt.get(CONF_PERSONS):
         ents.append(AresAnwesenheit(brain))
     add(ents)
@@ -83,6 +85,8 @@ class AresStatus(_Base):
             "wochenbericht_datum": b.data.get("letzter_bericht", {}).get("datum"),
             "protokoll": list(reversed(b.data.get("protokoll", [])[-60:])),
             "gelernt": b.gelernt(),
+            "sprache": "en" if b.en else "de",
+            "automatik": b.aktiv,
         }
 
 
@@ -150,6 +154,9 @@ class AresHolz(_Base):
 
     def __init__(self, brain: AresBrain) -> None:
         super().__init__(brain, "holz")
+        if brain.erzeuger == "puffer":
+            self._attr_translation_key = "puffer"
+            self._attr_icon = "mdi:storage-tank"
 
     @property
     def native_value(self) -> str | None:
@@ -174,3 +181,29 @@ class AresAnwesenheit(_Base):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"personen": self.brain.anwesenheit()}
+
+
+class AresErzeuger(_Base):
+    """Wärmepumpe oder Heizkessel: läuft, Starts, Laufzeit, Takten."""
+    _attr_translation_key = "erzeuger"
+    _attr_icon = "mdi:heat-pump"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["laeuft", "aus", "taktet", "unbekannt"]
+
+    def __init__(self, brain: AresBrain) -> None:
+        super().__init__(brain, "erzeuger")
+        if brain.erzeuger != "waermepumpe":
+            self._attr_icon = "mdi:water-boiler"
+
+    @property
+    def native_value(self) -> str:
+        st = self.brain.erzeuger_status
+        if not st:
+            return "unbekannt"
+        if st.get("taktet"):
+            return "taktet"
+        return "laeuft" if st.get("laeuft") else "aus"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return dict(self.brain.erzeuger_status)

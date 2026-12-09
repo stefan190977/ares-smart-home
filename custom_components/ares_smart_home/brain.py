@@ -18,13 +18,15 @@ from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS,
     CONF_ROOM_ID, CONF_ROOM_NAME, CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY,
     DEFAULTS, DOMAIN, EVENT_BERICHT, EVENT_FENSTER, EVENT_LEARNED, EVENT_PROPOSAL, EVENT_URLAUB,
+    CONF_ERZEUGER_LAEUFT, CONF_PUFFER_UNTEN, EVENT_SCHUTZ, EVENT_TAKTEN, OPT_ERZEUGER, OPT_LEISTUNG_AN, OPT_MAX_AKTIONEN,
+    OPT_PUFFER_MIN, OPT_SPRACHE, OPT_T_MAX, OPT_T_MIN, OPT_TAKT_STARTS,
     OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG, OPT_BERICHT_AN, OPT_BERICHT_ZEIT, OPT_FENSTER_ABFALL, OPT_FENSTER_AN,
     OPT_SIMULIEREN, OPT_URLAUB_STD, OPT_VORHEIZ_ZIEL, OPT_VORHEIZEN_AN,
     OPT_DUNKEL, OPT_HOLZ_VOLL, OPT_KOMFORT_AN, OPT_KOMFORT_BLOCK, OPT_KOMFORT_MAX, OPT_KOMFORT_TAGE, OPT_LICHT_AN,
     OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_NUR_JEMAND, OPT_PLAYER, OPT_ROOM_LEARN, OPT_RUHE_BIS, OPT_RUHE_VON,
     OPT_TTS, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL, SIGNAL_UPDATE, STORE_VERSION,
 )
-from .engine import extras, heizung, holz, komfort, licht
+from .engine import extras, heizung, holz, komfort, licht, waerme
 from .engine.vorschlaege import Vorschlaege, Vorschlag
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,6 +52,8 @@ class AresBrain:
         self._save_pending = False
         self.urlaub = False
         self._urlaub_bis_heim = False
+        self._aktionen: list[float] = []
+        self.erzeuger_status: dict[str, Any] = {}
         self._fenster: dict[str, float] = {}     # Raum -> Zeitpunkt, seit dem ein offenes Fenster vermutet wird
 
     # ------------------------------------------------------------------ Konfiguration
@@ -94,14 +98,16 @@ class AresBrain:
         self._unsub.append(async_track_time_interval(self.hass, self._zyklus, timedelta(minutes=2)))
         self._unsub.append(async_track_time_interval(self.hass, self._minute, timedelta(minutes=1)))
         self._unsub.append(async_track_time_interval(self.hass, self._save_cb, timedelta(minutes=10)))
-        if o.get(CONF_BOILER):
+        if o.get(CONF_BOILER) and self.erzeuger == "holz":
             self._unsub.append(async_track_time_interval(self.hass, self._holz_lernen, timedelta(hours=1)))
+        if o.get(CONF_ERZEUGER_LAEUFT):
+            self._unsub.append(async_track_state_change_event(self.hass, [o[CONF_ERZEUGER_LAEUFT]], self._erzeuger_cb))
 
         @callback
         def _gestartet(_hass: HomeAssistant) -> None:
             # erst wenn alle Integrationen geladen sind, sonst fehlen Thermostate & Fühler
             self._zyklus()
-            if self.opt.get(CONF_BOILER):
+            if self.opt.get(CONF_BOILER) and self.erzeuger == "holz":
                 self.hass.async_create_task(self._holz_lernen())
 
         self._unsub.append(async_at_started(self.hass, _gestartet))
@@ -129,8 +135,56 @@ class AresBrain:
     # ------------------------------------------------------------------ Hilfen
     @property
     def en(self) -> bool:
-        """Texte auf Englisch, wenn Home Assistant nicht auf Deutsch läuft."""
+        """Texte auf Englisch: nach Einstellung, sonst nach der Sprache von Home Assistant."""
+        wahl = self.p(OPT_SPRACHE)
+        if wahl in ("de", "en"):
+            return wahl == "en"
         return not str(self.hass.config.language or "de").lower().startswith("de")
+
+    @property
+    def erzeuger(self) -> str:
+        return str(self.p(OPT_ERZEUGER) or "holz")
+
+    @property
+    def aktiv(self) -> bool:
+        """Darf ARES selbst schalten? (Pause-Schalter)"""
+        return self.data.get("aktiv", True)
+
+    async def async_aktiv_setzen(self, an: bool) -> None:
+        self.data["aktiv"] = an
+        self._log("schutz", ("ARES automation " + ("on" if an else "paused")) if self.en
+                  else ("ARES-Automatik " + ("an" if an else "pausiert")))
+        await self._save()
+        self._dirty()
+
+    def _aktion(self, domain: str, service: str, data: dict) -> bool:
+        """Einziger Weg, auf dem ARES etwas schaltet – mit Pause-Schalter, Temperaturgrenzen und Bremse."""
+        if domain != "tts" and not self.aktiv:
+            return False
+        jetzt = dt_util.utcnow().timestamp()
+        verlauf = [t for t in self._aktionen if jetzt - t < 600]
+        self._aktionen = verlauf
+        if domain != "tts" and len(verlauf) >= int(self.p(OPT_MAX_AKTIONEN)):
+            self.data["aktiv"] = False
+            text = ("Too many actions in 10 minutes – ARES paused itself for safety." if self.en
+                    else "Zu viele Aktionen in 10 Minuten – ARES hat sich zur Sicherheit pausiert.")
+            self._log("schutz", "ARES", text)
+            self.hass.bus.async_fire(EVENT_SCHUTZ, {"grund": "bremse", "text": text})
+            from homeassistant.components import persistent_notification
+            persistent_notification.async_create(self.hass, text, title="ARES Smart Home", notification_id="ares_schutz")
+            self._dirty()
+            return False
+        if domain == "climate" and "temperature" in data:
+            t = float(data["temperature"])
+            lo, hi = float(self.p(OPT_T_MIN)), float(self.p(OPT_T_MAX))
+            s = self.hass.states.get(data.get("entity_id", ""))
+            if s is not None:
+                lo = max(lo, float(s.attributes.get("min_temp", lo)))
+                hi = min(hi, float(s.attributes.get("max_temp", hi)))
+            data = {**data, "temperature": round(max(lo, min(hi, t)), 1)}
+        self._aktionen.append(jetzt)
+        self.hass.async_create_task(self.hass.services.async_call(domain, service, data, context=self._ctx()))
+        return True
 
     def _wann(self, frei: bool) -> str:
         if self.en:
@@ -213,9 +267,7 @@ class AresBrain:
         if not tts or not player or self._ruhezeit():
             return
         self._log("ansage", "Announcement" if self.en else "Ansage", text)
-        self.hass.async_create_task(self.hass.services.async_call(
-            "tts", "speak", {"entity_id": tts, "media_player_entity_id": player, "message": text},
-            context=self._ctx()))
+        self._aktion("tts", "speak", {"entity_id": tts, "media_player_entity_id": player, "message": text})
 
     async def async_vergessen(self, was: str) -> None:
         """Gelerntes zurücksetzen: 'alles', 'komfort', 'licht', 'holz' oder 'raum:<id>'."""
@@ -325,8 +377,10 @@ class AresBrain:
             }
             self._heizung_vorschlag(r, rd, w)
             self._vorheizen_vorschlag(r, rd)
-        if self.opt.get(CONF_BOILER):
+        if self.opt.get(CONF_BOILER) and self.erzeuger in ("holz", "puffer"):
             self._holz_bewerten()
+        if self.opt.get(CONF_ERZEUGER_LAEUFT):
+            self._erzeuger_pruefen()
         self._urlaub_pruefen()
         async_dispatcher_send(self.hass, f"{SIGNAL_UPDATE}_{self.entry.entry_id}")
 
@@ -429,7 +483,7 @@ class AresBrain:
 
     def _vorheizen_ausfuehren(self, jetzt: datetime) -> None:
         regeln = self.data["regeln"].get("vorheizen", {})
-        if not regeln or self.urlaub:
+        if not regeln or self.urlaub or not self.aktiv:
             return
         if any((s := self.hass.states.get(p)) and s.state == STATE_HOME for p in self.opt.get(CONF_PERSONS, [])):
             return
@@ -456,9 +510,7 @@ class AresBrain:
                 self._log("heizung", r.get(CONF_ROOM_NAME, rid),
                           f"Pre-heating to {regel['ziel']} °C" if self.en else f"Vorheizen auf {regel['ziel']} °C")
                 _LOGGER.info("Vorheizen: %s auf %.1f °C", r.get(CONF_ROOM_NAME, rid), regel["ziel"])
-                self.hass.async_create_task(self.hass.services.async_call(
-                    "climate", "set_temperature", {"entity_id": r[CONF_CLIMATE], "temperature": regel["ziel"]},
-                    context=self._ctx()))
+                self._aktion("climate", "set_temperature", {"entity_id": r[CONF_CLIMATE], "temperature": regel["ziel"]})
                 self._dirty()
 
     # ------------------------------------------------------------------ Urlaub
@@ -547,9 +599,7 @@ class AresBrain:
             self._basis_soll[rid] = neu_t
             off = slot.get("offset", 0.0)
             if off and new.context.id not in self._eigene:
-                self.hass.async_create_task(self.hass.services.async_call(
-                    "climate", "set_temperature", {"entity_id": new.entity_id, "temperature": neu_t + off},
-                    context=self._ctx()))
+                self._aktion("climate", "set_temperature", {"entity_id": new.entity_id, "temperature": neu_t + off})
             return
         self._jemand_da()
         if not self.p(OPT_KOMFORT_AN):
@@ -601,8 +651,7 @@ class AresBrain:
                     self._zaehle("licht", len(aus))
                     self._log("licht", ", ".join(self._name(x) for x in aus),
                               f"{self._name(pid)} came home" if self.en else f"{self._name(pid)} ist heimgekommen")
-                    self.hass.async_create_task(self.hass.services.async_call(
-                        "light", "turn_on", {"entity_id": aus}, context=self._ctx()))
+                    self._aktion("light", "turn_on", {"entity_id": aus})
         elif old.state == STATE_HOME:
             pd["zuletzt_weg"] = jetzt.isoformat()
             self._log("anwesenheit", new.name, "left" if self.en else "ist gegangen")
@@ -678,7 +727,7 @@ class AresBrain:
         self._vorheizen_ausfuehren(jetzt)
         self._bericht_pruefen(jetzt)
         regeln = self.data["regeln"]["zeit"]
-        if not regeln:
+        if not regeln or not self.aktiv:
             return
         art = "frei" if self._frei(jetzt) else "werktag"
         m = jetzt.hour * 60 + jetzt.minute
@@ -692,8 +741,7 @@ class AresBrain:
         if an:
             self._zaehle("licht", len(an))
             self._log("licht", ", ".join(self._name(x) for x in an), "Time rule" if self.en else "Zeit-Regel")
-            self.hass.async_create_task(self.hass.services.async_call(
-                "light", "turn_on", {"entity_id": an}, context=self._ctx()))
+            self._aktion("light", "turn_on", {"entity_id": an})
 
     def gelernt(self) -> list[dict]:
         """Kurze Liste: was ARES bereits weiß und anwendet."""
@@ -797,18 +845,34 @@ class AresBrain:
         tv.add(now, v)
         kt, vt = tk.k_pro_h(now), tv.k_pro_h(now)
         hd = self.data["holz"]
-        w = dict(hd.get("aktiv") or {"k_grenze": holz.DEF_K_GRENZE, "v_grenze": holz.DEF_V_GRENZE})
+        puffer = self.erzeuger == "puffer"
+        if puffer:
+            # Pufferspeicher: oben = Hauptwert, leer wenn er unter die nutzbare Mindesttemperatur fällt
+            unten = self._f(o.get(CONF_PUFFER_UNTEN))
+            w = {"k_grenze": float(self.p(OPT_PUFFER_MIN)), "v_grenze": -100.0}
+            v = unten
+        else:
+            w = dict(hd.get("aktiv") or {"k_grenze": holz.DEF_K_GRENZE, "v_grenze": holz.DEF_V_GRENZE})
         w["k_voll"] = float(self.p(OPT_HOLZ_VOLL))
-        status, rest, text = holz.bewerten(k, v, kt, vt, w)
+        status, rest, text = holz.bewerten(k, None if puffer else v, kt, None if puffer else vt, w)
         if status in ("nachlegen", "bald") and self.holz_status.get("status") not in (None, status):
-            self._log("holz", ("Add wood now" if status == "nachlegen" else "Add wood soon") if self.en
-                      else ("Jetzt nachlegen" if status == "nachlegen" else "Bald nachlegen"), f"{k or 0:.0f}° / {v or 0:.0f}°")
+            if puffer:
+                titel = ("Buffer empty" if status == "nachlegen" else "Buffer empty soon") if self.en \
+                    else ("Puffer leer" if status == "nachlegen" else "Puffer bald leer")
+            else:
+                titel = ("Add wood now" if status == "nachlegen" else "Add wood soon") if self.en \
+                    else ("Jetzt nachlegen" if status == "nachlegen" else "Bald nachlegen")
+            self._log("holz", titel, f"{k or 0:.0f}° / {v or 0:.0f}°")
         if status == "nachlegen" and self.holz_status.get("status") not in (None, "nachlegen") and self.p(OPT_ANSAGE_HOLZ):
-            self._ansage("Note from ARES: the wood boiler needs wood. Please add some now." if self.en
-                         else "Hinweis von ARES: Der Holzkessel braucht Holz. Bitte jetzt nachlegen.")
+            if puffer:
+                self._ansage("Note from ARES: the buffer tank is empty." if self.en
+                             else "Hinweis von ARES: Der Pufferspeicher ist leer.")
+            else:
+                self._ansage("Note from ARES: the wood boiler needs wood. Please add some now." if self.en
+                             else "Hinweis von ARES: Der Holzkessel braucht Holz. Bitte jetzt nachlegen.")
         bd = holz.brenndauer_fuer(w, a)
         self.holz_status = {
-            "status": status, "text": text, "restzeit_min": None if rest is None else int(round(rest * 60)),
+            "status": status, "text": text, "art": self.erzeuger, "restzeit_min": None if rest is None else int(round(rest * 60)),
             "kessel": k, "vorlauf": v, "kessel_trend": kt, "vorlauf_trend": vt,
             "k_grenze": w.get("k_grenze"), "v_grenze": w.get("v_grenze"), "k_voll": w.get("k_voll"),
             "brenndauer_h": None if bd is None else round(bd, 1),
@@ -818,3 +882,47 @@ class AresBrain:
                  "kessel": e["kessel"], "vorlauf": e["vorlauf"]} for e in hd.get("events", [])[-5:]][::-1],
             "gelernt_neu": hd.get("gelernt"), "letztes_lernen": hd.get("letztes_lernen"),
         }
+
+    # ------------------------------------------------------------------ Wärmepumpe / Kessel: Laufzeit & Takten
+    def _erzeuger_an(self) -> bool | None:
+        eid = self.opt.get(CONF_ERZEUGER_LAEUFT)
+        s = self.hass.states.get(eid) if eid else None
+        if s is None or s.state in BAD:
+            return None
+        leistung = None
+        if s.attributes.get("unit_of_measurement") in ("W", "kW"):
+            leistung = self._f(eid)
+            if leistung is not None and s.attributes.get("unit_of_measurement") == "kW":
+                leistung *= 1000
+        return waerme.ist_an(s.state, leistung, float(self.p(OPT_LEISTUNG_AN)))
+
+    @callback
+    def _erzeuger_cb(self, _event: Event) -> None:
+        self._erzeuger_pruefen()
+
+    def _erzeuger_pruefen(self) -> None:
+        jetzt = dt_util.utcnow().timestamp()
+        lz = waerme.Laufzeit.from_dict(self.data.get("erzeuger"))
+        lz.update(jetzt, self._erzeuger_an())
+        self.data["erzeuger"] = lz.as_dict()
+        mitternacht = dt_util.as_utc(dt_util.start_of_local_day()).timestamp()
+        taktet = lz.taktet(jetzt, int(self.p(OPT_TAKT_STARTS)))
+        if taktet and not self.erzeuger_status.get("taktet"):
+            name = "Heat pump" if self.erzeuger == "waermepumpe" and self.en else "Wärmepumpe" if self.erzeuger == "waermepumpe" \
+                else ("Boiler" if self.en else "Heizkessel")
+            text = (f"{name} is short-cycling: {lz.starts_seit(jetzt, 3600)} starts in the last hour" if self.en
+                    else f"{name} taktet: {lz.starts_seit(jetzt, 3600)} Starts in der letzten Stunde")
+            self._log("heizung", name, text)
+            self._zaehle("takten")
+            self.hass.bus.async_fire(EVENT_TAKTEN, {"text": text, "starts_stunde": lz.starts_seit(jetzt, 3600)})
+        mittel = lz.mittlere_laufzeit(jetzt)
+        self.erzeuger_status = {
+            "art": self.erzeuger, "laeuft": lz.laeuft, "taktet": taktet,
+            "starts_heute": sum(1 for x in lz.starts if x >= mitternacht),
+            "starts_stunde": lz.starts_seit(jetzt, 3600),
+            "laufzeit_heute_min": round(lz.laufzeit_seit(jetzt, mitternacht) / 60),
+            "laufzeit_24h_min": round(lz.laufzeit_seit(jetzt, jetzt - 86400) / 60),
+            "mittlere_laufzeit_min": None if mittel is None else round(mittel / 60),
+            "max_starts_stunde": int(self.p(OPT_TAKT_STARTS)),
+        }
+        self._save_pending = True

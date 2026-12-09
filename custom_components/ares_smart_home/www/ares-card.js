@@ -34,6 +34,11 @@ const TXT = {
     heizung_raum: "Heizung je Raum", aufheizen: "Aufheizen (aktiv → neu gelernt)", auskuehlen: "Auskühlen (aktiv → neu gelernt)",
     freigegeben_q: "Freigegeben", ja: "ja", startwerte: "Startwerte", komfort: "Komfort (deine Handänderungen)",
     uebernommen: "Übernommen", gemerkt: "Gemerkt (noch nicht genug)", noch_nichts: "noch nichts", lernfortschritt: "Lernfortschritt",
+    pausiert: "Automatik pausiert", fortsetzen: "Fortsetzen", pausieren: "Pausieren", puffer: "Pufferspeicher", oben: "Oben", unten: "Unten", leer_unter: "Leer unter",
+    puffer_status: { unbekannt: "Pufferwert fehlt", nachlegen: "Puffer leer", voll: "Puffer voll", heizt: "Wird geladen", bald: "Bald leer", ok: "Reicht noch" },
+    erzeuger: { waermepumpe: "Wärmepumpe", kessel: "Heizkessel" }, e_status: { laeuft: "läuft", aus: "aus", taktet: "taktet!", unbekannt: "unbekannt" },
+    starts_heute: "Starts heute", starts_stunde: "Starts letzte Stunde", laufzeit_heute: "Laufzeit heute", mittel_lauf: "Ø Laufzeit",
+    takt_hinweis: "Taktet – zu viele kurze Starts. Das kostet Strom und Lebensdauer. Heizkurve, Hysterese oder Mindestlaufzeit prüfen.",
     holz_status: { unbekannt: "Kesselwert fehlt", nachlegen: "Jetzt nachlegen", voll: "Kessel voll", heizt: "Kessel heizt auf", bald: "Bald nachlegen", ok: "Reicht noch" },
   },
   en: {
@@ -62,6 +67,11 @@ const TXT = {
     heizung_raum: "Heating per room", aufheizen: "Heat-up (active → newly learned)", auskuehlen: "Cool-down (active → newly learned)",
     freigegeben_q: "Approved", ja: "yes", startwerte: "defaults", komfort: "Comfort (your manual changes)",
     uebernommen: "Applied", gemerkt: "Noted (not enough yet)", noch_nichts: "nothing yet", lernfortschritt: "Learning progress",
+    pausiert: "Automation paused", fortsetzen: "Resume", pausieren: "Pause", puffer: "Buffer tank", oben: "Top", unten: "Bottom", leer_unter: "Empty below",
+    puffer_status: { unbekannt: "No buffer value", nachlegen: "Buffer empty", voll: "Buffer full", heizt: "Charging", bald: "Empty soon", ok: "Enough for now" },
+    erzeuger: { waermepumpe: "Heat pump", kessel: "Boiler" }, e_status: { laeuft: "running", aus: "off", taktet: "short-cycling!", unbekannt: "unknown" },
+    starts_heute: "Starts today", starts_stunde: "Starts last hour", laufzeit_heute: "Runtime today", mittel_lauf: "Avg. runtime",
+    takt_hinweis: "Short-cycling – too many short starts. This costs energy and lifetime. Check heating curve, hysteresis or minimum runtime.",
     holz_status: { unbekannt: "No boiler value", nachlegen: "Add wood now", voll: "Boiler full", heizt: "Boiler heating up", bald: "Add wood soon", ok: "Enough for now" },
   },
 };
@@ -151,7 +161,7 @@ const STANDARD = {
 
 const LABEL = {
   de: {
-    hintergrund: "Hintergrundbild (URL, optional)", titel: "Titel", stil: "Stil", ansicht: "Ansicht", spalten: "Spalten", kompakt: "Kompakt (weniger Abstand)", transparent: "Ohne Hintergrund",
+    sprache: "Sprache (Automatisch = wie ARES)", hintergrund: "Hintergrundbild (URL, optional)", titel: "Titel", stil: "Stil", ansicht: "Ansicht", spalten: "Spalten", kompakt: "Kompakt (weniger Abstand)", transparent: "Ohne Hintergrund",
     akzent: "Akzentfarbe (leer = Stil-Farbe)", kopf: "Kopfzeile mit ARES-Logo", kopf_zahlen: "Lernschritte, Räume und Regeln in der Kopfzeile",
     fortschritt: "Lernfortschritt als Ring", extra: "Zusätzliche Werte in der Kopfzeile", bericht: "Letzten Wochenbericht zeigen",
     vorschlaege: "Offene Vorschläge", sicherheit: "Sicherheit je Vorschlag", alle_freigeben: "Knopf „Alle freigeben“", verlauf: "Zuletzt entschieden", verlauf_anzahl: "Einträge im Verlauf",
@@ -162,7 +172,7 @@ const LABEL = {
     licht_regeln: "Freigegebene Regeln (Licht, Vorheizen)",
   },
   en: {
-    hintergrund: "Background image (URL, optional)", titel: "Title", stil: "Style", ansicht: "View", spalten: "Columns", kompakt: "Compact (less spacing)", transparent: "No background",
+    sprache: "Language (Automatic = like ARES)", hintergrund: "Background image (URL, optional)", titel: "Title", stil: "Style", ansicht: "View", spalten: "Columns", kompakt: "Compact (less spacing)", transparent: "No background",
     akzent: "Accent colour (empty = style colour)", kopf: "Header with ARES logo", kopf_zahlen: "Learning steps, rooms and rules in the header",
     fortschritt: "Learning progress ring", extra: "Extra values in the header", bericht: "Show last weekly report",
     vorschlaege: "Open suggestions", sicherheit: "Confidence per suggestion", alle_freigeben: "“Approve all” button", verlauf: "Recently decided", verlauf_anzahl: "History entries",
@@ -185,9 +195,9 @@ const BEREICH = {
 };
 const OPTIONEN = {
   de: { zentrale: "ARES-Zentrale (ganze Seite)", ereignisse: "Ereignisse & Wissen (ganze Seite)", alles: "Alles", vorschlaege: "Nur Vorschläge", raeume: "Nur Räume", holz: "Nur Holz-Assistent", licht: "Nur Licht & Anwesenheit",
-    champagner: "Champagner (dunkel, gold)", ha: "Home-Assistant-Design", auto: "Automatisch" },
+    champagner: "Champagner (dunkel, gold)", ha: "Home-Assistant-Design", auto: "Automatisch", de: "Deutsch", en: "English" },
   en: { zentrale: "ARES hub (full page)", ereignisse: "Events & knowledge (full page)", alles: "Everything", vorschlaege: "Suggestions only", raeume: "Rooms only", holz: "Wood boiler only", licht: "Lights & presence only",
-    champagner: "Champagne (dark, gold)", ha: "Home Assistant style", auto: "Automatic" },
+    champagner: "Champagne (dark, gold)", ha: "Home Assistant style", auto: "Automatic", de: "Deutsch", en: "English" },
 };
 
 const bool = (name) => ({ name, selector: { boolean: {} } });
@@ -204,6 +214,7 @@ class AresCard extends HTMLElement {
       schema: [
         bereich(B[0], "mdi:cog-outline", [
           { name: "titel", selector: { text: {} } },
+          { name: "sprache", selector: { select: { mode: "dropdown", options: opt(["auto", "de", "en"]) } } },
           { name: "ansicht", selector: { select: { mode: "dropdown", options: opt(["alles", "zentrale", "ereignisse", "vorschlaege", "raeume", "holz", "licht"]) } } },
           { type: "grid", name: "", flatten: true, schema: [
             { name: "stil", selector: { select: { mode: "dropdown", options: opt(["champagner", "ha"]) } } },
@@ -254,7 +265,11 @@ class AresCard extends HTMLElement {
     this.toggleAttribute("transparent", !!this._cfg.transparent);
     this.toggleAttribute("bild", !!this._cfg.hintergrund);
     this.toggleAttribute("seite", ["zentrale", "ereignisse"].includes(this._cfg.ansicht));
-    if (this._cfg.hintergrund) this.style.setProperty("--bild", `url("${String(this._cfg.hintergrund).replace(/"/g, "")}")`);
+    const bild = String(this._cfg.hintergrund || "").trim();
+    // nur eigene Bilder oder http(s) – keine Skripte, keine CSS-Tricks
+    if (bild && /^(\/|https?:\/\/)[^\s"'()\\<>]+$/.test(bild)) this.style.setProperty("--bild", `url("${bild}")`);
+    else this.style.removeProperty("--bild");
+    this.toggleAttribute("bild", !!bild && /^(\/|https?:\/\/)[^\s"'()\\<>]+$/.test(bild));
     const ak = this._cfg.akzent;
     if (Array.isArray(ak) && ak.length === 3) this.style.setProperty("--a", `rgb(${ak.join(",")})`);
     else if (typeof ak === "string" && ak && ak !== "none" && ak !== "state") this.style.setProperty("--a", ak.startsWith("#") ? ak : `var(--${ak}-color, ${ak})`);
@@ -265,12 +280,13 @@ class AresCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    this._l = sprache(hass);
+    const st0 = hass.states[E("status")]?.attributes?.sprache;
+    this._l = ["de", "en"].includes(this._cfg?.sprache) ? this._cfg.sprache : (st0 || sprache(hass));
     this._t = TXT[this._l];
     this._fmt = fmtZahl(this._l);
     const extra = this._cfg?.extra || [];
     const pers = Object.keys(hass.states).filter((k) => k.startsWith("person."));
-    const sig = this._l + Object.keys(hass.states).filter((k) => k.startsWith("sensor.ares_smart_home_")).concat(extra, pers)
+    const sig = this._l + (this._filter || "") + Object.keys(hass.states).filter((k) => k.startsWith("sensor.ares_smart_home_")).concat(extra, pers)
       .map((k) => hass.states[k]?.last_updated).join("|");
     if (sig === this._last) return;
     this._last = sig;
@@ -290,6 +306,7 @@ class AresCard extends HTMLElement {
     if (a === "ok" || a === "no") this._hass.callService("ares_smart_home", "freigabe", { id: b.dataset.id, ok: a === "ok" });
     if (a === "alle" && confirm(this._t.alle_frage)) this._hass.callService("ares_smart_home", "freigabe", { id: "alle", ok: true });
     if (a === "weg") this._hass.callService("ares_smart_home", "regel_entfernen", { art: b.dataset.art, schluessel: b.dataset.k });
+    if (a === "automatik") { this._hass.callService("switch", b.dataset.an === "1" ? "turn_on" : "turn_off", { entity_id: "switch.ares_smart_home_automatik" }); return; }
     if (a === "filter") { this._filter = b.dataset.f; this._last = null; this._render(); return; }
     if (a === "nav") {
       const ziel = b.dataset.ziel;
@@ -324,6 +341,7 @@ class AresCard extends HTMLElement {
       cfg.vorschlaege || cfg.verlauf ? this._vorschlaege() : "",
       cfg.raeume ? this._raeume() : "",
       cfg.holz && this._s(E("holz")) ? this._holz() : "",
+      cfg.holz && this._s(E("erzeuger")) ? this._erzeuger() : "",
       (cfg.anwesenheit || cfg.licht_regeln) && this._s(E("anwesenheit")) ? this._licht() : "",
     ].filter(Boolean);
     const sp = cfg.spalten && cfg.spalten !== "auto" ? ` s${cfg.spalten}` : "";
@@ -348,7 +366,7 @@ class AresCard extends HTMLElement {
       <g class="r1"><circle cx="50" cy="50" r="46" fill="none" stroke-opacity=".35" stroke-dasharray="3 7"/><circle class="f" cx="96" cy="50" r="2"/></g>
       <g class="r2"><circle cx="50" cy="50" r="36" fill="none" stroke-width="2.2" stroke-dasharray="60 16 12 16 26 16" stroke-linecap="round"/></g>
       <circle cx="50" cy="50" r="15" fill="rgba(227,201,143,.16)"/><circle cx="50" cy="50" r="3" fill="#fff" style="stroke:none"/></svg>
-      <div style="flex:1;min-width:0"><div class="n">${esc(this._cfg.titel || "ARES")}${a.urlaub ? `<span class="badge">✈ ${t.urlaub}</span>` : ""}</div>
+      <div style="flex:1;min-width:0"><div class="n">${esc(this._cfg.titel || "ARES")}${a.urlaub ? `<span class="badge">✈ ${t.urlaub}</span>` : ""}${a.automatik === false ? `<span class="badge" style="color:var(--rot);border-color:var(--rot)">⏸ ${t.pausiert}</span>` : ""}</div>
       <div class="mu" style="font-size:12.5px">${n ? `<span class="rt b">${n} ${n === 1 ? t.warten1 : t.warten}</span>` : t.lernt}${zahlen}</div></div>
       ${this._cfg.fortschritt && a.raeume ? this._ring(a.fortschritt || 0) : ""}</div>`;
   }
@@ -415,6 +433,14 @@ class AresCard extends HTMLElement {
     if (!s) return `<div class="leer">${t.kein_holz}</div>`;
     const a = s.attributes;
     const rot = ["nachlegen", "bald"].includes(s.state);
+    if (a.art === "puffer") {
+      const rest = a.restzeit_min != null ? (a.restzeit_min >= 60 ? `${Math.floor(a.restzeit_min / 60)} h ${String(a.restzeit_min % 60).padStart(2, "0")} min` : `${a.restzeit_min} min`) : null;
+      return `<div class="cap"><span>🛢 ${t.puffer}</span><button data-a="info" data-id="${E("holz")}">${t.details}</button></div>
+        <div class="${rot ? "rt" : ""}" style="font-size:22px;font-weight:700;margin-bottom:8px">${esc(t.puffer_status[s.state] || s.state)}${rest ? ` · ${t.noch} ${rest}` : ""}</div>
+        <div style="display:flex;gap:24px;margin-bottom:8px"><div><div class="mu" style="font-size:12px">${t.oben}</div><div class="big">${f(a.kessel, 0)}°</div></div>
+        ${a.vorlauf != null ? `<div><div class="mu" style="font-size:12px">${t.unten}</div><div class="big">${f(a.vorlauf, 0)}°</div></div>` : ""}</div>
+        <div class="row"><span class="mu">${t.leer_unter}</span><span>${f(a.k_grenze, 0)}°</span></div>`;
+    }
     const rest = a.restzeit_min != null ? (a.restzeit_min >= 60 ? `${Math.floor(a.restzeit_min / 60)} h ${String(a.restzeit_min % 60).padStart(2, "0")} min` : `${a.restzeit_min} min`) : null;
     let h = `<div class="cap"><span>${t.holz}</span><button data-a="info" data-id="${E("holz")}">${t.details}</button></div>
       <div class="${rot ? "rt" : ""}" style="font-size:22px;font-weight:700;margin-bottom:8px">${esc(t.holz_status[s.state] || a.text || s.state)}${rest ? ` · ${t.noch} ${rest}` : ""}</div>
@@ -425,6 +451,20 @@ class AresCard extends HTMLElement {
       <div class="row"><span class="mu">${t.erkannt}</span><span>${a.nachlegen_gesamt || 0}</span></div>`;
     for (const n of (a.letzte_nachlegen || []).slice(0, Number(cfg.holz_verlauf ?? 3))) h += `<div class="row"><span class="mu">${t.nachgelegt} ${esc(n.zeit)}</span><span>${t.kessel} ${f(n.kessel, 0)}° · ${t.vorlauf} ${f(n.vorlauf, 0)}°</span></div>`;
     return h;
+  }
+
+  _erzeuger() {
+    const t = this._t, s = this._s(E("erzeuger"));
+    if (!s) return "";
+    const a = s.attributes;
+    const farbe = s.state === "taktet" ? "var(--rot)" : s.state === "laeuft" ? "#ff8a5a" : "var(--mu)";
+    const h = (m) => m == null ? "–" : m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
+    return `<div class="cap"><span>♨ ${esc(t.erzeuger[a.art] || t.erzeuger.kessel)}</span><span class="pill" style="color:${farbe}">${esc(t.e_status[s.state] || s.state)}</span></div>
+      ${s.state === "taktet" ? `<div class="rt" style="font-size:12.5px;margin-bottom:8px">${t.takt_hinweis}</div>` : ""}
+      <div class="row"><span class="mu">${t.starts_heute}</span><span>${a.starts_heute ?? "–"}</span></div>
+      <div class="row"><span class="mu">${t.starts_stunde}</span><span class="${a.starts_stunde > a.max_starts_stunde ? "rt" : ""}">${a.starts_stunde ?? "–"} / max ${a.max_starts_stunde ?? "–"}</span></div>
+      <div class="row"><span class="mu">${t.laufzeit_heute}</span><span>${h(a.laufzeit_heute_min)}</span></div>
+      <div class="row"><span class="mu">${t.mittel_lauf}</span><span>${h(a.mittlere_laufzeit_min)}</span></div>`;
   }
 
   _licht() {
@@ -473,9 +513,10 @@ Object.assign(AresCard.prototype, {
     const n = a.offene_vorschlaege || 0;
     const holz = this._s(E("holz"));
     const chips = [
-      `<span class="chip"><span class="dot"></span>${a.urlaub ? "✈ " + t.urlaub : t.online}</span>`,
+      a.automatik === false ? `<span class="chip rt">⏸ ${t.pausiert}</span>` : `<span class="chip"><span class="dot"></span>${a.urlaub ? "✈ " + t.urlaub : t.online}</span>`,
       n ? `<span class="chip rt">● ${n} ${n === 1 ? t.vorschlag_1 : t.vorschlaege_btn}</span>` : "",
-      holz ? `<span class="chip"><span class="dot ${["nachlegen", "bald"].includes(holz.state) ? "off" : ""}"></span>${esc(t.holz_status[holz.state] || holz.state)}</span>` : "",
+      holz ? `<span class="chip"><span class="dot ${["nachlegen", "bald"].includes(holz.state) ? "off" : ""}"></span>${esc((holz.attributes.art === "puffer" ? t.puffer_status : t.holz_status)[holz.state] || holz.state)}</span>` : "",
+      this._s(E("erzeuger")) ? `<span class="chip ${this._s(E("erzeuger")).state === "taktet" ? "rt" : ""}">♨ ${esc(t.erzeuger[this._s(E("erzeuger")).attributes.art] || "")} ${esc(t.e_status[this._s(E("erzeuger")).state] || "")}</span>` : "",
       ...(a.fenster_vermutet || []).map((r) => `<span class="chip rt">${esc(r)}: ${t.fenster_vermutet}</span>`),
     ].join("");
     const pv = (a.protokoll || []).length;
@@ -484,17 +525,20 @@ Object.assign(AresCard.prototype, {
       <div class="mu" style="font-size:12px">${a.lernschritte || 0} ${t.lernschritte} · ${a.raeume || 0} ${t.raeume_n} · ${(a.licht_regeln || 0) + (a.vorheiz_regeln || 0)} ${t.regeln_n}</div>
       <div class="chips">${chips}</div>
       ${a.raeume ? `<div style="display:flex;align-items:center;gap:10px;margin-top:10px">${this._ring(a.fortschritt || 0)}<span class="mu" style="font-size:12px">${t.lernfortschritt}</span></div>` : ""}
-      <div class="knopf"><button data-a="nav" data-ziel="${esc(cfg.ereignisse_pfad || "ereignisse")}">☰ ${t.ereignisse}${pv ? ` (${pv})` : ""}</button></div></div>`;
+      <div class="knopf"><button data-a="nav" data-ziel="${esc(cfg.ereignisse_pfad || "ereignisse")}">☰ ${t.ereignisse}${pv ? ` (${pv})` : ""}</button>
+      ${this._s("switch.ares_smart_home_automatik") ? `<button data-a="automatik" data-an="${a.automatik === false ? "1" : "0"}" class="${a.automatik === false ? "ok" : ""}">${a.automatik === false ? "▶ " + t.fortsetzen : "⏸ " + t.pausieren}</button>` : ""}</div></div>`;
     const heiz = this._heizregler();
     const gel = `<div class="cap">${t.gelernt}</div>` + ((a.gelernt || []).map((g) => `<div class="row"><span>${{ holz: "🌲", heizung: "🔥", komfort: "🛋", licht: "💡", vorheizen: "⏱" }[g.art] || "•"} ${esc(g.text)}</span></div>`).join("") || `<div class="leer">${t.noch_nichts}</div>`)
       + (a.wochenbericht ? `<div class="cap" style="margin-top:12px">${t.bericht}</div><div style="font-size:12.5px;line-height:1.4">${esc(a.wochenbericht)}</div>` : "")
       + `<div class="cap" style="margin-top:12px">${t.protokoll}</div>` + this._protokoll((a.protokoll || []).slice(0, 5), false);
     const vsBox = n ? `<div class="box a-vs">${this._vorschlaege()}</div>` : "";
-    const zeilen = holz ? '"hero heiz gel" "hero holz wer"' : '"hero heiz gel" "hero wer gel"';
+    const erz = this._s(E("erzeuger"));
+    const waerme = holz || erz;
+    const zeilen = waerme ? '"hero heiz gel" "hero holz wer"' : '"hero heiz gel" "hero wer gel"';
     const bereiche = (n ? '"vs vs vs" ' : "") + zeilen;
     return `<div class="z" style='--za:${bereiche};grid-template-rows:${n ? "auto " : ""}1fr 1fr'>${vsBox}
       <div class="box a-hero">${hero}</div><div class="box a-heiz">${heiz}</div><div class="box a-gel">${gel}</div>
-      ${holz ? `<div class="box a-holz">${this._holz()}</div>` : ""}<div class="box a-wer">${this._licht()}</div></div>`;
+      ${waerme ? `<div class="box a-holz">${holz ? this._holz() : ""}${holz && erz ? '<div style="margin-top:14px"></div>' : ""}${erz ? this._erzeuger() : ""}</div>` : ""}<div class="box a-wer">${this._licht()}</div></div>`;
   },
 
   _heizregler() {
@@ -564,6 +608,7 @@ Object.assign(AresCard.prototype, {
       + `<div class="row"><span class="mu">${t.gemerkt}</span><span></span></div>`
       + gem.map((k) => `<div class="row"><span>${esc(k.raum)} ${slot(k.slot)}</span><span class="mu">${k.werte.map((x) => (x > 0 ? "+" : "") + f(x)).join(", ")} °C</span></div>`).join("");
     if (this._s(E("holz"))) rechts += `<div style="margin-top:14px"></div>` + this._holz();
+    if (this._s(E("erzeuger"))) rechts += `<div style="margin-top:14px"></div>` + this._erzeuger();
     rechts += `<div style="margin-top:14px"></div>` + this._licht();
     return `<div class="ev"><div class="box">${links}</div><div class="box">${mitte}</div><div class="box">${rechts}</div></div>`;
   },

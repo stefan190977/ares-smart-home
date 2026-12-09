@@ -30,11 +30,14 @@
 
 - [Why ARES?](#why-ares)
 - [What ARES learns](#what-ares-learns)
+- [What do I need?](#what-do-i-need)
 - [Installation](#installation)
 - [Automatic setup](#automatic-setup)
 - [The ready-made ARES dashboard](#the-ready-made-ares-dashboard)
 - [The ARES card](#the-ares-card)
 - [Integration settings](#integration-settings)
+- [Safety](#safety)
+- [Language](#language)
 - [Blueprints](#blueprints)
 - [Hardware & performance](#hardware--performance)
 - [Sensors, events & services](#sensors-events--services)
@@ -52,6 +55,7 @@ With most smart homes you have to think up every automation yourself and maintai
 | 🔍 **Sets itself up** | Finds thermostats, window contacts, sensors, lights and people on its own |
 | 🖼️ **Complete dashboard included** | Hub and events page, ready in one line, no extra HACS cards |
 | 🌍 **German & English** | Follows your Home Assistant language: settings, card, suggestions, reports |
+| 🛡 **Safe by design** | Pause switch, temperature limits, emergency brake – see [Safety](#safety) |
 | 🪶 **Lightweight** | Runs on a Raspberry Pi next to Home Assistant |
 | 🔒 **Stays at home** | No cloud, no account, no telemetry |
 
@@ -66,6 +70,8 @@ With most smart homes you have to think up every automation yourself and maintai
 | 💡 **Lights** | Which lights are switched on after arriving home in the dark, and which go on at fixed times | "When the kid comes home: turn on the hallway?" |
 | 🏠 **Presence** | Arrival times per person, which light goes on first, holiday detection | "Who's home" overview; holiday mode with optional presence simulation |
 | 🌲 **Wood boiler** *(optional)* | At which boiler/flow temperature wood is added and how long a load lasts | "Wood lasts about 2 h 30 more" |
+| 🛢 **Buffer tank** *(optional)* | How fast the buffer cools down | "Buffer lasts 4 h 10 more", warning before it's empty |
+| ♨ **Heat pump / boiler** *(optional)* | Starts, runtime and short-cycling (gas, oil, pellets too) | Starts today, runtime, warning when it short-cycles |
 | 📊 **Weekly report** | Everything ARES learned and did this week | A short summary every Sunday |
 
 **How a suggestion is made:**
@@ -76,6 +82,17 @@ With most smart homes you have to think up every automation yourself and maintai
 ```
 
 Rejected suggestions don't keep coming back. Approved rules can be removed at any time. ARES only learns from **manual** changes – automations and ARES itself are ignored. While you're on holiday, ARES learns nothing.
+
+## What do I need?
+
+| | |
+|---|---|
+| **Required** | Home Assistant 2024.10 or newer · [HACS](https://hacs.xyz) |
+| **Recommended** | Thermostats (`climate`) assigned to areas · the Home Assistant **Companion app** on everyone's phone for reliable presence |
+| **Optional** | Window contacts · room temperature sensors · outdoor temperature · Workday integration · a speaker with TTS · wood boiler / buffer temperatures · a power sensor for the heat pump |
+| **Not needed** | ❌ Telegram bot · ❌ cloud or account · ❌ second Raspberry Pi or mini PC · ❌ MQTT · ❌ extra HACS cards · ❌ add-ons |
+
+Notifications come through the Home Assistant app. If you prefer Telegram, Signal or e-mail, use ARES' [events](#sensors-events--services) in your own automation.
 
 ## Installation
 
@@ -255,13 +272,39 @@ The card **ships with the integration**, no extra HACS cards needed. In any dash
 | **🔍 Detect automatically** | Search again for new rooms, lights and people |
 | **Rooms & thermostats** | Per room: thermostat, temperature sensor, valve, window contact, priority room, learning on/off |
 | **Heating & comfort learning** | Outdoor temperature, workday sensor, comfort learning, **pre-heating** and target temperature, **open-window detection** and sensitivity |
-| **Wood boiler** | Boiler and flow temperature, "full" temperature |
+| **Heat source** | Wood boiler, **buffer tank**, **heat pump**, gas/oil/pellet boiler or none · temperatures · running signal (power or on/off) · short-cycling threshold |
 | **Lights & presence** | People and lights, arrival window, thresholds, fixed times, darkness, **holiday mode** and **presence simulation** |
+| **General, language & safety** | **Language** (automatic / Deutsch / English) · lowest and highest temperature ARES may set · emergency brake |
 | **Announcements & weekly report** | TTS and speaker, announcements, quiet hours, **weekly report** day/time |
 | **Approved rules** | View and delete light and pre-heating rules |
 | **Reset learned data** | Forget single areas, rooms or everything |
 
 Every setting has a sensible default, so you can also just let ARES run.
+
+## Safety
+
+ARES is built so that it can't do anything you didn't agree to:
+
+| | |
+|---|---|
+| ✋ **Approval first** | Only rules you approved are executed. Everything else stays a suggestion. |
+| ⏸ **Pause switch** | `switch.ares_smart_home_automatik` (also a button on the hub page) stops every action immediately. ARES keeps learning and suggesting. |
+| 🌡 **Temperature limits** | ARES never sets below/above your limits (default 12–25 °C) and always respects the thermostat's own min/max. |
+| 🛑 **Emergency brake** | More than 30 actions in 10 minutes (adjustable) → ARES pauses itself, logs it and shows a notification. |
+| 🎯 **One action path** | Every switching action goes through one checked function. |
+| 🧠 **Learns only from people** | Changes by automations or by ARES itself are ignored. |
+| 🔒 **Local only** | No cloud, no account, no outgoing connections, no telemetry, no third-party Python packages. |
+| ✅ **Checked automatically** | Every change runs hassfest, HACS validation, unit tests and a GitHub CodeQL security scan. |
+
+Found a security problem? Please report it privately – see [SECURITY.md](SECURITY.md).
+
+## Language
+
+ARES speaks **German and English**. By default it follows your Home Assistant language. You can switch it any time:
+
+- **Integration:** *Configure → General, language & safety → Language* – for suggestions, log, announcements, weekly report and the card.
+- **Card:** *Edit card → General → Language* – for one single card.
+- The settings menus themselves follow the language in your Home Assistant **profile**.
 
 ## Blueprints
 
@@ -272,6 +315,7 @@ Ready-made automations, imported with one click. All are bilingual.
 | 📱 **Approve on your phone** | Every new suggestion as a phone notification with **Approve** / **Reject** buttons | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Ffreigabe_am_handy.yaml) |
 | 🪟 **Open window alert** | Notification when ARES detects an open window, optional set-back of the thermostat | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Ffenster_offen.yaml) |
 | 🔥 **Wood refill reminder** | Notification (and optional announcement) when wood needs adding, with quiet hours | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fholz_nachlegen.yaml) |
+| ♨ **System warnings** | Heat pump/boiler short-cycling or ARES' emergency brake | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fanlage_warnung.yaml) |
 | 📊 **Weekly report** | The Sunday summary on your phone | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fstefan190977%2Fares-smart-home%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fares_smart_home%2Fwochenbericht.yaml) |
 
 These need the Home Assistant Companion app on your phone.
@@ -300,7 +344,9 @@ Measured: learning one room takes 0.03 ms on a desktop (about 0.3 ms on a Pi 4),
 | `sensor.ares_smart_home_status` | Learning / waiting for approval / holiday, learning progress, learned knowledge, weekly report, event log |
 | `sensor.ares_smart_home_vorschlaege` | Open suggestions (with confidence), history, light and pre-heating rules |
 | `sensor.ares_smart_home_raum_<room>` | Minutes until warm, learned rates, progress, open-window suspicion, comfort details |
-| `sensor.ares_smart_home_holz` | Wood boiler status, time left, thresholds |
+| `sensor.ares_smart_home_holz` | Wood boiler or buffer tank: status, time left, thresholds |
+| `sensor.ares_smart_home_erzeuger` | Heat pump / boiler: running, off, short-cycling, starts, runtime |
+| `switch.ares_smart_home_automatik` | Pause switch – off = ARES only learns and suggests |
 | `sensor.ares_smart_home_anwesenheit` | People at home, arrival times, first light |
 
 | Event | When |
@@ -310,6 +356,8 @@ Measured: learning one room takes 0.03 ms on a desktop (about 0.3 ms on a Pi 4),
 | `ares_smart_home_fenster` | Open window suspected (`raum`, `name`, `climate`, `temperatur`) |
 | `ares_smart_home_urlaub` | Holiday mode on/off |
 | `ares_smart_home_wochenbericht` | Weekly report (`titel`, `text` and the figures) |
+| `ares_smart_home_takten` | Heat pump/boiler short-cycling (`text`, `starts_stunde`) |
+| `ares_smart_home_schutz` | Emergency brake triggered (`text`) |
 
 ```yaml
 action: ares_smart_home.freigabe          # approve or reject
@@ -358,7 +406,13 @@ As soon as someone switches a light or thermostat by hand, ARES knows someone is
 <details>
 <summary><b>Do I need a wood boiler or window contacts?</b></summary>
 
-No. The wood boiler is optional, and ARES detects open windows even without contacts.
+No. ARES works with any heating – wood, buffer tank, heat pump, gas, oil, pellets or district heating – and detects open windows even without contacts.
+</details>
+
+<details>
+<summary><b>Do I need a Telegram bot or anything else?</b></summary>
+
+No. Notifications come through the Home Assistant app. See [What do I need?](#what-do-i-need).
 </details>
 
 <details>

@@ -27,9 +27,10 @@
           "erkennen": "🔍 Automatisch erkennen",
           "raeume": "Räume & Thermostate",
           "heizung": "Heizung & Komfort-Lernen",
-          "holz": "Holzkessel",
+          "holz": "Wärmeerzeuger (Holz, Puffer, Wärmepumpe)",
           "licht": "Licht & Anwesenheit",
           "ansagen": "Ansagen & Wochenbericht",
+          "allgemein": "Allgemein, Sprache & Sicherheit",
           "regeln": "Freigegebene Regeln",
           "wissen": "Gelerntes zurücksetzen",
           "fertig": "Speichern & schließen"
@@ -103,12 +104,22 @@
         }
       },
       "holz": {
-        "title": "Holzkessel",
-        "description": "Nur ausfüllen, wenn du mit Holz heizt. ARES lernt dann, wann nachgelegt werden muss und wie lange eine Ladung reicht.",
+        "title": "Wärmeerzeuger",
+        "description": "Womit heizt du? Holzvergaser: ARES lernt, wann nachgelegt werden muss. Pufferspeicher: ARES rechnet aus, wie lange der Puffer reicht. Wärmepumpe oder Kessel: ARES zählt Starts und Laufzeit und warnt, wenn die Anlage taktet.",
         "data": {
-          "boiler_sensor": "Kesseltemperatur",
+          "waermeerzeuger": "Wärmeerzeuger",
+          "boiler_sensor": "Kessel- oder Puffertemperatur (oben)",
           "flow_sensor": "Vorlauftemperatur",
-          "holz_kessel_voll": "Kessel gilt als voll ab"
+          "puffer_unten_sensor": "Puffertemperatur unten (optional)",
+          "holz_kessel_voll": "Kessel/Puffer gilt als voll ab",
+          "puffer_min": "Puffer leer unter",
+          "erzeuger_laeuft": "Läuft-Signal (Leistung in W oder an/aus)",
+          "erzeuger_an_ab_watt": "Läuft ab Leistung",
+          "takt_starts_pro_stunde": "Takten ab Starts pro Stunde"
+        },
+        "data_description": {
+          "erzeuger_laeuft": "Für Wärmepumpe und Kessel: ein Leistungssensor (z. B. Steckdose/Zähler) oder eine an/aus-Entität.",
+          "puffer_min": "Darunter reicht das Wasser nicht mehr zum Heizen."
         }
       },
       "licht": {
@@ -173,6 +184,20 @@
           "personen": "Neue Personen hinzufügen",
           "rest": "Fehlende Sensoren ergänzen (Außen, Feiertage, Kessel, Sprachdienst)"
         }
+      },
+      "allgemein": {
+        "title": "Allgemein, Sprache & Sicherheit",
+        "description": "ARES schaltet nur freigegebene Regeln. Zusätzlich gelten diese Grenzen immer. Über den Schalter „ARES-Automatik“ kannst du alles jederzeit pausieren.",
+        "data": {
+          "sprache": "Sprache von ARES",
+          "temperatur_min": "ARES stellt nie tiefer als",
+          "temperatur_max": "ARES stellt nie höher als",
+          "max_aktionen_10min": "Höchstens so viele Aktionen in 10 Minuten"
+        },
+        "data_description": {
+          "sprache": "Für Vorschläge, Protokoll, Ansagen, Wochenbericht und die Karte. Die Menüs selbst folgen der Sprache in deinem Profil.",
+          "max_aktionen_10min": "Wird es mehr, pausiert sich ARES selbst und meldet sich."
+        }
       }
     },
     "error": {
@@ -208,6 +233,31 @@
       },
       "raum": {
         "name": "{name} warm in"
+      },
+      "puffer": {
+        "name": "Pufferspeicher",
+        "state": {
+          "unbekannt": "Unbekannt",
+          "nachlegen": "Leer",
+          "bald": "Bald leer",
+          "ok": "Reicht noch",
+          "voll": "Voll",
+          "heizt": "Wird geladen"
+        }
+      },
+      "erzeuger": {
+        "name": "Wärmeerzeuger",
+        "state": {
+          "laeuft": "Läuft",
+          "aus": "Aus",
+          "taktet": "Taktet",
+          "unbekannt": "Unbekannt"
+        }
+      }
+    },
+    "switch": {
+      "automatik": {
+        "name": "ARES-Automatik"
       }
     }
   },
@@ -256,6 +306,22 @@
         "licht": "Licht & Licht-Regeln",
         "holz": "Holz-Assistent",
         "alles": "ALLES (ARES fängt von vorne an)"
+      }
+    },
+    "erzeuger": {
+      "options": {
+        "holz": "Holzvergaser / Holzkessel",
+        "puffer": "Pufferspeicher",
+        "waermepumpe": "Wärmepumpe",
+        "kessel": "Gas-, Öl- oder Pelletkessel",
+        "keiner": "Nichts davon / Fernwärme"
+      }
+    },
+    "sprache": {
+      "options": {
+        "auto": "Automatisch (wie Home Assistant)",
+        "de": "Deutsch",
+        "en": "English"
       }
     }
   }

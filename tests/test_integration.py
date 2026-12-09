@@ -170,3 +170,40 @@ async def test_vorheizen_vorschlag_und_ausfuehren(hass, freezer):
     brain._minute()
     await hass.async_block_till_done()
     assert len(calls) == n
+
+
+async def test_sicherheit_grenzen_pause_bremse(hass):
+    entry = await _setup(hass)
+    brain = hass.data[DOMAIN][entry.entry_id]
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    hass.states.async_set("climate.wz", "heat", {"temperature": 20, "current_temperature": 19, "min_temp": 7, "max_temp": 30})
+    # Temperaturgrenze: nie über 25 °C (Standard)
+    assert brain._aktion("climate", "set_temperature", {"entity_id": "climate.wz", "temperature": 29})
+    await hass.async_block_till_done()
+    assert calls[-1].data["temperature"] == 25.0
+    # Pause-Schalter
+    await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.ares_smart_home_automatik"}, blocking=True)
+    assert hass.states.get("switch.ares_smart_home_automatik").state == "off"
+    assert not brain._aktion("climate", "set_temperature", {"entity_id": "climate.wz", "temperature": 21})
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.ares_smart_home_automatik"}, blocking=True)
+    # Bremse: zu viele Aktionen -> ARES pausiert sich selbst
+    for _ in range(40):
+        brain._aktion("climate", "set_temperature", {"entity_id": "climate.wz", "temperature": 21})
+    assert not brain.aktiv
+    await hass.async_block_till_done()
+    assert hass.states.get("switch.ares_smart_home_automatik").state == "off"
+
+
+async def test_puffer_und_sprache(hass):
+    hass.config.language = "en"
+    hass.states.async_set("sensor.puffer_oben", "45")
+    opts = {**OPTS, "waermeerzeuger": "puffer", "boiler_sensor": "sensor.puffer_oben", "puffer_min": 40, "sprache": "de"}
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options=opts)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    brain = hass.data[DOMAIN][entry.entry_id]
+    assert brain.en is False  # Einstellung schlägt Systemsprache
+    brain._zyklus()
+    assert brain.holz_status["art"] == "puffer"
+    assert hass.states.get("sensor.ares_smart_home_status").attributes["sprache"] == "de"

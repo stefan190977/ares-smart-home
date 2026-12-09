@@ -17,10 +17,13 @@ from homeassistant.helpers import entity_registry as er
 from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS, CONF_ROOM_ID, CONF_ROOM_NAME,
     CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, OPT_TTS,
+    CONF_ERZEUGER_LAEUFT, CONF_PUFFER_UNTEN, OPT_ERZEUGER,
 )
 
 AUSSEN = re.compile(r"au(ss|ß)en|outdoor|outside|garten|garden|balkon|balcony|terrass|wetterstation|exterior", re.I)
 KESSEL = re.compile(r"kessel|boiler|holz|ofen|stove|furnace", re.I)
+PUFFER = re.compile(r"puffer|buffer", re.I)
+WP = re.compile(r"w(ä|ae)rmepumpe|heat.?pump|\bwp\b|_wp_|luftw(ä|ae)rme", re.I)
 VORLAUF = re.compile(r"vorlauf|flow|supply", re.I)
 VENTIL = re.compile(r"ventil|valve|position|pi_heating_demand|heating_demand|stellgr", re.I)
 LICHT_SCHALTER = re.compile(r"licht|light|lamp|leuchte", re.I)
@@ -54,7 +57,11 @@ def klassifiziere(entity_id: str, device_class: str | None, unit: str | None, na
     if domain in ("sensor", "number"):
         if unit == "%" and VENTIL.search(text):
             return "ventil"
+        if unit in ("W", "kW") and WP.search(text):
+            return "wp_leistung"
         if device_class == "temperature" or unit in ("°C", "°F"):
+            if PUFFER.search(text):
+                return "puffer_unten" if re.search(r"unten|bottom|lower", text, re.I) else "puffer"
             if VORLAUF.search(text):
                 return "vorlauf"
             if KESSEL.search(text):
@@ -124,8 +131,17 @@ async def async_erkennen(hass: HomeAssistant) -> dict[str, Any]:
         vorschlag[CONF_WORKDAY] = funde["feiertag"][0]
     if funde.get("kessel"):
         vorschlag[CONF_BOILER] = funde["kessel"][0]
+        vorschlag[OPT_ERZEUGER] = "holz"
         if funde.get("vorlauf"):
             vorschlag[CONF_FLOW] = funde["vorlauf"][0]
+    elif funde.get("puffer"):
+        vorschlag[CONF_BOILER] = funde["puffer"][0]
+        vorschlag[OPT_ERZEUGER] = "puffer"
+        if funde.get("puffer_unten"):
+            vorschlag[CONF_PUFFER_UNTEN] = funde["puffer_unten"][0]
+    if funde.get("wp_leistung"):
+        vorschlag[CONF_ERZEUGER_LAEUFT] = funde["wp_leistung"][0]
+        vorschlag.setdefault(OPT_ERZEUGER, "waermepumpe")
     if funde.get("person"):
         vorschlag[CONF_PERSONS] = funde["person"]
     if funde.get("licht"):
@@ -157,6 +173,11 @@ def zusammenfassung(erg: dict[str, Any], en: bool = False) -> str:
         f"🌤 {L('Außentemperatur', 'Outdoor temperature')}: {v.get(CONF_OUTDOOR) or L('nicht gefunden', 'not found')}",
         f"📅 {L('Feiertage', 'Public holidays')}: {v.get(CONF_WORKDAY) or L('nicht gefunden', 'not found')}",
     ]
-    if v.get(CONF_BOILER):
+    art = v.get(OPT_ERZEUGER)
+    if art == "holz":
         zeilen.append(f"🌲 {L('Holzkessel', 'Wood boiler')}: {v[CONF_BOILER]}" + (f" · {L('Vorlauf', 'flow')}: {v[CONF_FLOW]}" if v.get(CONF_FLOW) else ""))
+    elif art == "puffer":
+        zeilen.append(f"🛢 {L('Pufferspeicher', 'Buffer tank')}: {v[CONF_BOILER]}")
+    if v.get(CONF_ERZEUGER_LAEUFT):
+        zeilen.append(f"♨ {L('Wärmepumpe', 'Heat pump')}: {v[CONF_ERZEUGER_LAEUFT]}")
     return "\n".join(zeilen)

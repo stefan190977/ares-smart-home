@@ -27,9 +27,10 @@
           "erkennen": "🔍 Detect automatically",
           "raeume": "Rooms & thermostats",
           "heizung": "Heating & comfort learning",
-          "holz": "Wood boiler",
+          "holz": "Heat source (wood, buffer, heat pump)",
           "licht": "Lights & presence",
           "ansagen": "Announcements & weekly report",
+          "allgemein": "General, language & safety",
           "regeln": "Approved rules",
           "wissen": "Reset learned data",
           "fertig": "Save & close"
@@ -102,11 +103,22 @@
         }
       },
       "holz": {
-        "title": "Wood boiler",
+        "title": "Heat source",
+        "description": "What heats your home? Wood boiler: ARES learns when to add wood. Buffer tank: ARES calculates how long it lasts. Heat pump or boiler: ARES counts starts and runtime and warns when it short-cycles.",
         "data": {
-          "boiler_sensor": "Boiler temperature",
+          "waermeerzeuger": "Heat source",
+          "boiler_sensor": "Boiler or buffer temperature (top)",
           "flow_sensor": "Flow temperature",
-          "holz_kessel_voll": "Boiler full from"
+          "puffer_unten_sensor": "Buffer temperature bottom (optional)",
+          "holz_kessel_voll": "Boiler/buffer counts as full from",
+          "puffer_min": "Buffer empty below",
+          "erzeuger_laeuft": "Running signal (power in W or on/off)",
+          "erzeuger_an_ab_watt": "Running from power",
+          "takt_starts_pro_stunde": "Short-cycling from starts per hour"
+        },
+        "data_description": {
+          "erzeuger_laeuft": "For heat pumps and boilers: a power sensor (e.g. smart plug/meter) or an on/off entity.",
+          "puffer_min": "Below this the water is too cold for heating."
         }
       },
       "licht": {
@@ -169,6 +181,20 @@
           "personen": "Add new people",
           "rest": "Fill in missing sensors (outdoor, holidays, boiler, TTS)"
         }
+      },
+      "allgemein": {
+        "title": "General, language & safety",
+        "description": "ARES only runs approved rules. These limits always apply on top. Use the “ARES automation” switch to pause everything at any time.",
+        "data": {
+          "sprache": "ARES language",
+          "temperatur_min": "ARES never sets below",
+          "temperatur_max": "ARES never sets above",
+          "max_aktionen_10min": "At most this many actions in 10 minutes"
+        },
+        "data_description": {
+          "sprache": "For suggestions, log, announcements, weekly report and the card. The menus themselves follow the language in your profile.",
+          "max_aktionen_10min": "If exceeded, ARES pauses itself and notifies you."
+        }
       }
     },
     "error": {
@@ -204,6 +230,31 @@
       },
       "raum": {
         "name": "{name} warm in"
+      },
+      "puffer": {
+        "name": "Buffer tank",
+        "state": {
+          "unbekannt": "Unknown",
+          "nachlegen": "Empty",
+          "bald": "Empty soon",
+          "ok": "Enough for now",
+          "voll": "Full",
+          "heizt": "Charging"
+        }
+      },
+      "erzeuger": {
+        "name": "Heat source",
+        "state": {
+          "laeuft": "Running",
+          "aus": "Off",
+          "taktet": "Short-cycling",
+          "unbekannt": "Unknown"
+        }
+      }
+    },
+    "switch": {
+      "automatik": {
+        "name": "ARES automation"
       }
     }
   },
@@ -252,6 +303,22 @@
         "licht": "Lights & light rules",
         "holz": "Wood boiler assistant",
         "alles": "EVERYTHING (ARES starts from scratch)"
+      }
+    },
+    "erzeuger": {
+      "options": {
+        "holz": "Wood gasification boiler",
+        "puffer": "Buffer tank",
+        "waermepumpe": "Heat pump",
+        "kessel": "Gas, oil or pellet boiler",
+        "keiner": "None of these / district heating"
+      }
+    },
+    "sprache": {
+      "options": {
+        "auto": "Automatic (like Home Assistant)",
+        "de": "Deutsch",
+        "en": "English"
       }
     }
   }
