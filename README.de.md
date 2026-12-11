@@ -73,6 +73,7 @@ Die meisten Automationen musst du dir selbst ausdenken und von Hand pflegen. ARE
 | 🌲 **Holzkessel** *(optional)* | Bei welcher Kessel-/Vorlauftemperatur nachgelegt wird, wie lange eine Ladung reicht | „Holz reicht noch ca. 2 h 30“ |
 | 🛢 **Pufferspeicher** *(optional)* | Wie schnell der Puffer auskühlt | „Puffer reicht noch 4 h 10“, Warnung bevor er leer ist |
 | ♨ **Wärmepumpe / Kessel** *(optional)* | Starts, Laufzeit und Takten (auch Gas, Öl, Pellets) | Starts heute, Laufzeit, Warnung wenn sie taktet |
+| ⚡ **Energie** *(optional)* | Solar, Akku, Netz und Hausverbrauch | „Sonne 420 W + Netz 380 W versorgen das Haus“, „Akku reicht ca. 4 h 50 min“, „heute 1,12 € gespart“ |
 | 📊 **Wochenbericht** | Alles, was ARES in der Woche gelernt und getan hat | Jeden Sonntag eine kurze Zusammenfassung |
 
 **So entsteht ein Vorschlag:**
@@ -81,6 +82,8 @@ Die meisten Automationen musst du dir selbst ausdenken und von Hand pflegen. ARE
   beobachten  ──►  Muster erkennen  ──►  Vorschlag mit Begründung + Sicherheit  ──►  du entscheidest
   (still)          (z. B. 4 von 5 Heimkünften)   „Soll ARES das übernehmen?“            ✓ Freigeben  ✕ Ablehnen
 ```
+
+**Wichtig:** ARES übernimmt nie etwas ungefragt. Erst nach deiner Freigabe steuert es eine Regel selbstständig – immer innerhalb der [Sicherheitsgrenzen](#sicherheit), und mit dem Schalter **„ARES-Automatik“** pausierst du alles mit einem Klick. Bei **Energie** zeigt und erklärt ARES vorerst nur, gesteuert wird dort (noch) nichts.
 
 Abgelehnte Vorschläge kommen nicht ständig wieder. Freigegebene Regeln lassen sich jederzeit entfernen. ARES lernt nur aus **Handänderungen** – Automationen und ARES selbst werden ignoriert. Im Urlaub lernt ARES nichts.
 

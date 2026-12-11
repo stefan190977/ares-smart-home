@@ -73,6 +73,7 @@ With most smart homes you have to think up every automation yourself and maintai
 | 🌲 **Wood boiler** *(optional)* | At which boiler/flow temperature wood is added and how long a load lasts | "Wood lasts about 2 h 30 more" |
 | 🛢 **Buffer tank** *(optional)* | How fast the buffer cools down | "Buffer lasts 4 h 10 more", warning before it's empty |
 | ♨ **Heat pump / boiler** *(optional)* | Starts, runtime and short-cycling (gas, oil, pellets too) | Starts today, runtime, warning when it short-cycles |
+| ⚡ **Energy** *(optional)* | Solar, battery, grid and house consumption | "Solar 420 W + grid 380 W power the house", "battery lasts approx. 4 h 50 min", "saved €1.12 today" |
 | 📊 **Weekly report** | Everything ARES learned and did this week | A short summary every Sunday |
 
 **How a suggestion is made:**
@@ -81,6 +82,8 @@ With most smart homes you have to think up every automation yourself and maintai
   observe  ──►  detect a pattern  ──►  suggestion with reason + confidence  ──►  you decide
   (quietly)      (e.g. 4 of the last 5 arrivals)    "Should ARES do this?"          ✓ Approve  ✕ Reject
 ```
+
+**Important:** ARES never takes over anything without asking. Only after your approval does it run a rule on its own – always within the [safety limits](#safety), and the **"ARES automation"** switch pauses everything with one click. For **energy**, ARES only shows and explains for now – it does not control anything (yet).
 
 Rejected suggestions don't keep coming back. Approved rules can be removed at any time. ARES only learns from **manual** changes – automations and ARES itself are ignored. While you're on holiday, ARES learns nothing.
 
