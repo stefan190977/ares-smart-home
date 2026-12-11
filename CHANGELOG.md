@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 Beta 2 – 2026-12-11
+- ⚡ **Energy: solar, battery & grid** – new settings page, five new sensors (energy flow in one sentence, house consumption, usable battery energy, battery runtime, savings today) that Assist can answer questions about
+- 🏡 **Photo card "ARES Energy"** (`custom:ares-energy-card`) – house photo with live lines in the colour of the source (yellow solar, green battery, red grid cable), automatic day / evening / night images, battery level in green/yellow/red, own photos possible
+- Test fix: comfort test no longer depends on the weekday
+*Energie: Solar, Akku & Netz mit fünf neuen Sensoren und der Foto-Karte „ARES Energie“ mit Tag-, Abend- und Nachtbild.*
+
 ## 1.0.0 Beta 1 – 2026-12-09
 First public beta. Everything from 0.4.0, plus:
 - 🛢 Buffer tank and ♨ heat pump / boiler support (runtime, starts, short-cycling warning)

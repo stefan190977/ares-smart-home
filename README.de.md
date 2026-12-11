@@ -35,6 +35,7 @@
 - [Automatische Einrichtung](#automatische-einrichtung)
 - [Das fertige ARES-Dashboard](#das-fertige-ares-dashboard)
 - [Die ARES-Karte](#die-ares-karte)
+- [Energie: Solar, Akku & Netz](#energie-solar-akku--netz)
 - [Einstellungen der Integration](#einstellungen-der-integration)
 - [Sicherheit](#sicherheit)
 - [Sprache](#sprache)
@@ -259,6 +260,54 @@ Die Karte wird **mit der Integration mitgeliefert**, keine weiteren HACS-Karten 
 
 </details>
 
+## Energie: Solar, Akku & Netz
+
+<p align="center">
+  <img src="docs/bilder/energie-tag-de.jpg" alt="ARES Energie – Tag" width="49%">
+  <img src="docs/bilder/energie-nacht-de.jpg" alt="ARES Energie – Nacht" width="49%">
+</p>
+
+Hast du eine PV-Anlage, einen Balkonkraftwerk-Speicher oder einfach einen Stromzähler? Dann zeigt dir ARES auf einen Blick, **wer dein Haus gerade versorgt** – Sonne, Akku oder Netz – und erklärt es in einem Satz: *„Sonne 420 W + Netz 380 W versorgen das Haus“*.
+
+**Einrichten:** Einstellungen → Geräte & Dienste → ARES Smart Home → Konfigurieren → **⚡ Energie**. Alles ist optional, nimm einfach die Sensoren, die du hast:
+
+| Feld | Beispiel |
+|---|---|
+| Solarleistung (W) | Leistung der Module, auch mehrere |
+| Wechselrichter ins Haus (W) | Was der Wechselrichter gerade liefert (Sonne + Akku) |
+| Netz (W) | Shelly 3EM o. ä. am Hausanschluss: + Bezug, − Einspeisung |
+| Akku-Ladestand, Lade- und Entladeleistung | Je Akku ein Sensor |
+| Akku-Kapazität, Entladegrenze, max. Leistung | z. B. 6,1 kWh · 10 % · 800 W |
+| Wechselrichter heute, Einspeisung heute (kWh) | Für „heute gespart“ |
+| Strompreis | Alles inklusive, z. B. 0,32 €/kWh |
+| Netzbezug zählt ab | Kleinere Werte sind Messrauschen (Standard 40 W) |
+
+**Neue Sensoren:** `sensor.ares_smart_home_energiefluss` (Satz + alle Werte als Attribute), `…_hausverbrauch`, `…_akku_nutzbar`, `…_akku_reichweite` (Minuten, Attribut `text` z. B. „4 h 50 min“) und `…_ersparnis_heute` (€). Gibst du sie für Assist frei, beantwortet dein Sprachassistent Fragen wie *„Wie lange reicht der Akku noch?“*.
+
+### Die Foto-Karte „ARES Energie“
+
+```yaml
+type: custom:ares-energy-card
+```
+
+Ein Hausfoto mit leuchtenden Leitungen in den Farben der Quelle – **gelb** Sonne, **grün** Akku, **rot** Netz (als Erdkabel über den Boden). Die Karte wechselt nach Sonnenstand automatisch zwischen **Tag-, Abend- und Nachtbild**. Der Akku-Ladestand ist grün (ab 40 %), gelb (ab 20 %) oder rot.
+
+<details>
+<summary>Eigenes Hausbild und alle Optionen</summary>
+
+| Option | Standard | Bedeutung |
+|---|---|---|
+| `entity` | `sensor.ares_smart_home_energiefluss` | Energie-Sensor von ARES |
+| `bilder` | mitgelieferte Bilder | `{tag: …, abend: …, nacht: …}` – eigene Bilder, z. B. `/local/mein-haus-tag.jpg` |
+| `szenen` | passend zu den Bildern | Je Bild `punkt`, `kasten` und `linie` (Werte 0–1 im Bild) – für eigene Bilder |
+| `fokus` | `0.75` | Welcher Bildteil bei schmaler Karte sichtbar bleibt (0 = links, 1 = rechts) |
+| `rahmen` | `false` | `true` = Karte mit Rahmen, `false` = Foto läuft weich in den Hintergrund aus |
+| `hoehe` | `480px` | Mindesthöhe |
+
+Eigene Bilder: am besten 16:9, Schrägansicht von oben. Ein KI-Bild deines Hauses in drei Tageszeiten funktioniert sehr gut.
+
+</details>
+
 ## Einstellungen der Integration
 
 **Einstellungen → Geräte & Dienste → ARES Smart Home → Konfigurieren**
@@ -273,6 +322,7 @@ Die Karte wird **mit der Integration mitgeliefert**, keine weiteren HACS-Karten 
 | **Räume & Thermostate** | Je Raum: Thermostat, Fühler, Ventil, Fensterkontakt, Vorrang-Raum, Lernen an/aus |
 | **Heizung & Komfort-Lernen** | Außentemperatur, Arbeitstag-Sensor, Komfort-Lernen, **Vorheizen** und Zieltemperatur, **Fenster-Erkennung** und Empfindlichkeit |
 | **Wärmeerzeuger** | Holzvergaser, **Pufferspeicher**, **Wärmepumpe**, Gas-/Öl-/Pelletkessel oder keiner · Temperaturen · Läuft-Signal (Leistung oder an/aus) · Takt-Grenze |
+| **⚡ Energie** | Solar, Wechselrichter, Netz, Akkus, Kapazität, Strompreis – für Energiefluss, Akku-Reichweite und Ersparnis |
 | **Licht & Anwesenheit** | Personen und Lichter, Zeitfenster, Schwellen, feste Zeiten, Dunkelheit, **Urlaubsmodus** und **Anwesenheitssimulation** |
 | **Allgemein, Sprache & Sicherheit** | **Sprache** (automatisch / Deutsch / English) · tiefste und höchste Temperatur, die ARES stellen darf · Notbremse |
 | **Ansagen & Wochenbericht** | Sprachdienst und Lautsprecher, Ansagen, Ruhezeit, **Wochenbericht** |

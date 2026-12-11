@@ -14,6 +14,8 @@ from homeassistant.helpers import selector as sel
 from .erkennung import async_erkennen, zusammenfassung
 from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_ERZEUGER_LAEUFT, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS, CONF_PUFFER_UNTEN, CONF_ROOMS, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, DEFAULTS, DOMAIN, NAME, OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG, OPT_BERICHT_AN, OPT_BERICHT_ZEIT, OPT_DUNKEL, OPT_ERZEUGER, OPT_FENSTER_ABFALL, OPT_FENSTER_AN, OPT_HOLZ_VOLL, OPT_KOMFORT_AN, OPT_KOMFORT_BLOCK, OPT_KOMFORT_MAX, OPT_KOMFORT_TAGE, OPT_LEISTUNG_AN, OPT_LICHT_AN, OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_MAX_AKTIONEN, OPT_NUR_JEMAND, OPT_PLAYER, OPT_PUFFER_MIN, OPT_ROOM_LEARN, OPT_ROOM_PRIORITY, OPT_RUHE_BIS, OPT_RUHE_VON, OPT_SIMULIEREN, OPT_SPRACHE, OPT_TAKT_STARTS, OPT_TTS, OPT_T_MAX, OPT_T_MIN, OPT_URLAUB_STD, OPT_VORHEIZEN_AN, OPT_VORHEIZ_ZIEL, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL,
+    CONF_AKKU_ENTLADEN, CONF_AKKU_LADEN, CONF_AKKU_SOC, CONF_EINSPEISUNG_HEUTE, CONF_NETZ, CONF_PV_LEISTUNG, CONF_WR_HEUTE,
+    CONF_WR_LEISTUNG, OPT_AKKU_KWH, OPT_AKKU_MAXW, OPT_AKKU_MIN, OPT_NETZ_AB, OPT_PREIS,
 )
 
 TEMP = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="temperature"))
@@ -117,7 +119,7 @@ class AresOptionsFlow(config_entries.OptionsFlow):
     # ----------------------------------------------------------------- Hauptmenü
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         return self.async_show_menu(step_id="init", menu_options=[
-            "erkennen", "raeume", "heizung", "holz", "licht", "ansagen", "allgemein", "regeln", "wissen", "fertig"])
+            "erkennen", "raeume", "heizung", "holz", "energie", "licht", "ansagen", "allgemein", "regeln", "wissen", "fertig"])
 
     # ----------------------------------------------------------------- Allgemein & Sicherheit
     async def async_step_allgemein(self, user_input: dict[str, Any] | None = None) -> FlowResult:
@@ -263,6 +265,32 @@ class AresOptionsFlow(config_entries.OptionsFlow):
                 domain=["sensor", "binary_sensor", "switch", "climate", "water_heater"])),
             vol.Optional(OPT_LEISTUNG_AN): _num(10, 3000, 10, "W"),
             vol.Optional(OPT_TAKT_STARTS): _num(2, 10, 1),
+        }))
+
+    # ----------------------------------------------------------------- Energie (PV, Akku, Netz)
+    async def async_step_energie(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Solar, Akku und Netz: Energiefluss, Akku-Reichweite und Ersparnis."""
+        keys = [CONF_PV_LEISTUNG, CONF_AKKU_SOC, CONF_AKKU_LADEN, CONF_AKKU_ENTLADEN, CONF_WR_LEISTUNG, CONF_NETZ,
+                CONF_WR_HEUTE, CONF_EINSPEISUNG_HEUTE, OPT_AKKU_KWH, OPT_AKKU_MIN, OPT_AKKU_MAXW, OPT_PREIS, OPT_NETZ_AB]
+        if user_input is not None:
+            self._merge(user_input, keys)
+            return await self.async_step_init()
+        leistung = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power", multiple=True))
+        energie = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="energy"))
+        return self._form("energie", vol.Schema({
+            vol.Optional(CONF_PV_LEISTUNG): leistung,
+            vol.Optional(CONF_WR_LEISTUNG): leistung,
+            vol.Optional(CONF_NETZ): sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power")),
+            vol.Optional(CONF_AKKU_SOC): sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="battery", multiple=True)),
+            vol.Optional(CONF_AKKU_LADEN): leistung,
+            vol.Optional(CONF_AKKU_ENTLADEN): leistung,
+            vol.Optional(OPT_AKKU_KWH): _num(0, 50, 0.1, "kWh"),
+            vol.Optional(OPT_AKKU_MIN): _num(0, 50, 1, "%"),
+            vol.Optional(OPT_AKKU_MAXW): _num(100, 10000, 50, "W"),
+            vol.Optional(CONF_WR_HEUTE): energie,
+            vol.Optional(CONF_EINSPEISUNG_HEUTE): energie,
+            vol.Optional(OPT_PREIS): sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=2, step=0.01, unit_of_measurement="€/kWh", mode=sel.NumberSelectorMode.BOX)),
+            vol.Optional(OPT_NETZ_AB): _num(0, 300, 5, "W"),
         }))
 
     # ----------------------------------------------------------------- Licht & Anwesenheit

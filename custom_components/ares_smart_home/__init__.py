@@ -11,7 +11,8 @@ import homeassistant.helpers.config_validation as cv
 from .brain import AresBrain
 from .const import DOMAIN, VERSION
 
-CARD_URL = "/ares_smart_home/ares-card.js"
+CARD_BASIS = "/ares_smart_home"
+KARTEN = ("ares-card.js", "ares-energy-card.js")
 
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
 
@@ -30,9 +31,10 @@ async def _karte_registrieren(hass: HomeAssistant) -> None:
         from homeassistant.components.frontend import add_extra_js_url
         from homeassistant.components.http import StaticPathConfig
 
-        pfad = Path(__file__).parent / "www" / "ares-card.js"
-        await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(pfad), False)])
-        add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
+        pfad = Path(__file__).parent / "www"
+        await hass.http.async_register_static_paths([StaticPathConfig(CARD_BASIS, str(pfad), True)])
+        for datei in KARTEN:
+            add_extra_js_url(hass, f"{CARD_BASIS}/{datei}?v={VERSION}")
     except Exception as err:  # noqa: BLE001 - Karte ist optional
         import logging
 

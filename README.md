@@ -35,6 +35,7 @@
 - [Automatic setup](#automatic-setup)
 - [The ready-made ARES dashboard](#the-ready-made-ares-dashboard)
 - [The ARES card](#the-ares-card)
+- [Energy: solar, battery & grid](#energy-solar-battery--grid)
 - [Integration settings](#integration-settings)
 - [Safety](#safety)
 - [Language](#language)
@@ -259,6 +260,53 @@ The card **ships with the integration**, no extra HACS cards needed. In any dash
 
 </details>
 
+## Energy: solar, battery & grid
+
+<p align="center">
+  <img src="docs/bilder/energie-abend-en.jpg" alt="ARES Energy – evening" width="70%">
+</p>
+
+Got solar panels, a battery or just an energy meter? ARES shows at a glance **who is powering your house right now** – solar, battery or grid – and says it in one sentence: *"Solar 420 W + grid 380 W power the house"*.
+
+**Setup:** Settings → Devices & services → ARES Smart Home → Configure → **⚡ Energy**. Everything is optional, just use the sensors you have:
+
+| Field | Example |
+|---|---|
+| Solar power (W) | Panel power, several allowed |
+| Inverter into the house (W) | What the inverter delivers right now (solar + battery) |
+| Grid (W) | Shelly 3EM or similar at the main connection: + import, − export |
+| Battery level, charging and discharging power | One sensor per battery |
+| Battery capacity, discharge limit, max. power | e.g. 6.1 kWh · 10 % · 800 W |
+| Inverter today, exported today (kWh) | For "saved today" |
+| Electricity price | All-in, e.g. 0.32 €/kWh |
+| Grid import counts from | Smaller values are measurement noise (default 40 W) |
+
+**New sensors:** `sensor.ares_smart_home_energiefluss` (sentence + all values as attributes), `…_hausverbrauch`, `…_akku_nutzbar`, `…_akku_reichweite` (minutes, attribute `text`, e.g. "4 h 50 min") and `…_ersparnis_heute` (€). Expose them to Assist and your voice assistant can answer *"How long will the battery last?"*.
+
+### The photo card "ARES Energy"
+
+```yaml
+type: custom:ares-energy-card
+```
+
+A photo of a house with glowing lines in the colour of the source – **yellow** solar, **green** battery, **red** grid (as an underground cable). The card switches automatically between **day, evening and night images** based on the sun. The battery level is green (40 % and up), yellow (20 % and up) or red.
+
+<details>
+<summary>Your own house photo and all options</summary>
+
+| Option | Default | Meaning |
+|---|---|---|
+| `entity` | `sensor.ares_smart_home_energiefluss` | ARES energy sensor |
+| `bilder` | bundled images | `{tag: …, abend: …, nacht: …}` (day, evening, night) – your own images, e.g. `/local/my-house-day.jpg` |
+| `szenen` | matching the images | Per image `punkt`, `kasten` and `linie` (values 0–1 in the image) – for your own images |
+| `fokus` | `0.75` | Which part of the image stays visible on narrow cards (0 = left, 1 = right) |
+| `rahmen` | `false` | `true` = card with frame, `false` = photo fades softly into the background |
+| `hoehe` | `480px` | Minimum height |
+
+Own images: ideally 16:9, angled view from above. An AI image of your house at three times of day works very well.
+
+</details>
+
 ## Integration settings
 
 **Settings → Devices & services → ARES Smart Home → Configure**
@@ -273,6 +321,7 @@ The card **ships with the integration**, no extra HACS cards needed. In any dash
 | **Rooms & thermostats** | Per room: thermostat, temperature sensor, valve, window contact, priority room, learning on/off |
 | **Heating & comfort learning** | Outdoor temperature, workday sensor, comfort learning, **pre-heating** and target temperature, **open-window detection** and sensitivity |
 | **Heat source** | Wood boiler, **buffer tank**, **heat pump**, gas/oil/pellet boiler or none · temperatures · running signal (power or on/off) · short-cycling threshold |
+| **⚡ Energy** | Solar, inverter, grid, batteries, capacity, price – for energy flow, battery runtime and savings |
 | **Lights & presence** | People and lights, arrival window, thresholds, fixed times, darkness, **holiday mode** and **presence simulation** |
 | **General, language & safety** | **Language** (automatic / Deutsch / English) · lowest and highest temperature ARES may set · emergency brake |
 | **Announcements & weekly report** | TTS and speaker, announcements, quiet hours, **weekly report** day/time |

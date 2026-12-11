@@ -28,6 +28,7 @@
           "raeume": "Räume & Thermostate",
           "heizung": "Heizung & Komfort-Lernen",
           "holz": "Wärmeerzeuger (Holz, Puffer, Wärmepumpe)",
+          "energie": "⚡ Energie: Solar, Akku & Netz",
           "licht": "Licht & Anwesenheit",
           "ansagen": "Ansagen & Wochenbericht",
           "allgemein": "Allgemein, Sprache & Sicherheit",
@@ -198,6 +199,31 @@
           "sprache": "Für Vorschläge, Protokoll, Ansagen, Wochenbericht und die Karte. Die Menüs selbst folgen der Sprache in deinem Profil.",
           "max_aktionen_10min": "Wird es mehr, pausiert sich ARES selbst und meldet sich."
         }
+      },
+      "energie": {
+        "title": "Energie: Solar, Akku & Netz",
+        "description": "ARES zeigt dir, wer dein Haus gerade versorgt (Sonne, Akku oder Netz), wie lange der Akku noch reicht und wie viel du heute gespart hast. Alles ist optional – nimm, was du hast. Danach gibt es die Energie-Sensoren und die Foto-Karte „ARES Energie“.",
+        "data": {
+          "pv_leistung": "Solarleistung (W)",
+          "wechselrichter_leistung": "Wechselrichter ins Haus (W)",
+          "netz_leistung": "Netz (W, + Bezug / − Einspeisung)",
+          "akku_soc": "Akku-Ladestand (% – je Akku ein Sensor)",
+          "akku_laden": "Akku-Ladeleistung (W)",
+          "akku_entladen": "Akku-Entladeleistung (W)",
+          "akku_kapazitaet": "Akku-Kapazität gesamt",
+          "akku_min_soc": "Akku wird entladen bis",
+          "akku_max_watt": "Akku liefert höchstens",
+          "wechselrichter_heute": "Wechselrichter heute (kWh)",
+          "einspeisung_heute": "Einspeisung heute (kWh)",
+          "strompreis": "Strompreis (alles inklusive)",
+          "netz_ab_watt": "Netzbezug zählt erst ab"
+        },
+        "data_description": {
+          "netz_leistung": "Zum Beispiel ein Shelly 3EM am Hausanschluss. Positiv = Bezug, negativ = Einspeisung.",
+          "wechselrichter_leistung": "Was der Wechselrichter gerade ins Haus liefert (Sonne und Akku zusammen).",
+          "akku_kapazitaet": "Alle Akkus zusammen, z. B. 3 × 2,048 kWh = 6,1 kWh.",
+          "netz_ab_watt": "Kleinere Werte sind Messrauschen und werden als „kein Bezug“ gezeigt."
+        }
       }
     },
     "error": {
@@ -253,6 +279,21 @@
           "taktet": "Taktet",
           "unbekannt": "Unbekannt"
         }
+      },
+      "energiefluss": {
+        "name": "Energiefluss"
+      },
+      "hausverbrauch": {
+        "name": "Hausverbrauch"
+      },
+      "akku_nutzbar": {
+        "name": "Akku nutzbar"
+      },
+      "akku_reichweite": {
+        "name": "Akku-Reichweite"
+      },
+      "ersparnis_heute": {
+        "name": "Ersparnis heute"
       }
     },
     "switch": {

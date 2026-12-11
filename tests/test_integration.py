@@ -115,6 +115,7 @@ async def test_komfort_vorschlag(hass, freezer):
     await _setup(hass)
     user = Context(user_id="u1")
     start = dt_util.now().replace(hour=7, minute=10)
+    start -= timedelta(days=start.weekday())  # Montag: drei Werktage hintereinander
     for d in range(3):
         freezer.move_to(start + timedelta(days=d))
         hass.states.async_set("climate.wz", "heat", {"temperature": 20, "current_temperature": 19})

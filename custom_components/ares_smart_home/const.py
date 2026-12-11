@@ -1,7 +1,7 @@
 """Konstanten für ARES Smart Home."""
 DOMAIN = "ares_smart_home"
 NAME = "ARES Smart Home"
-VERSION = "1.0.0b1"
+VERSION = "1.0.0b2"
 STORE_VERSION = 1
 
 # Konfiguration (Optionen)
@@ -80,6 +80,21 @@ OPT_T_MIN = "temperatur_min"
 OPT_T_MAX = "temperatur_max"
 OPT_MAX_AKTIONEN = "max_aktionen_10min"
 
+# Energie (PV, Akku, Netz)
+CONF_PV_LEISTUNG = "pv_leistung"                 # Solarleistung (W), auch mehrere
+CONF_AKKU_SOC = "akku_soc"                       # Ladestand (%), je Akku ein Sensor
+CONF_AKKU_LADEN = "akku_laden"                   # Ladeleistung (W)
+CONF_AKKU_ENTLADEN = "akku_entladen"             # Entladeleistung (W)
+CONF_WR_LEISTUNG = "wechselrichter_leistung"     # Wechselrichter → Haus (W)
+CONF_NETZ = "netz_leistung"                      # Netz (W): + Bezug, − Einspeisung
+CONF_WR_HEUTE = "wechselrichter_heute"           # Wechselrichter heute (kWh)
+CONF_EINSPEISUNG_HEUTE = "einspeisung_heute"     # Einspeisung heute (kWh)
+OPT_AKKU_KWH = "akku_kapazitaet"
+OPT_AKKU_MIN = "akku_min_soc"
+OPT_AKKU_MAXW = "akku_max_watt"
+OPT_PREIS = "strompreis"
+OPT_NETZ_AB = "netz_ab_watt"
+
 DEFAULTS = {
     OPT_KOMFORT_AN: True, OPT_KOMFORT_TAGE: 3, OPT_KOMFORT_MAX: 2.0, OPT_KOMFORT_BLOCK: 2,
     OPT_HOLZ_VOLL: 72.0,
@@ -93,4 +108,5 @@ DEFAULTS = {
     OPT_BERICHT_AN: True, OPT_BERICHT_ZEIT: "18:00:00",
     OPT_ERZEUGER: "holz", OPT_PUFFER_MIN: 40.0, OPT_LEISTUNG_AN: 300, OPT_TAKT_STARTS: 4,
     OPT_SPRACHE: "auto", OPT_T_MIN: 12.0, OPT_T_MAX: 25.0, OPT_MAX_AKTIONEN: 30,
+    OPT_AKKU_KWH: 0.0, OPT_AKKU_MIN: 10, OPT_AKKU_MAXW: 800, OPT_PREIS: 0.32, OPT_NETZ_AB: 40,
 }

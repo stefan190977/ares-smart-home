@@ -28,6 +28,7 @@
           "raeume": "Rooms & thermostats",
           "heizung": "Heating & comfort learning",
           "holz": "Heat source (wood, buffer, heat pump)",
+          "energie": "⚡ Energy: solar, battery & grid",
           "licht": "Lights & presence",
           "ansagen": "Announcements & weekly report",
           "allgemein": "General, language & safety",
@@ -195,6 +196,31 @@
           "sprache": "For suggestions, log, announcements, weekly report and the card. The menus themselves follow the language in your profile.",
           "max_aktionen_10min": "If exceeded, ARES pauses itself and notifies you."
         }
+      },
+      "energie": {
+        "title": "Energy: solar, battery & grid",
+        "description": "ARES shows who is powering your house right now (solar, battery or grid), how long the battery will last and how much you saved today. Everything is optional – use what you have. Afterwards you get the energy sensors and the photo card \"ARES Energy\".",
+        "data": {
+          "pv_leistung": "Solar power (W)",
+          "wechselrichter_leistung": "Inverter into the house (W)",
+          "netz_leistung": "Grid (W, + import / − export)",
+          "akku_soc": "Battery level (% – one sensor per battery)",
+          "akku_laden": "Battery charging power (W)",
+          "akku_entladen": "Battery discharging power (W)",
+          "akku_kapazitaet": "Total battery capacity",
+          "akku_min_soc": "Battery discharges down to",
+          "akku_max_watt": "Battery delivers at most",
+          "wechselrichter_heute": "Inverter today (kWh)",
+          "einspeisung_heute": "Exported today (kWh)",
+          "strompreis": "Electricity price (all-in)",
+          "netz_ab_watt": "Grid import counts from"
+        },
+        "data_description": {
+          "netz_leistung": "For example a Shelly 3EM at the main connection. Positive = import, negative = export.",
+          "wechselrichter_leistung": "What the inverter currently delivers into the house (solar and battery together).",
+          "akku_kapazitaet": "All batteries together, e.g. 3 × 2.048 kWh = 6.1 kWh.",
+          "netz_ab_watt": "Smaller values are measurement noise and are shown as \"no import\"."
+        }
       }
     },
     "error": {
@@ -250,6 +276,21 @@
           "taktet": "Short-cycling",
           "unbekannt": "Unknown"
         }
+      },
+      "energiefluss": {
+        "name": "Energy flow"
+      },
+      "hausverbrauch": {
+        "name": "House consumption"
+      },
+      "akku_nutzbar": {
+        "name": "Battery usable"
+      },
+      "akku_reichweite": {
+        "name": "Battery runtime"
+      },
+      "ersparnis_heute": {
+        "name": "Savings today"
       }
     },
     "switch": {
