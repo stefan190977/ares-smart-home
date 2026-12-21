@@ -51,6 +51,10 @@ class AresPanel extends HTMLElement {
     this.reiter = REITER.some(([k]) => k === h) ? h : null;
     if (/^e\d$/.test(this.reiter || "")) this.schritt = +this.reiter[1];
     this.schritt = 1; this.raumIdx = 0; this.gTab = 0; this.gFilter = "Alle"; this.zusatz = {};
+    // Werte, die Home Assistant schon vor dem Laden gesetzt hat, an die richtigen Stellen geben
+    const frueh = {};
+    for (const k of ["narrow", "panel", "hass"]) if (Object.prototype.hasOwnProperty.call(this, k)) { frueh[k] = this[k]; delete this[k]; }
+    queueMicrotask(() => { for (const k of ["narrow", "panel", "hass"]) if (k in frueh) this[k] = frueh[k]; });
     if (!document.querySelector("link[data-ares-font]")) {
       const l = document.createElement("link"); l.rel = "stylesheet"; l.dataset.aresFont = "1";
       l.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap";
