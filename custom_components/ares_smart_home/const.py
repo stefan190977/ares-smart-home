@@ -1,7 +1,7 @@
 """Konstanten für ARES Smart Home."""
 DOMAIN = "ares_smart_home"
 NAME = "ARES Smart Home"
-VERSION = "1.0.0b2"
+VERSION = "1.1.0b1"
 STORE_VERSION = 1
 
 # Konfiguration (Optionen)
@@ -35,6 +35,22 @@ EVENT_TAKTEN = f"{DOMAIN}_takten"
 EVENT_SCHUTZ = f"{DOMAIN}_schutz"
 
 SIGNAL_UPDATE = f"{DOMAIN}_update"
+
+# Raumregelung (ab 1.1): ARES regelt den Raum selbst – mehrere Thermostate, Fühler und Fenster je Raum
+CONF_REGELT = "ares_regelt"                  # True = ARES regelt diesen Raum (eigenes Thermostat „ARES <Raum>“)
+CONF_MEHR_THERMOSTATE = "weitere_thermostate"
+CONF_MEHR_FUEHLER = "weitere_fuehler"
+CONF_MISCHUNG = "fuehler_mischung"           # mittel | min | max
+CONF_MEHR_FENSTER = "weitere_fenster"
+CONF_VENTIL_VORGABE = "ventil_vorgabe"       # number-Entitäten (Ventilöffnung in %), z. B. Sonoff TRVZB
+CONF_EXT_TEMP = "externe_temperatur"         # number-Entitäten: Raumtemperatur ans Thermostat melden
+CONF_PUFFER_OBEN = "puffer_oben_sensor"
+CONF_PUFFER_MITTE = "puffer_mitte_sensor"
+CONF_MEHR_FUEHLER_ANLAGE = "anlage_fuehler"  # beliebig viele weitere Fühler der Anlage (nur Anzeige)
+OPT_FRUEHER = "frueher_starten"              # Heizzeit so früh starten, dass es pünktlich warm ist
+OPT_REG_PREFIX = "reg_"                      # Regel-Einstellungen: reg_hysterese, reg_vorlauf_voll, …
+SIGNAL_HEIZPLAN = f"{DOMAIN}_heizplan"
+EVENT_HEIZPLAN = f"{DOMAIN}_heizplan_geaendert"
 
 ARRIVAL_WINDOW_MIN = 10   # Lichter, die bis 10 Min. nach Heimkommen eingeschaltet werden
 DARK_ELEVATION = 3.0      # Sonne unter 3° = dunkel genug für Licht
@@ -108,5 +124,6 @@ DEFAULTS = {
     OPT_BERICHT_AN: True, OPT_BERICHT_ZEIT: "18:00:00",
     OPT_ERZEUGER: "holz", OPT_PUFFER_MIN: 40.0, OPT_LEISTUNG_AN: 300, OPT_TAKT_STARTS: 4,
     OPT_SPRACHE: "auto", OPT_T_MIN: 12.0, OPT_T_MAX: 25.0, OPT_MAX_AKTIONEN: 30,
+    OPT_FRUEHER: True,
     OPT_AKKU_KWH: 0.0, OPT_AKKU_MIN: 10, OPT_AKKU_MAXW: 800, OPT_PREIS: 0.32, OPT_NETZ_AB: 40,
 }

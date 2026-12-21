@@ -12,9 +12,9 @@ from .brain import AresBrain
 from .const import DOMAIN, VERSION
 
 CARD_BASIS = "/ares_smart_home"
-KARTEN = ("ares-card.js", "ares-energy-card.js")
+KARTEN = ("ares-card.js", "ares-energy-card.js", "ares-heizplan-card.js")
 
-PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.CLIMATE]
 
 SCHEMA_FREIGABE = vol.Schema({vol.Required("id"): cv.string, vol.Required("ok"): cv.boolean})
 SCHEMA_REGEL = vol.Schema({vol.Required("art"): vol.In(["ankunft", "zeit", "vorheizen"]), vol.Required("schluessel"): cv.string})

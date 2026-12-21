@@ -20,3 +20,48 @@ regel_entfernen:
       required: true
       selector:
         text:
+heizplan_setzen:
+  target:
+    entity:
+      integration: ares_smart_home
+      domain: climate
+  fields:
+    plan:
+      required: true
+      selector:
+        object:
+programm_waehlen:
+  target:
+    entity:
+      integration: ares_smart_home
+      domain: climate
+  fields:
+    programm:
+      required: true
+      example: auto
+      selector:
+        text:
+nur_heute:
+  target:
+    entity:
+      integration: ares_smart_home
+      domain: climate
+  fields:
+    temperatur:
+      required: true
+      selector:
+        number:
+          min: 5
+          max: 30
+          step: 0.5
+          unit_of_measurement: "°C"
+    bis:
+      required: true
+      example: "22:00"
+      selector:
+        time:
+nur_heute_beenden:
+  target:
+    entity:
+      integration: ares_smart_home
+      domain: climate

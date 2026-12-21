@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS,
-    CONF_ROOM_ID, CONF_ROOM_NAME, CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY,
+    CONF_REGELT, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY,
     DEFAULTS, DOMAIN, EVENT_BERICHT, EVENT_FENSTER, EVENT_LEARNED, EVENT_PROPOSAL, EVENT_URLAUB,
     CONF_ERZEUGER_LAEUFT, CONF_PUFFER_UNTEN, EVENT_SCHUTZ, EVENT_TAKTEN, OPT_ERZEUGER, OPT_LEISTUNG_AN, OPT_MAX_AKTIONEN,
     OPT_PUFFER_MIN, OPT_SPRACHE, OPT_T_MAX, OPT_T_MIN, OPT_TAKT_STARTS,
@@ -68,7 +68,20 @@ class AresBrain:
 
     @property
     def rooms(self) -> list[dict]:
-        return self.opt.get(CONF_ROOMS, [])
+        """Räume. Regelt ARES einen Raum selbst, ist dessen Thermostat „ARES <Raum>“ (climate.ares_…)."""
+        regler = self.hass.data.get(f"{DOMAIN}_regler", {})
+        out = []
+        for r in self.opt.get(CONF_ROOMS, []):
+            if r.get(CONF_REGELT):
+                eid = regler.get(r[CONF_ROOM_ID]) or self._regler_id(r[CONF_ROOM_ID])
+                if eid:
+                    r = {**r, CONF_CLIMATE: eid, CONF_VALVE: None}
+            out.append(r)
+        return out
+
+    def _regler_id(self, rid: str) -> str | None:
+        from homeassistant.helpers import entity_registry as er
+        return er.async_get(self.hass).async_get_entity_id("climate", DOMAIN, f"{self.entry.entry_id}_regler_{rid}")
 
     # ------------------------------------------------------------------ Start/Stopp
     async def async_start(self) -> None:

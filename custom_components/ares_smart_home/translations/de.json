@@ -34,7 +34,8 @@
           "allgemein": "Allgemein, Sprache & Sicherheit",
           "regeln": "Freigegebene Regeln",
           "wissen": "Gelerntes zurücksetzen",
-          "fertig": "Speichern & schließen"
+          "fertig": "Speichern & schließen",
+          "regelung": "🔥 Raumregelung (Räume, die ARES selbst regelt)"
         }
       },
       "raeume": {
@@ -56,7 +57,19 @@
           "valve_sensor": "Ventilöffnung in %",
           "window_sensor": "Fensterkontakt",
           "vorrang": "Vorrang-Raum (wichtigster Raum)",
-          "lernen": "In diesem Raum lernen"
+          "lernen": "In diesem Raum lernen",
+          "weitere_thermostate": "Weitere Thermostate im Raum",
+          "weitere_fuehler": "Weitere Raumfühler",
+          "fuehler_mischung": "Mehrere Fühler: so rechnen",
+          "weitere_fenster": "Weitere Fenster/Türen",
+          "ares_regelt": "ARES regelt diesen Raum (eigenes Thermostat „ARES …“ mit Heiztabelle)",
+          "ventil_vorgabe": "Ventilöffnung vorgeben (z. B. Sonoff TRVZB)",
+          "externe_temperatur": "Raumtemperatur ans Thermostat melden"
+        },
+        "data_description": {
+          "ares_regelt": "Dann steuert ARES alle Thermostate des Raums selbst – auf genau die eingestellte Temperatur, mit Heiztabelle, Fenster-Pause und Boost.",
+          "fuehler_mischung": "Fällt ein Fühler aus, nimmt ARES die anderen.",
+          "weitere_fenster": "Ist irgendein Fenster offen, gehen alle Thermostate im Raum zu."
         }
       },
       "raum_waehlen": {
@@ -74,7 +87,19 @@
           "valve_sensor": "Ventilöffnung in %",
           "window_sensor": "Fensterkontakt",
           "vorrang": "Vorrang-Raum (wichtigster Raum)",
-          "lernen": "In diesem Raum lernen"
+          "lernen": "In diesem Raum lernen",
+          "weitere_thermostate": "Weitere Thermostate im Raum",
+          "weitere_fuehler": "Weitere Raumfühler",
+          "fuehler_mischung": "Mehrere Fühler: so rechnen",
+          "weitere_fenster": "Weitere Fenster/Türen",
+          "ares_regelt": "ARES regelt diesen Raum (eigenes Thermostat „ARES …“ mit Heiztabelle)",
+          "ventil_vorgabe": "Ventilöffnung vorgeben (z. B. Sonoff TRVZB)",
+          "externe_temperatur": "Raumtemperatur ans Thermostat melden"
+        },
+        "data_description": {
+          "ares_regelt": "Dann steuert ARES alle Thermostate des Raums selbst – auf genau die eingestellte Temperatur, mit Heiztabelle, Fenster-Pause und Boost.",
+          "fuehler_mischung": "Fällt ein Fühler aus, nimmt ARES die anderen.",
+          "weitere_fenster": "Ist irgendein Fenster offen, gehen alle Thermostate im Raum zu."
         }
       },
       "raum_weg": {
@@ -116,7 +141,10 @@
           "puffer_min": "Puffer leer unter",
           "erzeuger_laeuft": "Läuft-Signal (Leistung in W oder an/aus)",
           "erzeuger_an_ab_watt": "Läuft ab Leistung",
-          "takt_starts_pro_stunde": "Takten ab Starts pro Stunde"
+          "takt_starts_pro_stunde": "Takten ab Starts pro Stunde",
+          "puffer_oben_sensor": "Puffer oben (optional)",
+          "puffer_mitte_sensor": "Puffer Mitte (optional)",
+          "anlage_fuehler": "Weitere Fühler der Anlage (beliebig viele, nur Anzeige)"
         },
         "data_description": {
           "erzeuger_laeuft": "Für Wärmepumpe und Kessel: ein Leistungssensor (z. B. Steckdose/Zähler) oder eine an/aus-Entität.",
@@ -224,6 +252,24 @@
           "akku_kapazitaet": "Alle Akkus zusammen, z. B. 3 × 2,048 kWh = 6,1 kWh.",
           "netz_ab_watt": "Kleinere Werte sind Messrauschen und werden als „kein Bezug“ gezeigt."
         }
+      },
+      "regelung": {
+        "title": "Raumregelung",
+        "description": "Gilt für alle Räume, die ARES selbst regelt. Wer 19 °C einstellt, bekommt 19 °C: Ventil auf, bis das Soll erreicht ist, dann zu – mit Vorausschau, damit nichts überheizt.",
+        "data": {
+          "frueher_starten": "Heizzeit früher starten, damit es pünktlich warm ist",
+          "reg_hysterese": "Schaltabstand",
+          "reg_fenster_verzoegerung": "Nach dem Schließen noch warten",
+          "reg_boost_minuten": "Boost-Dauer",
+          "reg_vorlauf_voll": "Holz/Puffer: voll ab Mitte/Vorlauf",
+          "reg_vorlauf_schwach": "Holz/Puffer: schwach unter",
+          "reg_vorlauf_kalt": "Holz/Puffer: kalt unter",
+          "reg_ventil_max_schwach": "Ventil höchstens, wenn schwach (ohne Vorrang)",
+          "reg_ventil_max_kalt": "Ventil höchstens, wenn kalt",
+          "reg_minus_schwach": "Weniger Grad, wenn schwach (ohne Vorrang)",
+          "reg_schutz_ab": "Überhitzungsschutz: alle Heizkörper auf ab Kessel",
+          "reg_min_abstand": "Mindestabstand zwischen Funkbefehlen"
+        }
       }
     },
     "error": {
@@ -299,6 +345,9 @@
     "switch": {
       "automatik": {
         "name": "ARES-Automatik"
+      },
+      "ferien": {
+        "name": "Ferien"
       }
     }
   },
@@ -330,6 +379,45 @@
           "description": "Schlüssel der Regel"
         }
       }
+    },
+    "heizplan_setzen": {
+      "name": "Heiztabelle setzen",
+      "description": "Wochenprogramme eines ARES-Raums speichern.",
+      "fields": {
+        "plan": {
+          "name": "Plan",
+          "description": "JSON"
+        }
+      }
+    },
+    "programm_waehlen": {
+      "name": "Wochenprogramm wählen",
+      "description": "„auto“ = automatisch umschalten, sonst die id eines Programms.",
+      "fields": {
+        "programm": {
+          "name": "Programm",
+          "description": "auto / id"
+        }
+      }
+    },
+    "nur_heute": {
+      "name": "Nur heute anders",
+      "description": "Temperatur bis zu einer Uhrzeit, danach wieder nach Heiztabelle.",
+      "fields": {
+        "temperatur": {
+          "name": "Temperatur",
+          "description": "°C"
+        },
+        "bis": {
+          "name": "Bis",
+          "description": "HH:MM"
+        }
+      }
+    },
+    "nur_heute_beenden": {
+      "name": "Nur heute beenden",
+      "description": "Zurück zur Heiztabelle.",
+      "fields": {}
     }
   },
   "selector": {
@@ -363,6 +451,13 @@
         "auto": "Automatisch (wie Home Assistant)",
         "de": "Deutsch",
         "en": "English"
+      }
+    },
+    "mischung": {
+      "options": {
+        "mittel": "Mittelwert",
+        "min": "Kältester Fühler",
+        "max": "Wärmster Fühler"
       }
     }
   }

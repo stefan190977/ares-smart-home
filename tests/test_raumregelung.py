@@ -1,0 +1,84 @@
+"""Integrationstest: ARES regelt einen Raum mit zwei Thermostaten, zwei Fühlern und zwei Fenstern."""
+from unittest.mock import patch
+
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+
+from custom_components.ares_smart_home.const import DOMAIN
+
+OPTS = {
+    "outdoor_sensor": "sensor.aussen",
+    "waermeerzeuger": "waermepumpe",
+    "rooms": [{"id": "wohnzimmer", "name": "Wohnzimmer", "climate": "climate.wz_links",
+               "weitere_thermostate": ["climate.wz_rechts"],
+               "temperature_sensor": "sensor.wz_a", "weitere_fuehler": ["sensor.wz_b"], "fuehler_mischung": "mittel",
+               "window_sensor": "binary_sensor.wz_f1", "weitere_fenster": ["binary_sensor.wz_f2"],
+               "ares_regelt": True}],
+}
+
+PLAN = {"aktiv": "auto", "programme": [{"id": "p1", "name": "Normal", "wann": "immer", "uebrig": 17,
+                                        "tage": {"0": [{"von": "00:00", "bis": "24:00", "t": 21}],
+                                                 **{str(i): "=" for i in range(1, 7)}}}]}
+
+
+async def _setup(hass):
+    hass.states.async_set("sun.sun", "below_horizon", {"elevation": -10})
+    hass.states.async_set("sensor.aussen", "2")
+    for e in ("climate.wz_links", "climate.wz_rechts"):
+        hass.states.async_set(e, "heat", {"temperature": 20, "current_temperature": 19, "min_temp": 5, "max_temp": 30})
+    hass.states.async_set("sensor.wz_a", "19.0")
+    hass.states.async_set("sensor.wz_b", "20.0")
+    hass.states.async_set("binary_sensor.wz_f1", "off")
+    hass.states.async_set("binary_sensor.wz_f2", "off")
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options=OPTS)
+    entry.add_to_hass(hass)
+    with patch("custom_components.ares_smart_home.brain.AresBrain._holz_lernen", return_value=None):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    # erst nach dem Laden von „climate“ ersetzen, sonst überschreibt die echte Plattform die Attrappen
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    async_mock_service(hass, "climate", "set_hvac_mode")
+    return entry, calls
+
+
+async def test_raum_wird_geregelt(hass):
+    entry, calls = await _setup(hass)
+    st = hass.states.get("climate.ares_wohnzimmer")
+    assert st is not None
+    await hass.services.async_call(DOMAIN, "heizplan_setzen", {"entity_id": "climate.ares_wohnzimmer", "plan": PLAN},
+                                   blocking=True)
+    await hass.async_block_till_done()
+    st = hass.states.get("climate.ares_wohnzimmer")
+    assert st.state == "auto"
+    assert st.attributes["temperature"] == 21
+    assert st.attributes["current_temperature"] == 19.5  # Mittelwert aus 19 und 20
+    assert st.attributes["hvac_action"] == "heating"
+    # beide Thermostate wurden voll aufgedreht
+    ziele = {c.data["entity_id"]: c.data["temperature"] for c in calls}
+    assert ziele.get("climate.wz_links") == 30 and ziele.get("climate.wz_rechts") == 30
+
+
+async def test_ein_fenster_offen_alles_zu(hass):
+    entry, calls = await _setup(hass)
+    await hass.services.async_call(DOMAIN, "heizplan_setzen", {"entity_id": "climate.ares_wohnzimmer", "plan": PLAN},
+                                   blocking=True)
+    calls.clear()
+    hass.states.async_set("climate.wz_links", "heat", {"temperature": 30, "current_temperature": 19})
+    hass.states.async_set("climate.wz_rechts", "heat", {"temperature": 30, "current_temperature": 19})
+    hass.states.async_set("binary_sensor.wz_f2", "on")
+    await hass.services.async_call("climate", "set_preset_mode",
+                                   {"entity_id": "climate.ares_wohnzimmer", "preset_mode": "none"}, blocking=True)
+    await hass.async_block_till_done()
+    st = hass.states.get("climate.ares_wohnzimmer")
+    assert st.attributes["fenster"] is True
+    ziele = {c.data["entity_id"]: c.data["temperature"] for c in calls}
+    assert ziele.get("climate.wz_links") == 5 and ziele.get("climate.wz_rechts") == 5
+
+
+async def test_nur_heute(hass):
+    entry, calls = await _setup(hass)
+    await hass.services.async_call(DOMAIN, "nur_heute", {"entity_id": "climate.ares_wohnzimmer", "temperatur": 22.5,
+                                                         "bis": "23:59"}, blocking=True)
+    await hass.async_block_till_done()
+    st = hass.states.get("climate.ares_wohnzimmer")
+    assert st.attributes["temperature"] == 22.5
+    assert st.attributes["nur_heute"]["t"] == 22.5

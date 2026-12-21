@@ -1,0 +1,227 @@
+/* ARES Smart Home – Heiztabelle / heating schedule card
+ * Räume links, rechts die Heiztabelle des gewählten Raums: Wochenprogramme, bis zu 8 Heizzeiten pro Tag,
+ * Tagesbalken, „wie am Vortag“, übrige Zeit, Ferien, Nur heute, Automatik/Manuell/Boost/Aus.
+ * type: custom:ares-heizplan-card   (optional: entity: climate.ares_wohnzimmer, kompakt: true)
+ */
+(() => {
+const VER = "1.1.0-beta.1";
+const TAGE = { de: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
+const T = {
+  de: { raeume: "Räume", keine: "Noch kein Raum wird von ARES geregelt. In der Integration bei einem Raum „ARES regelt diesen Raum“ einschalten.",
+    auto: "Automatik", manuell: "Manuell", boost: "Boost", aus: "Aus", programme: "Wochenprogramme", aktiv: "aktiv",
+    neu: "+ Programm", heizzeit: "+ Heizzeit", frei_von: "von 8 frei", tabelle: "Heiztabelle", uebrig: "Übrige Zeit",
+    wie_vortag: "wie am Vortag", ferien: "Ferien", nur_heute: "Nur heute", bis: "bis", setzen: "Setzen", beenden: "Beenden",
+    loeschen: "Löschen", fertig: "Fertig", umschalten: "Gilt", name: "Name", prog_weg: "Programm löschen",
+    wann: { immer: "immer", werktags: "werktags (Mo–Fr, ohne Ferien)", frei: "frei (Wochenende, Feiertag, Ferien)", ferien: "in den Ferien", urlaub: "wenn alle weg sind", manuell: "nur von Hand" },
+    heizt: "heizt", ruht: "erreicht", fenster: "Fenster offen", gespeichert: "gespeichert", uhr: "Uhr", soll: "Soll" },
+  en: { raeume: "Rooms", keine: "No room is controlled by ARES yet. In the integration, switch on “ARES controls this room” for a room.",
+    auto: "Auto", manuell: "Manual", boost: "Boost", aus: "Off", programme: "Weekly programs", aktiv: "active",
+    neu: "+ Program", heizzeit: "+ Heating time", frei_von: "of 8 free", tabelle: "Heating schedule", uebrig: "Rest of the time",
+    wie_vortag: "same as the day before", ferien: "School holidays", nur_heute: "Only today", bis: "until", setzen: "Set", beenden: "End",
+    loeschen: "Delete", fertig: "Done", umschalten: "Applies", name: "Name", prog_weg: "Delete program",
+    wann: { immer: "always", werktags: "workdays (Mon–Fri, no holidays)", frei: "days off (weekend, holiday, school holidays)", ferien: "school holidays", urlaub: "when everyone is away", manuell: "manual only" },
+    heizt: "heating", ruht: "reached", fenster: "window open", gespeichert: "saved", uhr: "", soll: "Target" },
+};
+const m2 = (s) => { const [h, m] = String(s).split(":").map(Number); return h * 60 + (m || 0); };
+const hm = (x) => `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
+const F = (v, d = 1) => (v == null || isNaN(v)) ? "–" : Number(v).toLocaleString("de-AT", { minimumFractionDigits: d, maximumFractionDigits: d });
+const farbe = (t) => t >= 21 ? "#ff7a45" : t >= 19.5 ? "#ff9a6a" : t >= 18 ? "#ffb08a" : "#9cc4ff";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+class AresHeizplanCard extends HTMLElement {
+  setConfig(c) { this.cfg = c || {}; this.sel = c.entity || null; this.tag = (new Date().getDay() + 6) % 7; this.prog = null; this.edit = null; }
+  getCardSize() { return 9; }
+  static getStubConfig() { return {}; }
+  set hass(h) {
+    this._h = h;
+    const lang = (h.language || "de").startsWith("de") ? "de" : "en";
+    this.t = T[lang]; this.tage = TAGE[lang];
+    const ents = Object.keys(h.states).filter((e) => e.startsWith("climate.ares_") && h.states[e].attributes.heizplan);
+    if (!this.sel || !h.states[this.sel]) this.sel = ents[0] || null;
+    this.ents = ents;
+    if (!this.entwurf || this.entwurfFuer !== this.sel) this._plan_laden();
+    const key = JSON.stringify(ents.map((e) => [e, h.states[e].last_updated]));
+    if (key !== this._key && !this._tippt) { this._key = key; this.render(); }
+  }
+  _plan_laden() {
+    const st = this.sel && this._h.states[this.sel];
+    this.entwurf = st ? JSON.parse(JSON.stringify(st.attributes.heizplan)) : null;
+    this.entwurfFuer = this.sel;
+    if (this.entwurf && !this.entwurf.programme.some((p) => p.id === this.prog)) {
+      this.prog = st.attributes.programm_id || this.entwurf.programme[0].id;
+    }
+  }
+  _p() { return this.entwurf.programme.find((p) => p.id === this.prog) || this.entwurf.programme[0]; }
+  _zeiten(p, d) { for (let i = 0; i < 7; i++) { const v = p.tage[String(d)]; if (v !== "=") return v || []; d = (d + 6) % 7; } return []; }
+  _eigene(p, d) { // Tag bearbeiten: „=“ in eigene Kopie verwandeln
+    if (p.tage[String(d)] === "=") p.tage[String(d)] = JSON.parse(JSON.stringify(this._zeiten(p, d)));
+    return p.tage[String(d)];
+  }
+  _speichern() {
+    clearTimeout(this._tmr);
+    this._tmr = setTimeout(() => {
+      this._h.callService("ares_smart_home", "heizplan_setzen", { entity_id: this.sel, plan: this.entwurf });
+      this._toast = this.t.gespeichert; this.render(); setTimeout(() => { this._toast = null; this.render(); }, 1500);
+    }, 600);
+  }
+  _call(svc, data, dom = "climate") { this._h.callService(dom, svc, { entity_id: this.sel, ...data }); }
+
+  render() {
+    const h = this._h, t = this.t;
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    if (!this.sel) { this.shadowRoot.innerHTML = `${this._css()}<ha-card><div class="leer">${t.keine}</div></ha-card>`; return; }
+    const st = h.states[this.sel], a = st.attributes, plan = this.entwurf, p = this._p();
+    const kompakt = !!this.cfg.kompakt;
+    const raeume = kompakt ? "" : `<div class="links"><div class="cap">${t.raeume}</div>${this.ents.map((e) => {
+      const s = h.states[e], x = s.attributes, an = x.hvac_action === "heating";
+      return `<button class="raum ${e === this.sel ? "sel" : ""}" data-raum="${e}"><div class="r1"><span>${esc(x.friendly_name.replace(/^ARES /, ""))}</span><b>${F(x.current_temperature)}°</b></div>
+        <div class="r2"><span>${t.soll} ${F(x.temperature)}° · ${esc(x.programm || "")}</span><span style="color:${x.fenster ? "#9cc4ff" : an ? "#ffb08a" : "#9fe0a8"}">${x.fenster ? t.fenster : an ? t.heizt : t.ruht}</span></div></button>`;
+    }).join("")}</div>`;
+    const modi = [["auto", t.auto], ["heat", t.manuell], ["boost", t.boost], ["off", t.aus]].map(([m, l]) => {
+      const on = m === "boost" ? a.preset_mode === "boost" : st.state === m && !(m !== "off" && a.preset_mode === "boost");
+      return `<button class="chip ${on ? "on" : ""}" data-modus="${m}">${l}</button>`;
+    }).join("");
+    const progs = plan.programme.map((x) => `<button class="chip prog ${x.id === p.id ? "on" : ""}" data-prog="${x.id}"><i style="background:${x.id === a.programm_id ? "#5fd39a" : "#6f6758"}"></i>${esc(x.name)}</button>`).join("")
+      + (plan.programme.length < 8 ? `<button class="chip neu" data-act="prog_neu">${t.neu}</button>` : "");
+    const wann = Object.entries(t.wann).map(([k, l]) => `<option value="${k}" ${p.wann === k ? "selected" : ""}>${l}</option>`).join("");
+    const tage = this.tage.map((n, i) => `<button class="tag ${i === this.tag ? "on" : ""} ${p.tage[String(i)] === "=" ? "gleich" : ""}" data-tag="${i}">${n}</button>`).join("");
+    const z = this._zeiten(p, this.tag), gleich = p.tage[String(this.tag)] === "=";
+    const balken = z.map((x) => `<div class="seg" style="left:${m2(x.von) / 14.4}%;width:${(m2(x.bis) - m2(x.von)) / 14.4}%;background:${farbe(x.t)}">${F(x.t, 0)}°</div>`).join("");
+    const jetzt = new Date(), jm = jetzt.getHours() * 60 + jetzt.getMinutes(), heuteIdx = (jetzt.getDay() + 6) % 7;
+    const strich = this.tag === heuteIdx ? `<div class="jetzt" style="left:${jm / 14.4}%"></div>` : "";
+    const zeilen = z.map((x, i) => this.edit === i ? `
+      <div class="zeit edit"><input type="time" data-f="von" data-i="${i}" value="${x.von}"><span>–</span><input type="time" data-f="bis" data-i="${i}" value="${x.bis === "24:00" ? "23:59" : x.bis}">
+        <button class="mini rot" data-act="weg" data-i="${i}">${t.loeschen}</button><button class="mini" data-act="fertig">${t.fertig}</button></div>` : `
+      <div class="zeit"><button class="zt" data-act="edit" data-i="${i}"><span class="nr">${i + 1}</span><b>${x.von}</b><span>–</span><b>${x.bis}</b></button>
+        <button class="pm" data-act="minus" data-i="${i}" aria-label="kälter">−</button><span class="temp" style="color:${farbe(x.t)}">${F(x.t)}°</span><button class="pm" data-act="plus" data-i="${i}" aria-label="wärmer">+</button></div>`).join("");
+    const nh = a.nur_heute;
+    this.shadowRoot.innerHTML = `${this._css()}<ha-card><div class="wrap ${kompakt ? "k" : ""}">${raeume}
+      <div class="rechts">
+        <div class="kopf"><div><div class="titel">${esc(a.friendly_name)}</div><div class="sub">${esc(a.grund || "")}</div></div><div class="chips">${modi}</div></div>
+        <div class="zeile2"><div class="cap">${t.programme}</div><label class="fer"><input type="checkbox" data-act="ferien" ${a.ferien ? "checked" : ""}> ${t.ferien}</label></div>
+        <div class="chips wrapc">${progs}</div>
+        <div class="box"><span>${t.umschalten}:</span><select data-act="wann">${wann}</select><input class="pname" data-act="pname" value="${esc(p.name)}" maxlength="30" aria-label="${t.name}">
+          ${plan.programme.length > 1 ? `<button class="mini rot" data-act="prog_weg">${t.prog_weg}</button>` : ""}</div>
+        <div class="cap">${t.tabelle} · ${esc(p.name)}</div>
+        <div class="tage">${tage}</div>
+        <div class="bar">${balken}${strich}</div><div class="skala"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+        <div class="zeiten">${zeilen}${z.length < 8 ? `<button class="add" data-act="add">${t.heizzeit} <span>(${8 - z.length} ${t.frei_von})</span></button>` : ""}</div>
+        <div class="unten">
+          <div class="box"><span>${t.uebrig}</span><button class="pm" data-act="u_minus">−</button><b style="color:${farbe(p.uebrig)}">${F(p.uebrig)}°</b><button class="pm" data-act="u_plus">+</button></div>
+          ${this.tag > 0 ? `<label class="box"><input type="checkbox" data-act="gleich" ${gleich ? "checked" : ""}> ${this.tage[this.tag]} ${t.wie_vortag}</label>` : ""}
+          <div class="box">${t.nur_heute}${nh ? ` <b>${F(nh.t)}° ${t.bis} ${nh.bis}</b> <button class="mini" data-act="nh_ende">${t.beenden}</button>` :
+            ` <input type="number" step="0.5" min="5" max="30" value="${F((a.temperature || 20) + 1, 1).replace(",", ".")}" data-nh="t"> ${t.bis} <input type="time" value="22:00" data-nh="bis"> <button class="mini" data-act="nh">${t.setzen}</button>`}</div>
+        </div>
+        ${this._toast ? `<div class="toast">✓ ${this._toast}</div>` : ""}
+      </div></div></ha-card>`;
+    this._events();
+  }
+
+  _events() {
+    const r = this.shadowRoot, p = () => this._p();
+    r.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => { this.sel = b.dataset.raum; this.edit = null; this._plan_laden(); this.render(); });
+    r.querySelectorAll("[data-modus]").forEach((b) => b.onclick = () => {
+      const m = b.dataset.modus;
+      if (m === "boost") this._call("set_preset_mode", { preset_mode: this._h.states[this.sel].attributes.preset_mode === "boost" ? "none" : "boost" });
+      else this._call("set_hvac_mode", { hvac_mode: m });
+    });
+    r.querySelectorAll("[data-prog]").forEach((b) => b.onclick = () => { this.prog = b.dataset.prog; this.edit = null; this.render(); });
+    r.querySelectorAll("[data-tag]").forEach((b) => b.onclick = () => { this.tag = +b.dataset.tag; this.edit = null; this.render(); });
+    r.querySelectorAll("input,select").forEach((el) => { el.onfocus = () => this._tippt = true; el.onblur = () => { this._tippt = false; }; });
+    r.querySelectorAll("[data-act]").forEach((el) => {
+      const act = el.dataset.act, i = +el.dataset.i;
+      const go = () => {
+        const x = p();
+        if (act === "minus" || act === "plus") { const z = this._eigene(x, this.tag); z[i].t = Math.max(5, Math.min(30, z[i].t + (act === "plus" ? 0.5 : -0.5))); }
+        else if (act === "u_minus" || act === "u_plus") x.uebrig = Math.max(5, Math.min(30, x.uebrig + (act === "u_plus" ? 0.5 : -0.5)));
+        else if (act === "edit") { this.edit = i; this.render(); return; }
+        else if (act === "fertig") { this.edit = null; }
+        else if (act === "weg") { this._eigene(x, this.tag).splice(i, 1); this.edit = null; }
+        else if (act === "add") {
+          const z = this._eigene(x, this.tag); const last = z.length ? m2(z[z.length - 1].bis) : 360;
+          const von = Math.min(last, 22 * 60), bis = Math.min(von + 60, 24 * 60);
+          z.push({ von: hm(von), bis: bis >= 1440 ? "24:00" : hm(bis), t: 20 }); this.edit = z.length - 1;
+        }
+        else if (act === "prog_neu") {
+          const id = "p" + Date.now().toString(36);
+          this.entwurf.programme.push({ id, name: `${this._h.language?.startsWith("de") ? "Programm" : "Program"} ${this.entwurf.programme.length + 1}`, wann: "manuell", uebrig: x.uebrig,
+            tage: JSON.parse(JSON.stringify(x.tage)) });
+          this.prog = id;
+        }
+        else if (act === "prog_weg") { this.entwurf.programme = this.entwurf.programme.filter((q) => q.id !== x.id); this.prog = this.entwurf.programme[0].id; }
+        else if (act === "nh") {
+          const tt = parseFloat(r.querySelector("[data-nh=t]").value), bis = r.querySelector("[data-nh=bis]").value;
+          this._h.callService("ares_smart_home", "nur_heute", { entity_id: this.sel, temperatur: tt, bis }); return;
+        }
+        else if (act === "nh_ende") { this._h.callService("ares_smart_home", "nur_heute_beenden", { entity_id: this.sel }); return; }
+        else return;
+        this._speichern(); this.render();
+      };
+      if (el.tagName === "BUTTON") el.onclick = go;
+    });
+    const wann = r.querySelector("[data-act=wann]"); if (wann) wann.onchange = () => { p().wann = wann.value; this._speichern(); };
+    const pn = r.querySelector("[data-act=pname]"); if (pn) pn.onchange = () => { p().name = pn.value || p().name; this._tippt = false; this._speichern(); this.render(); };
+    const gl = r.querySelector("[data-act=gleich]"); if (gl) gl.onchange = () => {
+      const x = p(); x.tage[String(this.tag)] = gl.checked ? "=" : JSON.parse(JSON.stringify(this._zeiten(x, this.tag))); this._speichern(); this.render();
+    };
+    const fe = r.querySelector("[data-act=ferien]"); if (fe) fe.onchange = () => this._h.callService("switch", fe.checked ? "turn_on" : "turn_off", { entity_id: "switch.ares_smart_home_ferien" });
+    r.querySelectorAll("input[type=time][data-f]").forEach((el) => el.onchange = () => {
+      const z = this._eigene(p(), this.tag), i = +el.dataset.i; let v = el.value || "00:00";
+      if (el.dataset.f === "bis" && v === "23:59") v = "24:00";
+      z[i][el.dataset.f] = v; if (m2(z[i].bis) <= m2(z[i].von)) z[i].bis = hm(Math.min(1440, m2(z[i].von) + 30)).replace("24:00", "24:00");
+      z.sort((a, b) => m2(a.von) - m2(b.von)); this._tippt = false; this._speichern();
+    });
+  }
+
+  _css() {
+    return `<style>
+    :host{--g:#e3c98f;--bg:#1a171e;--bg2:#14120f;--li:#3a3228;--tx:#f3ecdf;--mu:#b3a891}
+    ha-card{background:rgba(15,13,18,.82);color:var(--tx);border:1px solid var(--li);border-radius:18px;overflow:hidden;font-family:Inter,var(--primary-font-family),sans-serif}
+    .leer{padding:20px;color:var(--mu)}
+    .wrap{display:flex;gap:16px;padding:16px}.wrap.k .rechts{padding:0}
+    .links{width:240px;display:flex;flex-direction:column;gap:8px;flex:none}
+    .rechts{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;position:relative}
+    .cap{font-size:11px;letter-spacing:1.4px;color:var(--g);font-weight:700;text-transform:uppercase}
+    button{font-family:inherit;cursor:pointer;color:var(--tx)}
+    .raum{text-align:left;background:var(--bg);border:1px solid var(--li);border-radius:12px;padding:10px 12px;min-height:56px}
+    .raum.sel{background:#2a2318;border:2px solid var(--g)}
+    .r1{display:flex;justify-content:space-between;font-weight:600}.r1 b{font-size:20px}
+    .r2{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-top:4px;gap:6px}
+    .kopf{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+    .titel{font-size:22px;font-weight:700}.sub{font-size:12px;color:var(--mu);margin-top:2px}
+    .chips{display:flex;gap:6px}.wrapc{flex-wrap:wrap}
+    .chip{min-height:40px;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;background:#1f1b23;border:1px solid var(--li);display:flex;align-items:center;gap:8px}
+    .chip.on{background:#2a2318;border:2px solid var(--g)}.chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+    .chip.neu{background:transparent;border:1px dashed #5a4e3c;color:var(--g)}
+    .zeile2{display:flex;justify-content:space-between;align-items:center}
+    .fer{font-size:13px;color:var(--mu);display:flex;gap:6px;align-items:center}
+    .box{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--li);border-radius:10px;padding:8px 12px;font-size:13px;color:#c9bfab;flex-wrap:wrap}
+    select,input{background:#1f1b23;color:var(--tx);border:1px solid var(--li);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
+    .pname{flex:1;min-width:100px}input[type=number]{width:64px}
+    .tage{display:flex;gap:6px}.tag{width:48px;height:40px;border-radius:10px;font-weight:600;background:#1f1b23;border:1px solid var(--li);color:#c9bfab}
+    .tag.on{background:var(--g);color:#1a1408;border-color:var(--g)}.tag.gleich:not(.on){opacity:.65}
+    .bar{position:relative;height:30px;background:var(--bg2);border:1px solid var(--li);border-radius:8px;overflow:hidden}
+    .seg{position:absolute;top:0;bottom:0;color:#1a1408;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border-radius:5px;overflow:hidden}
+    .jetzt{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+    .skala{display:flex;justify-content:space-between;font-size:10px;color:#8f8676;margin-top:-6px}
+    .zeiten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .zeit{display:flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--li);border-radius:10px;padding:4px 6px}
+    .zeit.edit{grid-column:span 2;padding:8px}
+    .zt{flex:1;display:flex;align-items:center;gap:6px;background:none;border:0;font-size:16px;min-height:40px;text-align:left}
+    .zt .nr{font-size:10px;color:#8f8676;width:12px}
+    .pm{width:40px;height:40px;border-radius:9px;border:1px solid var(--li);background:#1f1b23;font-size:18px}
+    .temp{font-size:17px;font-weight:700;width:44px;text-align:center}
+    .add{min-height:52px;border-radius:10px;border:1px dashed #5a4e3c;background:transparent;color:var(--g);font-weight:600}.add span{color:#8f8676;font-weight:400}
+    .unten{display:flex;gap:8px;flex-wrap:wrap}
+    .mini{border-radius:8px;border:1px solid #5a4e3c;background:transparent;color:var(--g);padding:6px 10px;min-height:34px}.mini.rot{color:#e59a8c;border-color:#6a3a2e}
+    .toast{position:absolute;right:0;bottom:-4px;background:#18241b;color:#9fe0a8;border-radius:8px;padding:4px 10px;font-size:12px}
+    @media (max-width:700px){.wrap{flex-direction:column}.links{width:auto}.zeiten{grid-template-columns:1fr}.zeit.edit{grid-column:auto}}
+    </style>`;
+  }
+}
+if (!customElements.get("ares-heizplan-card")) {
+  customElements.define("ares-heizplan-card", AresHeizplanCard);
+  (window.customCards = window.customCards || []).push({ type: "ares-heizplan-card", name: "ARES Heiztabelle", description: "Räume und Wochenprogramme von ARES", preview: false });
+  console.info(`%c ARES Heiztabelle ${VER} `, "background:#e3c98f;color:#1a1408;border-radius:4px");
+}
+})();

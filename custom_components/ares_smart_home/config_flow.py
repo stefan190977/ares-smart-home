@@ -13,6 +13,8 @@ from homeassistant.helpers import selector as sel
 
 from .erkennung import async_erkennen, zusammenfassung
 from .const import (
+    CONF_EXT_TEMP, CONF_MEHR_FENSTER, CONF_MEHR_FUEHLER, CONF_MEHR_FUEHLER_ANLAGE, CONF_MEHR_THERMOSTATE, CONF_MISCHUNG,
+    CONF_PUFFER_MITTE, CONF_PUFFER_OBEN, CONF_REGELT, CONF_VENTIL_VORGABE, OPT_FRUEHER, OPT_REG_PREFIX,
     CONF_BOILER, CONF_CLIMATE, CONF_ERZEUGER_LAEUFT, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS, CONF_PUFFER_UNTEN, CONF_ROOMS, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, DEFAULTS, DOMAIN, NAME, OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG, OPT_BERICHT_AN, OPT_BERICHT_ZEIT, OPT_DUNKEL, OPT_ERZEUGER, OPT_FENSTER_ABFALL, OPT_FENSTER_AN, OPT_HOLZ_VOLL, OPT_KOMFORT_AN, OPT_KOMFORT_BLOCK, OPT_KOMFORT_MAX, OPT_KOMFORT_TAGE, OPT_LEISTUNG_AN, OPT_LICHT_AN, OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_MAX_AKTIONEN, OPT_NUR_JEMAND, OPT_PLAYER, OPT_PUFFER_MIN, OPT_ROOM_LEARN, OPT_ROOM_PRIORITY, OPT_RUHE_BIS, OPT_RUHE_VON, OPT_SIMULIEREN, OPT_SPRACHE, OPT_TAKT_STARTS, OPT_TTS, OPT_T_MAX, OPT_T_MIN, OPT_URLAUB_STD, OPT_VORHEIZEN_AN, OPT_VORHEIZ_ZIEL, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL,
     CONF_AKKU_ENTLADEN, CONF_AKKU_LADEN, CONF_AKKU_SOC, CONF_EINSPEISUNG_HEUTE, CONF_NETZ, CONF_PV_LEISTUNG, CONF_WR_HEUTE,
     CONF_WR_LEISTUNG, OPT_AKKU_KWH, OPT_AKKU_MAXW, OPT_AKKU_MIN, OPT_NETZ_AB, OPT_PREIS,
@@ -42,12 +44,21 @@ def _clean(d: dict) -> dict:
 
 
 def _raum_schema() -> vol.Schema:
+    viele = lambda **kw: sel.EntitySelector(sel.EntitySelectorConfig(multiple=True, **kw))  # noqa: E731
     return vol.Schema({
         vol.Required(CONF_ROOM_NAME): sel.TextSelector(),
         vol.Required(CONF_CLIMATE): sel.EntitySelector(sel.EntitySelectorConfig(domain="climate")),
+        vol.Optional(CONF_MEHR_THERMOSTATE): viele(domain="climate"),
         vol.Optional(CONF_TEMP): TEMP,
-        vol.Optional(CONF_VALVE): sel.EntitySelector(sel.EntitySelectorConfig(domain=["sensor", "number"])),
+        vol.Optional(CONF_MEHR_FUEHLER): viele(domain="sensor", device_class="temperature"),
+        vol.Optional(CONF_MISCHUNG, default="mittel"): sel.SelectSelector(sel.SelectSelectorConfig(
+            options=["mittel", "min", "max"], translation_key="mischung")),
         vol.Optional(CONF_WINDOW): BIN,
+        vol.Optional(CONF_MEHR_FENSTER): viele(domain="binary_sensor"),
+        vol.Optional(CONF_VALVE): sel.EntitySelector(sel.EntitySelectorConfig(domain=["sensor", "number"])),
+        vol.Optional(CONF_REGELT, default=False): BOOL,
+        vol.Optional(CONF_VENTIL_VORGABE): viele(domain="number"),
+        vol.Optional(CONF_EXT_TEMP): viele(domain="number"),
         vol.Optional(OPT_ROOM_PRIORITY, default=False): BOOL,
         vol.Optional(OPT_ROOM_LEARN, default=True): BOOL,
     })
@@ -119,7 +130,7 @@ class AresOptionsFlow(config_entries.OptionsFlow):
     # ----------------------------------------------------------------- Hauptmenü
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         return self.async_show_menu(step_id="init", menu_options=[
-            "erkennen", "raeume", "heizung", "holz", "energie", "licht", "ansagen", "allgemein", "regeln", "wissen", "fertig"])
+            "erkennen", "raeume", "heizung", "holz", "regelung", "energie", "licht", "ansagen", "allgemein", "regeln", "wissen", "fertig"])
 
     # ----------------------------------------------------------------- Allgemein & Sicherheit
     async def async_step_allgemein(self, user_input: dict[str, Any] | None = None) -> FlowResult:
@@ -211,6 +222,7 @@ class AresOptionsFlow(config_entries.OptionsFlow):
             neu = {CONF_ROOM_ID: raum[CONF_ROOM_ID], **_clean(user_input)}
             neu[OPT_ROOM_PRIORITY] = user_input.get(OPT_ROOM_PRIORITY, False)
             neu[OPT_ROOM_LEARN] = user_input.get(OPT_ROOM_LEARN, True)
+            neu[CONF_REGELT] = user_input.get(CONF_REGELT, False)
             self.opts[CONF_ROOMS] = [neu if r[CONF_ROOM_ID] == self._raum else r for r in self.opts[CONF_ROOMS]]
             return await self.async_step_raeume()
         return self._form("raum_bearbeiten", _raum_schema(), {OPT_ROOM_LEARN: True, **raum},
@@ -248,7 +260,8 @@ class AresOptionsFlow(config_entries.OptionsFlow):
     # ----------------------------------------------------------------- Holz
     async def async_step_holz(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Wärmeerzeuger: Holzvergaser, Pufferspeicher, Wärmepumpe, Kessel oder keiner."""
-        keys = [OPT_ERZEUGER, CONF_BOILER, CONF_FLOW, CONF_PUFFER_UNTEN, OPT_HOLZ_VOLL, OPT_PUFFER_MIN,
+        keys = [OPT_ERZEUGER, CONF_BOILER, CONF_FLOW, CONF_PUFFER_OBEN, CONF_PUFFER_MITTE, CONF_PUFFER_UNTEN,
+                CONF_MEHR_FUEHLER_ANLAGE, OPT_HOLZ_VOLL, OPT_PUFFER_MIN,
                 CONF_ERZEUGER_LAEUFT, OPT_LEISTUNG_AN, OPT_TAKT_STARTS]
         if user_input is not None:
             self._merge(user_input, keys)
@@ -258,7 +271,11 @@ class AresOptionsFlow(config_entries.OptionsFlow):
                 options=["holz", "puffer", "waermepumpe", "kessel", "keiner"], translation_key="erzeuger")),
             vol.Optional(CONF_BOILER): TEMP,
             vol.Optional(CONF_FLOW): TEMP,
+            vol.Optional(CONF_PUFFER_OBEN): TEMP,
+            vol.Optional(CONF_PUFFER_MITTE): TEMP,
             vol.Optional(CONF_PUFFER_UNTEN): TEMP,
+            vol.Optional(CONF_MEHR_FUEHLER_ANLAGE): sel.EntitySelector(sel.EntitySelectorConfig(
+                domain="sensor", device_class="temperature", multiple=True)),
             vol.Optional(OPT_HOLZ_VOLL): _num(40, 95, 1, "°C"),
             vol.Optional(OPT_PUFFER_MIN): _num(25, 60, 1, "°C"),
             vol.Optional(CONF_ERZEUGER_LAEUFT): sel.EntitySelector(sel.EntitySelectorConfig(
@@ -266,6 +283,27 @@ class AresOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(OPT_LEISTUNG_AN): _num(10, 3000, 10, "W"),
             vol.Optional(OPT_TAKT_STARTS): _num(2, 10, 1),
         }))
+
+    # ----------------------------------------------------------------- Raumregelung
+    async def async_step_regelung(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Wie ARES die Räume regelt, die es selbst steuert („ARES regelt diesen Raum“)."""
+        from .engine.regelung import REG_DEFAULTS
+        felder = {
+            "hysterese": _num(0.1, 1.0, 0.1, "K"), "fenster_verzoegerung": _num(0, 600, 10, "s"),
+            "boost_minuten": _num(5, 60, 5, "min"), "vorlauf_voll": _num(35, 80, 1, "°C"),
+            "vorlauf_schwach": _num(25, 70, 1, "°C"), "vorlauf_kalt": _num(15, 50, 1, "°C"),
+            "ventil_max_schwach": _num(10, 100, 5, "%"), "ventil_max_kalt": _num(10, 100, 5, "%"),
+            "minus_schwach": _num(0, 3, 0.5, "K"), "schutz_ab": _num(70, 95, 1, "°C"), "min_abstand": _num(1, 30, 1, "min"),
+        }
+        keys = [OPT_REG_PREFIX + k for k in felder] + [OPT_FRUEHER]
+        if user_input is not None:
+            self._merge(user_input, keys)
+            return await self.async_step_init()
+        werte = {OPT_REG_PREFIX + k: v for k, v in REG_DEFAULTS.items()}
+        werte.update(self.opts)
+        schema = {vol.Optional(OPT_FRUEHER): BOOL}
+        schema.update({vol.Optional(OPT_REG_PREFIX + k): f for k, f in felder.items()})
+        return self._form("regelung", vol.Schema(schema), werte)
 
     # ----------------------------------------------------------------- Energie (PV, Akku, Netz)
     async def async_step_energie(self, user_input: dict[str, Any] | None = None) -> FlowResult:

@@ -34,7 +34,8 @@
           "allgemein": "General, language & safety",
           "regeln": "Approved rules",
           "wissen": "Reset learned data",
-          "fertig": "Save & close"
+          "fertig": "Save & close",
+          "regelung": "🔥 Room control (rooms ARES controls itself)"
         }
       },
       "raeume": {
@@ -56,7 +57,19 @@
           "valve_sensor": "Valve opening %",
           "window_sensor": "Window contact",
           "vorrang": "Priority room",
-          "lernen": "Learn in this room"
+          "lernen": "Learn in this room",
+          "weitere_thermostate": "More thermostats in this room",
+          "weitere_fuehler": "More room sensors",
+          "fuehler_mischung": "Several sensors: combine as",
+          "weitere_fenster": "More windows/doors",
+          "ares_regelt": "ARES controls this room (own thermostat “ARES …” with heating schedule)",
+          "ventil_vorgabe": "Set valve opening (e.g. Sonoff TRVZB)",
+          "externe_temperatur": "Send room temperature to the thermostat"
+        },
+        "data_description": {
+          "ares_regelt": "ARES then drives all thermostats of the room itself – to exactly the set temperature, with schedule, window pause and boost.",
+          "fuehler_mischung": "If one sensor fails, ARES uses the others.",
+          "weitere_fenster": "If any window is open, all thermostats in the room close."
         }
       },
       "raum_waehlen": {
@@ -74,7 +87,19 @@
           "valve_sensor": "Valve opening %",
           "window_sensor": "Window contact",
           "vorrang": "Priority room",
-          "lernen": "Learn in this room"
+          "lernen": "Learn in this room",
+          "weitere_thermostate": "More thermostats in this room",
+          "weitere_fuehler": "More room sensors",
+          "fuehler_mischung": "Several sensors: combine as",
+          "weitere_fenster": "More windows/doors",
+          "ares_regelt": "ARES controls this room (own thermostat “ARES …” with heating schedule)",
+          "ventil_vorgabe": "Set valve opening (e.g. Sonoff TRVZB)",
+          "externe_temperatur": "Send room temperature to the thermostat"
+        },
+        "data_description": {
+          "ares_regelt": "ARES then drives all thermostats of the room itself – to exactly the set temperature, with schedule, window pause and boost.",
+          "fuehler_mischung": "If one sensor fails, ARES uses the others.",
+          "weitere_fenster": "If any window is open, all thermostats in the room close."
         }
       },
       "raum_weg": {
@@ -115,7 +140,10 @@
           "puffer_min": "Buffer empty below",
           "erzeuger_laeuft": "Running signal (power in W or on/off)",
           "erzeuger_an_ab_watt": "Running from power",
-          "takt_starts_pro_stunde": "Short-cycling from starts per hour"
+          "takt_starts_pro_stunde": "Short-cycling from starts per hour",
+          "puffer_oben_sensor": "Buffer top (optional)",
+          "puffer_mitte_sensor": "Buffer middle (optional)",
+          "anlage_fuehler": "More system sensors (any number, display only)"
         },
         "data_description": {
           "erzeuger_laeuft": "For heat pumps and boilers: a power sensor (e.g. smart plug/meter) or an on/off entity.",
@@ -221,6 +249,24 @@
           "akku_kapazitaet": "All batteries together, e.g. 3 × 2.048 kWh = 6.1 kWh.",
           "netz_ab_watt": "Smaller values are measurement noise and are shown as \"no import\"."
         }
+      },
+      "regelung": {
+        "title": "Room control",
+        "description": "Applies to all rooms ARES controls itself. Set 19 °C, get 19 °C: valve open until the target is reached, then closed – looking ahead so nothing overheats.",
+        "data": {
+          "frueher_starten": "Start heating early so it is warm on time",
+          "reg_hysterese": "Switching gap",
+          "reg_fenster_verzoegerung": "Wait after closing",
+          "reg_boost_minuten": "Boost duration",
+          "reg_vorlauf_voll": "Wood/buffer: full from middle/flow",
+          "reg_vorlauf_schwach": "Wood/buffer: weak below",
+          "reg_vorlauf_kalt": "Wood/buffer: cold below",
+          "reg_ventil_max_schwach": "Max valve when weak (no priority)",
+          "reg_ventil_max_kalt": "Max valve when cold",
+          "reg_minus_schwach": "Fewer degrees when weak (no priority)",
+          "reg_schutz_ab": "Overheat protection: all radiators open from boiler",
+          "reg_min_abstand": "Minimum gap between radio commands"
+        }
       }
     },
     "error": {
@@ -296,6 +342,9 @@
     "switch": {
       "automatik": {
         "name": "ARES automation"
+      },
+      "ferien": {
+        "name": "School holidays"
       }
     }
   },
@@ -327,6 +376,45 @@
           "description": "Rule key"
         }
       }
+    },
+    "heizplan_setzen": {
+      "name": "Set heating schedule",
+      "description": "Store the weekly programs of an ARES room.",
+      "fields": {
+        "plan": {
+          "name": "Plan",
+          "description": "JSON"
+        }
+      }
+    },
+    "programm_waehlen": {
+      "name": "Choose weekly program",
+      "description": "“auto” = switch automatically, otherwise the id of a program.",
+      "fields": {
+        "programm": {
+          "name": "Program",
+          "description": "auto / id"
+        }
+      }
+    },
+    "nur_heute": {
+      "name": "Only today",
+      "description": "Temperature until a time, then back to the schedule.",
+      "fields": {
+        "temperatur": {
+          "name": "Temperature",
+          "description": "°C"
+        },
+        "bis": {
+          "name": "Until",
+          "description": "HH:MM"
+        }
+      }
+    },
+    "nur_heute_beenden": {
+      "name": "End only today",
+      "description": "Back to the schedule.",
+      "fields": {}
     }
   },
   "selector": {
@@ -360,6 +448,13 @@
         "auto": "Automatic (like Home Assistant)",
         "de": "Deutsch",
         "en": "English"
+      }
+    },
+    "mischung": {
+      "options": {
+        "mittel": "Average",
+        "min": "Coldest sensor",
+        "max": "Warmest sensor"
       }
     }
   }
