@@ -63,3 +63,24 @@ async def test_erkennen_aufgeraeumt(hass):
     v = (await async_erkennen(hass))["vorschlag"]
     assert "light.browser_mod_tablet" not in v.get("lights", [])
     assert v.get("boiler_sensor") == "sensor.holzkessel_temperatur"
+
+
+async def test_erkennen_zusammenlegen(hass):
+    """Heizkörper + Wandthermostat im selben Bereich = ein Raum; Better Thermostat ohne Bereich fällt weg."""
+    from homeassistant.helpers import area_registry as ar, entity_registry as er
+
+    from custom_components.ares_smart_home.erkennung import async_erkennen
+
+    bad = ar.async_get(hass).async_create("Badezimmer")
+    reg = er.async_get(hass)
+    for uid, obj, area in (("trv", "bad_trv", bad.id), ("wand", "bad_wand", bad.id)):
+        reg.async_get_or_create("climate", "homematicip_local", uid, suggested_object_id=obj)
+        reg.async_update_entity(f"climate.{obj}", area_id=area)
+    reg.async_get_or_create("climate", "better_thermostat", "bt", suggested_object_id="badezimmer_better_thermostat")
+    hass.states.async_set("climate.bad_trv", "heat", {"hvac_action": "idle", "temperature": 20})
+    hass.states.async_set("climate.bad_wand", "heat", {"temperature": 20})
+    hass.states.async_set("climate.badezimmer_better_thermostat", "heat", {"hvac_action": "idle", "friendly_name": "Badezimmer Better Thermostat"})
+    v = (await async_erkennen(hass))["vorschlag"]
+    assert len(v["rooms"]) == 1
+    r = v["rooms"][0]
+    assert r["name"] == "Badezimmer" and r["climate"] == "climate.bad_trv" and r["weitere_thermostate"] == ["climate.bad_wand"]

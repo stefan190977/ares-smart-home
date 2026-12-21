@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS, CONF_ROOM_ID, CONF_ROOM_NAME,
     CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, OPT_TTS,
-    CONF_ERZEUGER_LAEUFT, CONF_PUFFER_UNTEN, OPT_ERZEUGER,
+    CONF_ERZEUGER_LAEUFT, CONF_PUFFER_UNTEN, OPT_ERZEUGER, CONF_MEHR_THERMOSTATE, CONF_MEHR_FENSTER,
 )
 
 AUSSEN = re.compile(r"au(ss|ß)en|outdoor|outside|garten|garden|balkon|balcony|terrass|wetterstation|exterior", re.I)
@@ -27,7 +27,7 @@ WP = re.compile(r"w(ä|ae)rmepumpe|heat.?pump|\bwp\b|_wp_|luftw(ä|ae)rme", re.I
 VORLAUF = re.compile(r"vorlauf|flow|supply", re.I)
 VENTIL = re.compile(r"ventil|valve|position|pi_heating_demand|heating_demand|stellgr", re.I)
 LICHT_SCHALTER = re.compile(r"licht|light|lamp|leuchte", re.I)
-NICHT_KESSEL = re.compile(r"r(ü|ue)cklauf|return|laddomat|abgas|flue|exhaust", re.I)
+NICHT_KESSEL = re.compile(r"r(ü|ue)cklauf|return|laddomat|abgas|flue|exhaust|_dt\b|delta|differenz|diff\b|spreizung", re.I)
 # Plattformen, deren Entitäten keine echten Geräte im Haus sind
 IGNORIEREN = {"browser_mod", "ares_smart_home"}
 # „Hüllen“ um echte Thermostate: wenn vorhanden, nicht zusätzlich das innere Thermostat als eigenen Raum anlegen
@@ -65,6 +65,8 @@ def klassifiziere(entity_id: str, device_class: str | None, unit: str | None, na
         if unit in ("W", "kW") and WP.search(text):
             return "wp_leistung"
         if device_class == "temperature" or unit in ("°C", "°F"):
+            if PUFFER.search(text) and re.search(r"_dt\b|delta|differenz|spreizung|_zu_puffer", text, re.I):
+                return "temperatur"
             if PUFFER.search(text):
                 return "puffer_unten" if re.search(r"unten|bottom|lower", text, re.I) else "puffer"
             if VORLAUF.search(text):
@@ -130,23 +132,52 @@ async def async_erkennen(hass: HomeAssistant) -> dict[str, Any]:
     thermostate = [x for x in funde.get("thermostat", []) if x not in innen
                    and not (x not in huellen and bereich.get(x) in bereiche_huellen)]
 
+    def norm(t: str) -> str:
+        t = t.lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+        return " " + re.sub(r"[^a-z0-9]+", " ", t).strip() + " "
+
+    def bereich_name(area: str | None) -> str | None:
+        a = area_reg.async_get_area(area) if area else None
+        return a.name if a else None
+
+    # Hülle ohne Bereich, deren Raum es schon mit echtem Gerät gibt → weglassen (z. B. „Bad Better Thermostat“)
+    echte_bereiche = {bereich.get(x) for x in thermostate if x not in huellen and bereich.get(x)}
+    namen = {a: norm(bereich_name(a) or "") for a in echte_bereiche}
+    def doppelt(h: str) -> bool:
+        st_h = hass.states.get(h)
+        n = norm(st_h.name if st_h else h) + norm(h.split(".", 1)[1])
+        return any(len(v.strip()) > 2 and v in n for v in namen.values())
+    thermostate = [x for x in thermostate if not (x in huellen and not bereich.get(x) and doppelt(x))]
+
+    # ein Raum pro Bereich – mehrere Thermostate (Heizkörper + Wandthermostat) gehören zusammen
+    gruppen: dict[str, list[str]] = {}
+    for cl in sorted(thermostate):
+        gruppen.setdefault(bereich.get(cl) or cl, []).append(cl)
+
     raeume: list[dict] = []
     ids: set[str] = set()
-    for cl in sorted(thermostate):
+    for schluessel, cls in gruppen.items():
+        # Hauptgerät: das, das meldet, ob es heizt (Heizkörperthermostat)
+        cls.sort(key=lambda c: (0 if (hass.states.get(c) and "hvac_action" in hass.states.get(c).attributes) else 1, c))
+        cl = cls[0]
         area = bereich.get(cl)
-        a = area_reg.async_get_area(area) if area else None
-        name = a.name if a else (hass.states.get(cl).name if hass.states.get(cl) else cl)
+        name = bereich_name(area) or (hass.states.get(cl).name if hass.states.get(cl) else cl)
         rid = re.sub(r"[^a-z0-9]+", "_", name.lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")).strip("_") or "raum"
         basis, n = rid, 2
         while rid in ids:
             rid, n = f"{basis}_{n}", n + 1
         ids.add(rid)
         raum = {CONF_ROOM_ID: rid, CONF_ROOM_NAME: name, CONF_CLIMATE: cl}
+        if len(cls) > 1:
+            raum[CONF_MEHR_THERMOSTATE] = cls[1:]
+        geraete = {g for c in cls if (g := geraet.get(c))}
         # eigener Raumfühler (nicht der im Thermostat), Fensterkontakt, Ventilstellung
-        if fuehler := im_bereich("temperatur", area, geraet.get(cl)):
+        if fuehler := [x for x in im_bereich("temperatur", area) if geraet.get(x) not in geraete]:
             raum[CONF_TEMP] = fuehler[0]
         if fenster := im_bereich("fenster", area):
             raum[CONF_WINDOW] = fenster[0]
+            if len(fenster) > 1:
+                raum[CONF_MEHR_FENSTER] = fenster[1:]
         ventile = [x for x in funde.get("ventil", []) if geraet.get(x) and geraet.get(x) == geraet.get(cl)] or im_bereich("ventil", area)
         if ventile:
             raum[CONF_VALVE] = ventile[0]
