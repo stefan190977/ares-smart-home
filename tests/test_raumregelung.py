@@ -20,7 +20,7 @@ PLAN = {"aktiv": "auto", "programme": [{"id": "p1", "name": "Normal", "wann": "i
                                                  **{str(i): "=" for i in range(1, 7)}}}]}
 
 
-async def _setup(hass):
+async def _setup(hass, extra=None):
     hass.states.async_set("sun.sun", "below_horizon", {"elevation": -10})
     hass.states.async_set("sensor.aussen", "2")
     for e in ("climate.wz_links", "climate.wz_rechts"):
@@ -29,7 +29,7 @@ async def _setup(hass):
     hass.states.async_set("sensor.wz_b", "20.0")
     hass.states.async_set("binary_sensor.wz_f1", "off")
     hass.states.async_set("binary_sensor.wz_f2", "off")
-    entry = MockConfigEntry(domain=DOMAIN, data={}, options=OPTS)
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={**OPTS, **(extra or {})})
     entry.add_to_hass(hass)
     with patch("custom_components.ares_smart_home.brain.AresBrain._holz_lernen", return_value=None):
         assert await hass.config_entries.async_setup(entry.entry_id)
@@ -82,3 +82,18 @@ async def test_nur_heute(hass):
     st = hass.states.get("climate.ares_wohnzimmer")
     assert st.attributes["temperature"] == 22.5
     assert st.attributes["nur_heute"]["t"] == 22.5
+
+
+
+async def test_testmodus_schaltet_nichts(hass):
+    """Testmodus: ARES rechnet und schreibt auf, ruft aber keinen Dienst am Thermostat auf."""
+    entry, calls = await _setup(hass, {"testmodus": True, "testmodus_seit": "2026-12-21"})
+    await hass.services.async_call(DOMAIN, "heizplan_setzen", {"entity_id": "climate.ares_wohnzimmer", "plan": PLAN},
+                                   blocking=True)
+    await hass.async_block_till_done()
+    assert not [c for c in calls if c.data["entity_id"] in ("climate.wz_links", "climate.wz_rechts")]
+    b = hass.data[DOMAIN][entry.entry_id]
+    log = b.data["test"]["log"]
+    assert b.data["test"]["anzahl"] >= 2
+    assert {x["entity"] for x in log} >= {"climate.wz_links", "climate.wz_rechts"}
+    assert log[-1]["wirklich"] == 20 and log[-1]["wert"] == 30

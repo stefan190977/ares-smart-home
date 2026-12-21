@@ -54,3 +54,12 @@ async def test_rueckgaengig_und_doch(hass, hass_ws_client):
     assert await b.async_doch_uebernehmen(v2.id)
     assert b.data["regeln"]["zeit"]["light.bad|frei"] == 500
     assert v2.id not in b.vorschlaege.abgelehnt
+
+
+async def test_finden(hass, hass_ws_client):
+    await _setup(hass)
+    hass.states.async_set("climate.bad", "heat", {"temperature": 20, "current_temperature": 19})
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "ares_smart_home/finden"})
+    r = await ws.receive_json()
+    assert r["success"] and any(x["climate"] == "climate.bad" for x in r["result"]["rooms"])

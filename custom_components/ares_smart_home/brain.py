@@ -89,6 +89,8 @@ class AresBrain:
         self._gestartet_um = dt_util.utcnow()
         stored = await self.store.async_load() or {}
         self.data = stored
+        if self.opt.get("testmodus") and (self.data.get("test") or {}).get("seit") != self.opt.get("testmodus_seit"):
+            self.data["test"] = {"seit": self.opt.get("testmodus_seit"), "anzahl": 0, "log": [], "zuletzt": {}}
         self.data.setdefault("raeume", {})
         self.data.setdefault("komfort", {})
         self.data.setdefault("holz", {"events": [], "burns": []})
@@ -250,6 +252,52 @@ class AresBrain:
         if len(self._eigene) > 500:
             self._eigene = set(list(self._eigene)[-200:])
         return c
+
+    # ------------------------------------------------------------------ Strompreis
+    def strom_preise(self) -> list[float | None]:
+        from .engine import strom
+
+        sid = self.opt.get("strom_preis_sensor")
+        st = self.hass.states.get(sid) if sid else None
+        return strom.stunden_preise(dict(st.attributes), dt_util.now()) if st else []
+
+    def strom_versatz(self) -> tuple[float, str]:
+        """Sollwert-Versatz nach Strompreis (nur wenn eingeschaltet)."""
+        if not self.opt.get("strom_an") or not self.opt.get("strom_preis_sensor"):
+            return 0.0, ""
+        from .engine import strom
+
+        return strom.versatz(self.strom_preise(), dt_util.now().hour,
+                             float(self.opt.get("strom_plus", 0.5)), float(self.opt.get("strom_minus", 0.5)))
+
+    # ------------------------------------------------------------------ Testmodus
+    @property
+    def testmodus(self) -> bool:
+        return bool(self.opt.get("testmodus"))
+
+    def test_merken(self, rid: str, name: str, domain: str, service: str, data: dict, grund: str) -> None:
+        """Was ARES im Testmodus geschaltet hätte – mit dem, was wirklich eingestellt ist."""
+        t = self.data.setdefault("test", {"seit": self.opt.get("testmodus_seit"), "anzahl": 0, "log": [], "zuletzt": {}})
+        eid = data.get("entity_id")
+        wert = data.get("temperature", data.get("value", data.get("hvac_mode")))
+        key = f"{eid}|{service}"
+        if t["zuletzt"].get(key) == wert:
+            return
+        t["zuletzt"][key] = wert
+        s = self.hass.states.get(eid) if isinstance(eid, str) else None
+        if s is None:
+            wirklich = None
+        elif service == "set_temperature":
+            wirklich = s.attributes.get("temperature")
+        elif service == "set_hvac_mode":
+            wirklich = s.state
+        else:
+            wirklich = s.state
+        t["anzahl"] += 1
+        t["log"].append({"ts": dt_util.now().isoformat(timespec="seconds"), "raum": rid, "name": name, "entity": eid,
+                         "dienst": service, "wert": wert, "wirklich": wirklich, "grund": grund})
+        del t["log"][:-400]
+        self._save_pending = True
 
     def _von_hand(self, ctx: Context) -> bool:
         """Änderung durch einen Menschen (App/Dashboard) oder direkt am Gerät?"""

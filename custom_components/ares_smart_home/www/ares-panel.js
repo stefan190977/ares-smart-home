@@ -10,8 +10,8 @@ const kopie = (o) => JSON.parse(JSON.stringify(o ?? {}));
 const slug = (n) => String(n).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "raum";
 const farbe = (v) => isNaN(v) ? TX : v >= 45 ? "#ffb08a" : v >= 30 ? "#ffd39a" : v < 15 ? "#9cc4ff" : TX;
 
-const REITER = [["einrichten", "Einrichten"], ["heiztabelle", "Heiztabelle"], ["anlage", "Anlage"], ["gelernt", "Gelernt"],
-  ["uebersicht", "Übersicht"], ["solar", "Solar"], ["licht", "Licht"], ["ereignisse", "Ereignisse"]];
+const REITER = [["einrichten", "Einrichten"], ["uebersicht", "Heute"], ["heiztabelle", "Heiztabelle"], ["anlage", "Anlage"], ["gelernt", "Gelernt"],
+  ["probleme", "Läuft alles?"], ["woche", "Woche"], ["test", "Testmodus"], ["solar", "Solar"], ["strom", "Strom"], ["licht", "Licht"], ["teilen", "Teilen"], ["ereignisse", "Ereignisse"]];
 const ARTEN = [
   { id: "holz", wert: "holz", name: "Holzvergaser + Puffer", kurz: "Holz", text: "Kessel, Puffer, Vorlauf. ARES erkennt „Puffer warm“ und sagt, wann nachgelegt werden muss.",
     rollen: ["Kessel", "Vorlauf", "Puffer oben", "Puffer Mitte", "Puffer unten", "Außen"] },
@@ -64,7 +64,7 @@ class AresPanel extends HTMLElement {
       if (sig !== this._lsig) { this._lsig = sig; this._seite(); }
     }
     const jetzt = Date.now();
-    if (jetzt - (this._zuletzt || 0) > 15000 && !this._tippt && ["anlage", "gelernt", "uebersicht", "licht", "ereignisse"].includes(this.reiter) || (this.reiter === "solar" && !this._sSetup && this.d?.optionen && !this._tippt)) {
+    if (jetzt - (this._zuletzt || 0) > 15000 && !this._tippt && ["anlage", "gelernt", "uebersicht", "licht", "ereignisse", "probleme", "test"].includes(this.reiter) || (this.reiter === "solar" && !this._sSetup && this.d?.optionen && !this._tippt)) {
       this._zuletzt = jetzt; this._laden().then(() => { if (!this._tippt) this._seite(); });
     }
   }
@@ -100,7 +100,7 @@ class AresPanel extends HTMLElement {
       .name{font-family:'Space Grotesk';font-weight:700;font-size:19px;margin-right:auto}
       .name small{display:block;font-family:Inter;font-weight:400;font-size:12px;color:${MU}}
       .tabs{display:flex;gap:6px;flex-wrap:wrap}
-      .tab{min-height:40px;border-radius:999px;padding:6px 16px;font-size:14px;font-weight:600;background:${K3};color:${HE};border:1px solid ${LI}}
+      .tab{min-height:40px;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;background:${K3};color:${HE};border:1px solid ${LI}}
       .tab.on{background:${G};color:#1a1408;border-color:${G}}
       .tab .zahl{background:#c0563a;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:6px}
       .seite{padding:28px 32px;box-sizing:border-box;display:flex;justify-content:center}
@@ -135,7 +135,8 @@ class AresPanel extends HTMLElement {
     const m = r.querySelector("ha-menu-button"); m.hass = this._h; m.narrow = this._narrow;
     r.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => {
       this.reiter = b.dataset.r; history.replaceState(null, "", "#" + this.reiter); this._msg = null; this.render();
-      if (["anlage", "gelernt", "uebersicht", "licht", "ereignisse", "solar"].includes(this.reiter)) this._laden().then(() => this._seite());
+      if (this.reiter === "woche") this._woche = null;
+      if (["anlage", "gelernt", "uebersicht", "licht", "ereignisse", "solar", "probleme", "test", "strom", "woche", "teilen"].includes(this.reiter)) this._laden().then(() => this._seite());
     });
     this._seite();
   }
@@ -165,6 +166,11 @@ class AresPanel extends HTMLElement {
     if (this.reiter === "uebersicht") return this._heute(box);
     if (this.reiter === "licht") return this._lichtSeite(box);
     if (this.reiter === "solar") return this._solar(box);
+    if (this.reiter === "test") return this._test(box);
+    if (this.reiter === "woche") return this._wocheSeite(box);
+    if (this.reiter === "probleme") return this._probleme(box);
+    if (this.reiter === "strom") return this._stromSeite(box);
+    if (this.reiter === "teilen") return this._teilen(box);
     if (this.reiter === "ereignisse") return this._ereignisse(box);
     return this._einrichten(box);
   }
@@ -314,6 +320,7 @@ class AresPanel extends HTMLElement {
 
   /* Schritt 2: Räume */
   _s2(box) {
+    if (this._finden) return this._findenSeite(box);
     const rs = this.entwurf.rooms; if (this.raumIdx >= rs.length) this.raumIdx = Math.max(0, rs.length - 1);
     const r = rs[this.raumIdx], z = this.zusatz;
     const chips = rs.map((x, i) => `<button data-raum="${i}" style="min-height:44px;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;background:${i === this.raumIdx ? "#2a2318" : K3};color:${i === this.raumIdx ? TX : HE};border:${i === this.raumIdx ? `2px solid ${G}` : `1px solid ${LI}`}">${esc(x.name)}${x.ares_regelt ? ` <span style="color:${G}">●</span>` : ""}</button>`).join("");
@@ -351,7 +358,9 @@ class AresPanel extends HTMLElement {
         <span class="box" style="padding:8px 12px;border-radius:10px">Fühler fällt aus → ARES nimmt die anderen</span></div>`;
     }
     box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:26px 40px;gap:14px">${this._kopf(2)}
+      <div class="box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px"><span style="flex:1;min-width:220px;font-size:14px;color:${HE}">${rs.length ? `${rs.length} Räume eingerichtet.` : "Noch keine Räume."} ARES kann deine Thermostate, Fühler und Fenster auch selbst suchen.</span><button class="gold k" data-finden>Geräte automatisch finden</button></div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${chips}${neuRaum}</div>${inhalt}${this._fuss(2)}</div>`;
+    box.querySelector("[data-finden]").onclick = () => this._findenStart();
     const q = (s) => box.querySelector(s), aendern = () => { this._geaendert = true; this._seite(); };
     box.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => { this.raumIdx = +b.dataset.raum; this.zusatz = {}; this._seite(); });
     if (q("[data-neu]")) q("[data-neu]").onclick = () => { this.zusatz = { neuRaum: 1 }; this._seite(); setTimeout(() => this.shadowRoot.querySelector("[data-neuname]")?.focus(), 30); };
@@ -752,6 +761,306 @@ class AresPanel extends HTMLElement {
       box.querySelectorAll("[data-sz]").forEach((i) => { const v = parseFloat(String(i.value).replace(",", ".")); teil[i.dataset.sz] = isNaN(v) ? null : v; });
       if (await this._speichern(teil)) { this._msg = ["ok", "Gespeichert ✓ – ARES rechnet ab jetzt mit diesen Sensoren."]; this._sSetup = false; }
       this._sRows = null; setTimeout(() => this._seite(), 1500); this._seite();
+    };
+  }
+
+  /* ------------------------------------------------------------------ Geräte automatisch finden (Schritt 2) */
+  async _findenStart() {
+    this._finden = { laedt: true }; this._seite();
+    try {
+      const r = await this._h.callWS({ type: "ares_smart_home/finden" });
+      const alt = this.entwurf.rooms || [];
+      r.rooms.forEach((x) => { x._an = true; const a = alt.find((y) => y.climate === x.climate); if (a) { x._alt = a; } });
+      this._finden = { r, lichter: true };
+    } catch (e) { this._finden = null; this._msg = ["err", "Suche fehlgeschlagen: " + (e.message || e)]; }
+    this._seite();
+  }
+  _findenSeite(box) {
+    const f = this._finden;
+    if (f.laedt) { box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:30px 40px;gap:16px">${this._kopf(2)}<div class="leer">ARES schaut sich dein Zuhause an …</div></div>`; return; }
+    const rs = f.r.rooms, n = rs.filter((x) => x._an).length;
+    const info = (x) => {
+      const t = [x.climate, ...(x.weitere_thermostate || [])].filter(Boolean).length, fu = [x.temperature_sensor, ...(x.weitere_fuehler || [])].filter(Boolean).length, fe = [x.window_sensor, ...(x.weitere_fenster || [])].filter(Boolean).length;
+      const txt = `${t} Thermostat${t > 1 ? "e" : ""}${fu ? ` · ${fu} Temperaturfühler` : " (misst selbst)"}${fe ? ` · ${fe} Fenster` : ""}`;
+      const badge = fu && fe ? ["vollständig", "#9fe0a8", "#18241b"] : !fu ? ["kein Raumfühler", "#f2c46a", "#2a2414"] : ["kein Fenster", "#f2c46a", "#2a2414"];
+      return [txt, badge];
+    };
+    box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:30px 40px;gap:16px;position:relative">${this._kopf(2)}
+      <div style="display:flex;align-items:center;gap:12px"><h1 style="font-size:28px">ARES hat ${rs.length} ${rs.length === 1 ? "Raum" : "Räume"} gefunden</h1>
+        <button data-hilfe aria-label="Hilfe" style="width:32px;height:32px;border-radius:50%;border:1px solid ${G};background:#2a2318;color:${G};font-weight:700;font-size:15px">?</button></div>
+      ${f.hilfe ? `<div role="tooltip" style="background:${TX};color:#1a1408;border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.45;max-width:520px">
+        <div style="font-weight:700;margin-bottom:4px">Wie findet ARES die Räume?</div>ARES schaut, welche Thermostate und Fühler du in Home Assistant einem Bereich zugeordnet hast. Fehlt etwas, ordne das Gerät in Home Assistant einem Bereich zu oder füge es danach unter „Einzeln prüfen“ von Hand hinzu. Thermostate hinter Better Thermostat & Co. zählt ARES nur einmal.</div>` : ""}
+      <p style="margin:-6px 0 0;font-size:14px;color:${HE}">Aus deinen Bereichen in Home Assistant. Stimmt alles? Häkchen weg = Raum wird nicht übernommen. Was du bei schon vorhandenen Räumen eingestellt hast (z. B. „ARES regelt“), bleibt erhalten.</p>
+      <div style="display:flex;flex-direction:column;gap:8px">${rs.map((x, i) => { const [txt, b] = info(x); return `
+        <label style="display:flex;align-items:center;gap:14px;background:${K2};border:1px solid ${LI};border-radius:12px;padding:10px 14px;cursor:pointer;${x._an ? "" : "opacity:.6"}">
+          <input type="checkbox" data-fr="${i}" ${x._an ? "checked" : ""} aria-label="${esc(x.name)}" style="width:22px;height:22px;accent-color:${G};flex:none">
+          <span style="width:180px;font-weight:600;flex:none">${esc(x.name)}</span><span style="flex:1;font-size:13px;color:${HE}">${txt}${x._alt ? " · schon eingerichtet" : ""}</span>
+          <span style="font-size:12px;color:${b[1]};background:${b[2]};border-radius:6px;padding:4px 8px;white-space:nowrap">${b[0]}</span></label>`; }).join("")}</div>
+      ${f.r.lights.length || f.r.persons.length ? `<label class="sw box" style="padding:10px 14px"><span>Auch Lichter und Personen neu übernehmen<br><span style="font-size:12px;color:${MU2}">${f.r.lights.length} Lichter · ${f.r.persons.length} Personen gefunden – ersetzt die bisherige Auswahl</span></span><input type="checkbox" data-flicht ${f.lichter ? "checked" : ""}></label>` : ""}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px">
+        <button data-fab style="background:transparent;color:${G};border:1px dashed #5a4e3c;border-radius:12px;padding:12px 18px;font-size:14px;font-weight:600;min-height:48px">Abbrechen</button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="leise" data-fein>Einzeln prüfen</button><button class="gold" data-fok>Passt so, weiter</button></div></div></div>`;
+    box.querySelector("[data-hilfe]").onclick = () => { f.hilfe = !f.hilfe; this._seite(); };
+    box.querySelectorAll("[data-fr]").forEach((c) => c.onchange = () => { rs[+c.dataset.fr]._an = c.checked; this._seite(); });
+    const fl = box.querySelector("[data-flicht]"); if (fl) fl.onchange = () => { f.lichter = fl.checked; };
+    box.querySelector("[data-fab]").onclick = () => { this._finden = null; this._seite(); };
+    const uebernehmen = async (weiter) => {
+      const neu = rs.filter((x) => x._an).map((x) => { const { _an, _alt, ...rest } = x; return _alt ? { ..._alt, ...rest, id: _alt.id, name: _alt.name, ares_regelt: _alt.ares_regelt, fuehler_mischung: _alt.fuehler_mischung || "mittel" } : { ...rest, fuehler_mischung: "mittel" }; });
+      const ids = new Set(); neu.forEach((r) => { let id = r.id, k = 2; while (ids.has(id)) id = `${r.id}_${k++}`; r.id = id; ids.add(id); });
+      const teil = { rooms: neu };
+      if (f.lichter && (f.r.lights.length || f.r.persons.length)) { teil.lights = f.r.lights; teil.persons = f.r.persons; }
+      if (await this._speichern(teil)) { this.entwurf.rooms = kopie(neu); if (teil.lights) { this.entwurf.lights = teil.lights; this.entwurf.persons = teil.persons; } this._finden = null; this.raumIdx = 0; if (weiter) this.schritt = 3; this._seite(); }
+    };
+    box.querySelector("[data-fok]").onclick = () => uebernehmen(true);
+    box.querySelector("[data-fein]").onclick = () => uebernehmen(false);
+  }
+
+  /* ------------------------------------------------------------------ Testmodus */
+  _test(box) {
+    const d = this.d, o = d.optionen, t = d.test || {}, an = !!o.testmodus, h = this._h;
+    const tag = an && o.testmodus_seit ? Math.floor((Date.now() - new Date(o.testmodus_seit + "T00:00:00")) / 864e5) + 1 : 0;
+    const regler = this._regler();
+    const LILA = "#b8b0ff";
+    if (!an) {
+      box.innerHTML = `<div class="karte" style="width:880px;max-width:100%;padding:30px 44px;gap:16px">
+        <div style="display:flex;align-items:center;gap:16px"><div style="width:48px;height:48px;border-radius:12px;background:#2a2640;display:flex;align-items:center;justify-content:center;flex:none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${LILA}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><path d="M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6"></path></svg></div>
+          <h1 style="font-size:30px">Erst mal nur zuschauen?</h1></div>
+        <p style="margin:0;font-size:15px;color:${HE};line-height:1.6">Im Testmodus rechnet ARES für alle Räume mit „ARES regelt“ mit, <b style="color:${TX}">schaltet aber nichts</b>. Deine Thermostate laufen wie bisher (z. B. über die CCU). Hier siehst du dann jeden Tag: So war es wirklich – so hätte ARES es gemacht.</p>
+        <div class="box" style="font-size:14px;color:${HE}">${regler.length ? `Im Test wären: <b style="color:${TX}">${regler.map((e) => esc((h.states[e].attributes.friendly_name || e).replace(/^ARES /, ""))).join(", ")}</b>` : "Noch kein Raum hat „ARES regelt“. Schalte es in Einrichten → Räume ein – im Testmodus passiert dabei trotzdem nichts an den Thermostaten."}</div>
+        ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
+        <button class="gold" data-tstart style="align-self:flex-start;background:${LILA};color:#16132a">Testmodus starten (7 Tage)</button></div>`;
+      box.querySelector("[data-tstart]").onclick = async () => { const heute = new Date().toISOString().slice(0, 10); if (await this._speichern({ testmodus: true, testmodus_seit: heute })) { this._msg = ["ok", "Testmodus läuft – ARES schaltet ab jetzt nichts mehr selbst."]; setTimeout(() => this._laden().then(() => this._seite()), 2500); } this._seite(); };
+      return;
+    }
+    const heute = new Date().toDateString(), log = (t.log || []).filter((x) => new Date(x.ts).toDateString() === heute);
+    const raeume = ["Alle", ...new Set((t.log || []).map((x) => x.name))]; if (!raeume.includes(this.tFilter)) this.tFilter = "Alle";
+    const zeigen = log.filter((x) => this.tFilter === "Alle" || x.name === this.tFilter).slice(-40).reverse();
+    const anders = log.filter((x) => typeof x.wert === "number" && typeof x.wirklich === "number" && Math.abs(x.wert - x.wirklich) >= 0.5).length;
+    const fmt = (x, v) => x.dienst === "set_temperature" ? `${F(v)}°` : x.dienst === "set_value" ? `${F(v, 0)} %` : x.dienst === "set_hvac_mode" ? ({ heat: "Heizen", off: "Aus", auto: "Auto" }[v] || v) : String(v);
+    const kachel = (l, v, sub, c = TX) => `<div class="karte" style="padding:16px 18px;border-radius:16px"><div style="font-size:12px;color:${MU}">${l}</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px;color:${c}">${v}</div><div style="font-size:13px;color:${HE}">${sub}</div></div>`;
+    box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;align-items:center;gap:16px;background:#1d1a2a;border:1px solid #4a4370;border-radius:16px;padding:16px 20px;flex-wrap:wrap">
+        <div style="width:48px;height:48px;border-radius:12px;background:#2a2640;display:flex;align-items:center;justify-content:center;flex:none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${LILA}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><path d="M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6"></path></svg></div>
+        <div style="flex:1;min-width:220px"><div style="font-family:'Space Grotesk';font-size:22px;font-weight:700">Testmodus · Tag ${Math.min(tag, 99)} ${tag <= 7 ? "von 7" : "– Test abgeschlossen"}</div><div style="font-size:14px;color:#c9c3e8;margin-top:2px">ARES denkt nur mit und schaltet nichts. Du siehst, was es gemacht hätte.</div></div>
+        <div style="width:220px;height:8px;border-radius:4px;background:#2a2640;overflow:hidden"><div style="width:${Math.min(100, Math.round(tag / 7 * 100))}%;height:100%;background:${LILA}"></div></div>
+        <button data-tscharf style="background:${LILA};color:#16132a;border:0;border-radius:12px;padding:12px 20px;font-size:15px;font-weight:700;min-height:48px">${this._tSicher ? "Sicher? ARES schaltet dann wirklich" : "Jetzt scharf schalten"}</button></div>
+      ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
+      <div class="drei" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+        ${kachel("ARES hätte geschaltet", `${t.anzahl || 0}×`, `seit ${o.testmodus_seit ? new Date(o.testmodus_seit).toLocaleDateString("de-AT", { day: "numeric", month: "long" }) : "–"}`)}
+        ${kachel("Heute anders als wirklich", `${anders}×`, "mindestens 0,5° Unterschied", anders ? "#ffd39a" : "#9fe0a8")}
+        ${kachel("Räume im Test", String(regler.length), regler.length ? regler.map((e) => (h.states[e].attributes.friendly_name || "").replace(/^ARES /, "")).join(", ") : "keiner – „ARES regelt“ einschalten")}</div>
+      <div class="karte" style="padding:20px 22px;gap:6px;border-radius:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:10px;flex-wrap:wrap"><span class="cap">Heute: so war es – so hätte ARES gemacht</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${raeume.map((n) => `<button data-tf="${esc(n)}" style="min-height:36px;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;background:${n === this.tFilter ? G : K3};color:${n === this.tFilter ? "#1a1408" : HE};border:1px solid ${n === this.tFilter ? G : LI}">${esc(n)}</button>`).join("")}</div></div>
+        <div style="display:grid;grid-template-columns:70px 160px minmax(0,1fr) minmax(0,1fr);gap:12px;font-size:12px;color:${MU2};padding:0 12px"><span>Zeit</span><span>Gerät</span><span>Wirklich eingestellt</span><span>ARES hätte …</span></div>
+        ${zeigen.length ? zeigen.map((x) => `<div style="display:grid;grid-template-columns:70px 160px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;background:${K2};border-radius:10px;padding:10px 12px;font-size:14px">
+          <span style="font-family:'Space Grotesk';font-weight:700">${new Date(x.ts).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" })}</span>
+          <span style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)} · ${esc(this._n(x.entity))}</span>
+          <span style="color:${HE}">${x.wirklich == null ? "–" : fmt(x, x.wirklich)}</span>
+          <span style="color:${x.wirklich === x.wert ? "#9fe0a8" : LILA}">${x.wirklich === x.wert ? "nichts anders gemacht ✓" : `${fmt(x, x.wert)}${x.grund ? ` – ${esc(x.grund)}` : ""}`}</span></div>`).join("")
+          : `<div class="leer">Heute noch nichts – ARES schreibt hier auf, sobald es etwas anders gemacht hätte.</div>`}</div></div>`;
+    box.querySelector("[data-tscharf]").onclick = async () => {
+      if (!this._tSicher) { this._tSicher = true; return this._seite(); }
+      this._tSicher = false; if (await this._speichern({ testmodus: false })) this._msg = ["ok", "ARES regelt jetzt wirklich. Den Testmodus kannst du hier jederzeit wieder starten."];
+      setTimeout(() => this._laden().then(() => this._seite()), 2500); this._seite();
+    };
+    box.querySelectorAll("[data-tf]").forEach((b) => b.onclick = () => { this.tFilter = b.dataset.tf; this._seite(); });
+  }
+
+  /* ------------------------------------------------------------------ Deine Woche mit ARES */
+  async _wocheLaden() {
+    const h = this._h, o = this.d.optionen, off = this.wOff || 0;
+    const ende = new Date(); ende.setHours(0, 0, 0, 0); ende.setDate(ende.getDate() + 1 - off * 7); const start = new Date(ende - 7 * 864e5);
+    const rooms = o.rooms || [], climates = rooms.map((r) => r.climate).filter(Boolean), fenster = rooms.flatMap((r) => [r.window_sensor, ...(r.weitere_fenster || [])]).filter(Boolean);
+    const out = { start, ende, stunden: {}, abw: [], fenster: 0, kalt: null };
+    try {
+      const ids = [...climates, ...fenster, ...(o.outdoor_sensor ? [o.outdoor_sensor] : [])];
+      if (!ids.length) { this._woche = { ...out, off }; return; }
+      const r = await h.callWS({ type: "history/history_during_period", start_time: start.toISOString(), end_time: ende.toISOString(), entity_ids: ids, minimal_response: false, no_attributes: false, significant_changes_only: false });
+      climates.forEach((c) => {
+        const L = r[c] || [], raum = rooms.find((x) => x.climate === c); let s = 0;
+        for (let i = 0; i < L.length; i++) {
+          const a = L[i].a || {}, t0 = (L[i].lu || L[i].lc) * 1000, t1 = i + 1 < L.length ? (L[i + 1].lu || L[i + 1].lc) * 1000 : Math.min(Date.now(), ende.getTime());
+          if (a.hvac_action === "heating") s += (t1 - t0) / 36e5;
+          if (typeof a.current_temperature === "number" && typeof a.temperature === "number" && a.temperature > 10) out.abw.push(Math.abs(a.current_temperature - a.temperature));
+        }
+        out.stunden[raum.name] = Math.round(s);
+      });
+      fenster.forEach((e) => { const L = r[e] || []; for (let i = 1; i < L.length; i++) if (L[i].s === "on" && L[i - 1].s !== "on") out.fenster++; });
+      if (o.outdoor_sensor && r[o.outdoor_sensor]) {
+        const tage = {}; r[o.outdoor_sensor].forEach((x) => { const v = parseFloat(x.s); if (isNaN(v)) return; const k = new Date((x.lu || x.lc) * 1000).toDateString(); tage[k] = Math.min(tage[k] ?? 99, v); });
+        const k = Object.entries(tage).sort((a, b) => a[1] - b[1])[0]; if (k) out.kalt = { tag: new Date(k[0]), t: k[1] };
+      }
+    } catch (e) { out.fehler = e.message || String(e); }
+    this._woche = { ...out, off };
+  }
+  _wocheSeite(box) {
+    const d = this.d, o = d.optionen, off = this.wOff || 0;
+    if (!this._woche || this._woche.off !== off) { box.innerHTML = `<div class="leer">Rechnet die Woche zusammen …</div>`; this._wocheLaden().then(() => { if (this.reiter === "woche") this._seite(); }); return; }
+    const w = this._woche, fmt = (x) => x.toLocaleDateString("de-AT", { day: "numeric", month: "long" });
+    const holzW = (d.holz_events || []).filter((ts) => ts * 1000 >= w.start && ts * 1000 < w.ende).length, holzV = (d.holz_events || []).filter((ts) => ts * 1000 >= w.start - 7 * 864e5 && ts * 1000 < w.start).length;
+    const gelernt = (d.verlauf || []).filter((v) => v.ergebnis === "freigegeben").length, warten = (d.offen || []).length;
+    const abw = w.abw.length ? w.abw.reduce((a, b) => a + b, 0) / w.abw.length : null;
+    const st = Object.entries(w.stunden).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), max = st.length ? st[0][1] : 1;
+    const auff = [];
+    if (d.bericht?.text && !off) auff.push(d.bericht.text);
+    (d.gelernt || []).forEach((g) => auff.push(g.text));
+    Object.keys(this._h.states).filter((e) => this._h.states[e].attributes.device_class === "battery" && e.startsWith("sensor.")).forEach((e) => {
+      const v = parseFloat(this._h.states[e].state); if (!isNaN(v) && v <= 25) auff.push(`${this._n(e)}: Batterie ${Math.round(v)} % – bald tauschen.`);
+    });
+    const kachel = (l, v, sub, c = HE) => `<div class="karte" style="padding:16px 18px;border-radius:16px"><div style="font-size:12px;color:${MU}">${l}</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px">${v}</div><div style="font-size:13px;color:${c}">${sub}</div></div>`;
+    const bis = new Date(w.ende - 864e5);
+    box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px">
+        <div><div style="font-size:14px;color:${MU}">${fmt(w.start)} – ${fmt(bis)}</div><h1 style="margin-top:4px;font-size:32px">Deine Woche mit ARES</h1></div>
+        <div style="display:flex;gap:8px"><button class="x" data-woff="1" aria-label="Woche davor" style="color:${TX};background:${K1}">‹</button><button class="x" data-woff="-1" aria-label="Woche danach" ${off ? "" : "disabled"} style="background:${K1};color:${off ? TX : MU2}">›</button></div></div>
+      ${w.fehler ? `<div class="msg err">Verlauf nicht lesbar: ${esc(w.fehler)}</div>` : ""}
+      <div class="vier" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">
+        ${kachel("Holz verheizt", `${holzW} ${holzW === 1 ? "Abbrand" : "Abbrände"}`, holzV ? `${holzW <= holzV ? holzV - holzW + " weniger" : holzW - holzV + " mehr"} als die Woche davor` : "Nachlegen wird gezählt", holzW <= holzV ? "#9fe0a8" : HE)}
+        ${kachel("Wie genau geregelt", abw != null ? `± ${F(abw)}°` : "–", "im Schnitt am Soll")}
+        ${kachel("Fenster offen", `${w.fenster}×`, "Heizung jedes Mal zu")}
+        ${kachel("Gelernt", `${gelernt} ${gelernt === 1 ? "Ding" : "Dinge"}`, warten ? `${warten} warten auf dich` : "nichts offen", warten ? G : HE)}</div>
+      <div class="zwei" style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px">
+        <div class="karte" style="padding:20px 22px;gap:12px;border-radius:18px"><div class="cap">Heizstunden pro Raum</div>
+          ${st.length ? st.slice(0, 9).map(([n, v]) => `<div style="display:flex;align-items:center;gap:12px"><span style="width:140px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</span><div style="flex:1;height:22px;background:${K2};border-radius:6px"><div style="width:${Math.max(3, v / max * 100)}%;height:100%;background:#ff8a4a;border-radius:6px"></div></div><span style="width:52px;text-align:right;font-family:'Space Grotesk';font-weight:700">${v} h</span></div>`).join("")
+            : `<div style="font-size:14px;color:${MU2}">Deine Thermostate melden nicht, wann sie heizen – darum keine Heizstunden.</div>`}
+          ${w.kalt ? `<div style="margin-top:auto;font-size:13px;color:${MU}">Kältester Tag: ${w.kalt.tag.toLocaleDateString("de-AT", { weekday: "long" })}, ${F(w.kalt.t)}° draußen.</div>` : ""}</div>
+        <div class="karte" style="padding:20px 22px;gap:12px;border-radius:18px"><div class="cap">Das ist aufgefallen</div>
+          ${auff.length ? auff.slice(0, 5).map((t) => `<div style="background:${K2};border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45">${esc(t)}</div>`).join("") : `<div style="font-size:14px;color:${MU2}">Diese Woche nichts Besonderes.</div>`}
+          <label class="sw" style="margin-top:auto">Wochenbericht jeden Sonntag ${esc(String(o.wochenbericht_zeit || "18:00").slice(0, 5))} Uhr<input type="checkbox" data-opt="wochenbericht" ${(o.wochenbericht ?? true) ? "checked" : ""}></label></div></div></div>`;
+    box.querySelectorAll("[data-woff]").forEach((b) => b.onclick = () => { this.wOff = Math.max(0, off + +b.dataset.woff); this._seite(); });
+    box.querySelectorAll("[data-opt]").forEach((c) => c.onchange = async () => { await this._speichern({ [c.dataset.opt]: c.checked }); this._seite(); });
+  }
+
+  /* ------------------------------------------------------------------ Probleme („Läuft alles?“) */
+  _weg(k) { try { const m = JSON.parse(localStorage.getItem("ares_probleme_weg") || "{}"); return m[k] && m[k] > Date.now(); } catch (e) { return false; } }
+  _wegSetzen(k, tage) { try { const m = JSON.parse(localStorage.getItem("ares_probleme_weg") || "{}"); m[k] = Date.now() + tage * 864e5; localStorage.setItem("ares_probleme_weg", JSON.stringify(m)); } catch (e) { this._wegMem = { ...(this._wegMem || {}), [k]: 1 }; } }
+  _probleme(box) {
+    const d = this.d, o = d.optionen, h = this._h, P = [], ok = [];
+    const schlecht = (e) => !h.states[e] || ["unavailable", "unknown"].includes(h.states[e].state);
+    const rooms = o.rooms || [];
+    const th = rooms.flatMap((r) => [r.climate, ...(r.weitere_thermostate || [])]).filter(Boolean), fu = rooms.flatMap((r) => [r.temperature_sensor, ...(r.weitere_fuehler || [])]).filter(Boolean),
+      fe = rooms.flatMap((r) => [r.window_sensor, ...(r.weitere_fenster || [])]).filter(Boolean);
+    const raumVon = (e) => rooms.find((r) => [r.climate, ...(r.weitere_thermostate || []), r.temperature_sensor, ...(r.weitere_fuehler || []), r.window_sensor, ...(r.weitere_fenster || [])].includes(e))?.name || "";
+    th.filter(schlecht).forEach((e) => P.push({ k: "off|" + e, s: 2, ort: `${raumVon(e)} · Thermostat`, t: `${this._n(e)} ist nicht erreichbar`, x: "Batterie leer, Funk weg oder Gerät ausgefallen. Solange es fehlt, kann ARES diesen Heizkörper nicht stellen." }));
+    fu.filter(schlecht).forEach((e) => P.push({ k: "off|" + e, s: 2, ort: `${raumVon(e)} · Fühler`, t: `${this._n(e)} meldet keinen Wert`, x: "ARES nimmt solange die anderen Fühler oder den Wert im Thermostat." }));
+    fe.filter(schlecht).forEach((e) => P.push({ k: "off|" + e, s: 1, ort: `${raumVon(e)} · Fenster`, t: `${this._n(e)} meldet nichts`, x: "Offene Fenster werden in diesem Raum gerade nicht erkannt." }));
+    const anlage = [["Kessel", o.boiler_sensor], ["Vorlauf", o.flow_sensor], ["Puffer oben", o.puffer_oben_sensor], ["Puffer Mitte", o.puffer_mitte_sensor], ["Puffer unten", o.puffer_unten_sensor], ...(o.anlage_fuehler || []).map((e) => [(o.anlage_rollen || {})[e] || "Fühler", e])].filter(([, e]) => e);
+    anlage.filter(([, e]) => schlecht(e)).forEach(([n, e]) => P.push({ k: "off|" + e, s: 2, ort: `Heizraum · ${n}`, t: `${this._n(e)} meldet keinen Wert`, x: "Ist der ESP online und der Fühler richtig eingesteckt?" }));
+    const v = (e) => e && !schlecht(e) ? parseFloat(h.states[e].state) : NaN, pm = v(o.puffer_mitte_sensor), pu = v(o.puffer_unten_sensor), po = v(o.puffer_oben_sensor);
+    if (!isNaN(pu) && !isNaN(pm) && pu > pm + 5) P.push({ k: "puffer_u", s: 1, ort: "Heizraum · Puffer unten", t: `Puffer unten wärmer als die Mitte (${F(pu)}° / ${F(pm)}°)`, x: "Sind die Fühler vertauscht? Unten sollte es am kühlsten sein." });
+    if (!isNaN(po) && !isNaN(pm) && pm > po + 5) P.push({ k: "puffer_o", s: 1, ort: "Heizraum · Puffer oben", t: `Puffer oben kühler als die Mitte (${F(po)}° / ${F(pm)}°)`, x: "Liegt der Fühler nur außen an oder ist er vertauscht?" });
+    Object.entries(d.raum_status || {}).forEach(([rid, r]) => { if (r.ventil != null && r.ventil >= 90 && r.ist != null && r.soll != null && r.ist < r.soll - 0.8) P.push({ k: "kalt|" + rid, s: 2, ort: r.name, t: `Wird nicht warm: ${F(r.ist)}° statt ${F(r.soll)}°`, x: "Ventil steht ganz auf. Vielleicht klemmt der Ventilstift, der Heizkörper braucht Entlüften oder es kommt zu wenig Wärme an." }); });
+    if (d.anlage?.taktet) P.push({ k: "takt", s: 2, ort: "Wärmeerzeuger", t: `Taktet: ${d.anlage.starts_stunde} Starts in der letzten Stunde`, x: "Zu viele kurze Starts kosten Strom und Lebensdauer. Heizkurve, Hysterese oder Mindestlaufzeit prüfen." });
+    if (d.holz?.status === "nachlegen") P.push({ k: "holz", s: 1, ort: "Holzkessel", t: "Holz nachlegen", x: d.holz.text || "" });
+    // Batterien der eigenen Geräte
+    const geraete = new Set([...th, ...fu, ...fe].map((e) => h.entities?.[e]?.device_id).filter(Boolean));
+    Object.values(h.entities || {}).filter((x) => geraete.has(x.device_id)).forEach((x) => {
+      const s = h.states[x.entity_id]; if (!s) return;
+      if (s.attributes.device_class === "battery" && x.entity_id.startsWith("sensor.")) { const b = parseFloat(s.state); if (!isNaN(b) && b <= 25) P.push({ k: "bat|" + x.entity_id, s: b <= 10 ? 2 : 1, ort: `${raumVon(th.concat(fu, fe).find((e) => h.entities?.[e]?.device_id === x.device_id))} · Batterie`, t: `${this._n(x.entity_id)}: ${Math.round(b)} %`, x: "Bald tauschen – danach kann ARES das Gerät nicht mehr nutzen." }); }
+      if (s.attributes.device_class === "battery" && x.entity_id.startsWith("binary_sensor.") && s.state === "on") P.push({ k: "bat|" + x.entity_id, s: 1, ort: "Batterie", t: `${this._n(x.entity_id)}: Batterie schwach`, x: "Bald tauschen." });
+    });
+    if (!d.aktiv) P.push({ k: "pause", s: 1, ort: "ARES", t: "Automatik ist pausiert", x: "ARES schaltet gerade nichts. Unter Einrichten → Räume kannst du sie wieder einschalten." });
+    const offen = P.filter((p) => !this._weg(p.k) && !(this._wegMem || {})[p.k]).sort((a, b) => b.s - a.s);
+    const wichtig = offen.filter((p) => p.s === 2).length, bald = offen.length - wichtig;
+    ok.push(`${th.filter((e) => !schlecht(e)).length} Thermostate erreichbar`, `${fu.filter((e) => !schlecht(e)).length} Temperaturfühler melden`, `${fe.filter((e) => !schlecht(e)).length} Fensterkontakte`);
+    if (anlage.length) ok.push(`${anlage.filter(([, e]) => !schlecht(e)).length} von ${anlage.length} Anlagen-Fühlern`);
+    if (this._regler().length) ok.push(`${this._regler().length} Heiztabellen aktiv`);
+    ok.push(d.aktiv ? "Automatik an" : "Automatik pausiert");
+    if (o.testmodus) ok.push("Testmodus läuft");
+    const farbe = (s) => s === 2 ? ["#e59a8c", "#6a3a2e"] : ["#f2c46a", "#5e4e24"];
+    box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:16px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+        <div><h1 style="font-size:32px">Läuft alles?</h1><div style="font-size:14px;color:${MU};margin-top:4px">ARES prüft Thermostate, Fühler und Kessel rund um die Uhr.</div></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          ${wichtig ? `<span style="background:#2a1a18;border:1px solid #6a3a2e;color:#e59a8c;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600">${wichtig} wichtig</span>` : ""}
+          ${bald ? `<span style="background:#2a2414;border:1px solid #5e4e24;color:#f2c46a;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600">${bald} bald</span>` : ""}
+          <span style="background:#18241b;border:1px solid #2e5a38;color:#9fe0a8;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600">${th.length + fu.length + fe.length + anlage.length - P.filter((p) => p.k.startsWith("off|")).length} in Ordnung</span></div></div>
+      ${offen.map((p) => `<div class="karte" style="border-color:${farbe(p.s)[1]};border-radius:16px;padding:16px 18px;flex-direction:row;gap:16px;align-items:center;flex-wrap:wrap">
+        <span style="width:12px;height:12px;border-radius:50%;background:${farbe(p.s)[0]};flex-shrink:0"></span>
+        <div style="flex:1;min-width:240px"><div style="font-size:12px;letter-spacing:1px;color:${farbe(p.s)[0]};font-weight:600;text-transform:uppercase">${esc(p.ort)}</div><div style="font-size:16px;font-weight:600;margin-top:3px">${esc(p.t)}</div><div style="font-size:13px;color:${MU};margin-top:3px">${esc(p.x)}</div></div>
+        <div style="display:flex;gap:8px"><button class="leise k" data-pweg="${esc(p.k)}" data-tage="7">Erinnern in 1 Woche</button><button class="leise k" data-pweg="${esc(p.k)}" data-tage="1">Erledigt</button></div></div>`).join("")}
+      ${offen.length ? "" : `<div class="karte" style="padding:18px 20px;flex-direction:row;gap:14px;align-items:center;border-color:#2e5a38;border-radius:16px"><span style="width:12px;height:12px;border-radius:50%;background:#9fe0a8"></span><div style="font-size:16px;font-weight:600">Alles läuft – gerade nichts zu tun.</div></div>`}
+      <div class="karte" style="padding:16px 18px;gap:10px;border-radius:16px"><div class="cap">Alles in Ordnung</div>
+        <div class="vier" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:13px;color:${HE}">${ok.map((t) => `<span style="background:${K2};border-radius:8px;padding:8px 10px">✓ ${esc(t)}</span>`).join("")}</div></div></div>`;
+    box.querySelectorAll("[data-pweg]").forEach((b) => b.onclick = () => { this._wegSetzen(b.dataset.pweg, +b.dataset.tage); this._seite(); });
+  }
+
+  /* ------------------------------------------------------------------ Strom: heizen, wenn Strom günstig ist */
+  _stromSeite(box) {
+    const d = this.d, o = d.optionen, h = this._h, preise = d.strom?.preise || [], jetzt = new Date().getHours();
+    const bekannt = preise.filter((p) => p != null), mx = bekannt.length ? Math.max(...bekannt) : 1, mn = bekannt.length ? Math.min(...bekannt) : 0;
+    const n = Math.max(1, Math.round(bekannt.length * 0.25)), sort = [...bekannt].sort((a, b) => a - b);
+    const art = (p) => p == null || bekannt.length < 6 ? "" : p <= sort[n - 1] ? "günstig" : p >= sort[sort.length - n] ? "teuer" : "";
+    const pv = h.states["sensor.ares_smart_home_energiefluss"];
+    const sensoren = Object.keys(h.states).filter((e) => { const a = h.states[e].attributes; return e.startsWith("sensor.") && (["raw_today", "today", "prices_today", "data", "prices"].some((k) => Array.isArray(a[k])) || /€|ct|EUR/.test(a.unit_of_measurement || "") && /kwh/i.test(a.unit_of_measurement || "")); });
+    const sp = o.strom_preis_sensor;
+    box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+        <div><h1 style="font-size:32px">Heizen, wenn Strom günstig ist</h1><div style="font-size:14px;color:${MU};margin-top:4px">Für Wärmepumpen und Strom-Heizungen: ARES schiebt Wärme in günstige Stunden – ohne dass es kalt wird.</div></div>
+        <label class="sw" style="font-size:16px;font-weight:600;gap:10px">An <input type="checkbox" data-opt="strom_an" ${o.strom_an ? "checked" : ""}></label></div>
+      ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
+      ${["holz", "puffer"].includes(o.waermeerzeuger || d.erzeuger) ? `<div class="box" style="color:${HE};font-size:14px">Du heizt mit Holz – das lohnt sich vor allem mit Wärmepumpe oder Heizstab. Ausprobieren geht trotzdem.</div>` : ""}
+      <div class="karte" style="padding:20px 22px;gap:12px;border-radius:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="cap">Heute: Strompreis</span><span style="font-size:12px;color:${MU2}"><span style="color:#9fe0a8">■</span> günstig – ARES heizt +${F(o.strom_plus ?? 0.5)}° · <span style="color:#e59a8c">■</span> teuer – ARES heizt −${F(o.strom_minus ?? 0.5)}°</span></div>
+        ${bekannt.length ? `<div style="display:flex;align-items:flex-end;gap:4px;height:180px">${preise.map((p, i) => `<div title="${i}:00 · ${p == null ? "?" : F(p, 3)}" style="flex:1;height:${p == null ? 2 : Math.max(4, (p - Math.min(0, mn)) / ((mx - Math.min(0, mn)) || 1) * 100)}%;border-radius:4px 4px 0 0;background:${art(p) === "günstig" ? "#9fe0a8" : art(p) === "teuer" ? "#e59a8c" : "#5a4e3c"};${i === jetzt ? `outline:2px solid ${TX}` : ""}"></div>`).join("")}</div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:${MU2}"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div>`
+          : `<div style="font-size:14px;color:${MU2}">${sp ? "Der gewählte Sensor liefert keine Stundenpreise für heute." : "Noch keine Preisquelle gewählt."}</div>`}</div>
+      <div class="drei" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+        <div class="karte" style="padding:16px 18px;border-radius:16px"><div style="font-size:12px;color:${MU}">Jetzt</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px;color:${art(preise[jetzt]) === "günstig" ? "#9fe0a8" : art(preise[jetzt]) === "teuer" ? "#e59a8c" : TX}">${art(preise[jetzt]) || (preise[jetzt] != null ? "normal" : "–")}</div><div style="font-size:13px;color:${HE}">${preise[jetzt] != null ? `${F(preise[jetzt], 3)} ${esc(h.states[sp]?.attributes.unit_of_measurement || "")}` : ""}</div></div>
+        <div class="karte" style="padding:16px 18px;border-radius:16px"><div style="font-size:12px;color:${MU}">Sonnenstrom gerade</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px;color:#f2c46a">${pv ? (pv.attributes.sonne_w < 1000 ? pv.attributes.sonne_w + " W" : F(pv.attributes.sonne_w / 1000) + " kW") : "–"}</div><div style="font-size:13px;color:${HE}">${pv ? esc(pv.attributes.text || "") : "Solar nicht eingerichtet"}</div></div>
+        <div class="karte" style="padding:16px 18px;border-radius:16px"><div style="font-size:12px;color:${MU}">Komfort</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px">nie unter Soll −${F(o.strom_minus ?? 0.5)}°</div><div style="font-size:13px;color:${HE}">einstellbar</div></div></div>
+      <div class="box" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:${HE}">
+        <label style="display:flex;align-items:center;gap:8px">Preisquelle ${this._selectFrei("alle", sp, 'data-sv="strom_preis_sensor" style="max-width:320px"', "wählen …").replace(/<option value="([^"]+)"/g, (m, e) => sensoren.includes(e) || e === sp ? m : `<option hidden value="${e}"`)}</label>
+        <label style="display:flex;align-items:center;gap:6px">Vorheizen höchstens <button class="x" style="width:36px;height:36px" data-sd="strom_plus|-0.5">−</button><b style="color:${TX}">+${F(o.strom_plus ?? 0.5)}°</b><button class="x" style="width:36px;height:36px" data-sd="strom_plus|0.5">+</button></label>
+        <label style="display:flex;align-items:center;gap:6px">Teure Stunden höchstens <button class="x" style="width:36px;height:36px" data-sd="strom_minus|-0.5">−</button><b style="color:${TX}">−${F(o.strom_minus ?? 0.5)}°</b><button class="x" style="width:36px;height:36px" data-sd="strom_minus|0.5">+</button></label>
+        <span style="font-size:12px;color:${MU2};flex-basis:100%">Geht mit Tibber, Nordpool, EPEX Spot, aWATTar und allen Sensoren, die die Stundenpreise von heute mitliefern.</span></div></div>`;
+    box.querySelectorAll("[data-opt]").forEach((c) => c.onchange = async () => { await this._speichern({ [c.dataset.opt]: c.checked }); await this._laden(); this._seite(); });
+    box.querySelectorAll("[data-sv]").forEach((c) => c.onchange = async () => { await this._speichern({ [c.dataset.sv]: c.value || null }); setTimeout(() => this._laden().then(() => this._seite()), 2000); this._seite(); });
+    box.querySelectorAll("[data-sd]").forEach((b) => b.onclick = async () => { const [k, dd] = b.dataset.sd.split("|"); const v = Math.max(0, Math.min(2, (o[k] ?? 0.5) + +dd)); await this._speichern({ [k]: v }); this._seite(); });
+  }
+
+  /* ------------------------------------------------------------------ Teilen */
+  _teilen(box) {
+    const h = this._h, regler = this._regler(), progs = [];
+    regler.forEach((e) => (h.states[e].attributes.heizplan?.programme || []).forEach((p) => progs.push({ e, p, raum: (h.states[e].attributes.friendly_name || e).replace(/^ARES /, "") })));
+    const wahl = progs[this.shIdx || 0];
+    const code = (p, name) => "ARES-PROG:" + btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, n: name || p.name, w: p.wann, u: p.uebrig, t: p.tage }))));
+    box.innerHTML = `<div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;width:1200px;max-width:100%">
+      <div class="karte" style="padding:28px 30px;gap:16px">
+        <h1 style="font-size:28px">Programme teilen</h1>
+        <p style="margin:-6px 0 0;font-size:14px;color:${MU};line-height:1.5">Gib ein Wochenprogramm als Vorlage weiter oder übernimm eines von jemand anderem. Raumnamen und Geräte werden nicht mitgeschickt – nur Zeiten und Temperaturen.</p>
+        ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
+        <div class="box" style="display:flex;flex-direction:column;gap:10px"><div class="cap">Mein Programm weitergeben</div>
+          ${progs.length ? `<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:${MU}">Programm<select data-shp>${progs.map((x, i) => `<option value="${i}" ${i === (this.shIdx || 0) ? "selected" : ""}>${esc(x.p.name)} (${esc(x.raum)})</option>`).join("")}</select></label>
+            <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:${MU}">Name für andere<input type="text" data-shn value="${esc(this.shName ?? wahl.p.name)}"></label>
+            <textarea readonly data-shcode style="background:${K3};color:${HE};border:1px solid ${LI};border-radius:8px;padding:10px;font-family:monospace;font-size:12px;height:70px;resize:none">${esc(code(wahl.p, this.shName))}</textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gold k" data-shcopy>Code kopieren</button><button class="leise k g" data-shforum>homeassistant-community.at öffnen</button></div>`
+            : `<div style="font-size:14px;color:${MU2}">Noch kein Programm da – erst bei einem Raum „ARES regelt“ einschalten.</div>`}</div></div>
+      <div class="karte" style="padding:28px 30px;gap:16px">
+        <h2 style="font-size:24px">Programm übernehmen</h2>
+        <div class="box" style="display:flex;flex-direction:column;gap:10px"><div class="cap">Code einfügen</div>
+          <textarea data-shin placeholder="ARES-PROG:…" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:8px;padding:10px;font-family:monospace;font-size:12px;height:90px;resize:vertical">${esc(this.shIn || "")}</textarea>
+          ${regler.length ? `<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:${MU}">Für welchen Raum?<select data-shz>${regler.map((e, i) => `<option value="${i}">${esc((h.states[e].attributes.friendly_name || e).replace(/^ARES /, ""))}</option>`).join("")}</select></label>
+            <button class="gold k" data-shimp style="align-self:flex-start">Als neues Programm übernehmen</button>` : `<div style="font-size:14px;color:${MU2}">Erst bei einem Raum „ARES regelt“ einschalten.</div>`}</div>
+        <div style="font-size:13px;color:${MU2};line-height:1.5">Das übernommene Programm kommt zusätzlich dazu und gilt erst „nur von Hand“. Du entscheidest in der Heiztabelle, wann es gelten soll.</div></div></div>`;
+    const q = (s) => box.querySelector(s);
+    if (q("[data-shp]")) q("[data-shp]").onchange = (e) => { this.shIdx = +e.target.value; this.shName = null; this._seite(); };
+    if (q("[data-shn]")) q("[data-shn]").oninput = (e) => { this.shName = e.target.value; q("[data-shcode]").value = code(wahl.p, this.shName); };
+    if (q("[data-shcopy]")) q("[data-shcopy]").onclick = async () => { const t = q("[data-shcode]"); try { await navigator.clipboard.writeText(t.value); this._msg = ["ok", "Code kopiert ✓"]; } catch (e) { t.select(); this._msg = ["ok", "Code markiert – jetzt mit Strg+C kopieren."]; } this._seite(); };
+    if (q("[data-shforum]")) q("[data-shforum]").onclick = () => window.open("https://homeassistant-community.at", "_blank", "noopener");
+    if (q("[data-shin]")) q("[data-shin]").oninput = (e) => { this.shIn = e.target.value; };
+    if (q("[data-shimp]")) q("[data-shimp]").onclick = async () => {
+      try {
+        const roh = (this.shIn || "").trim().replace(/^ARES-PROG:/, ""), x = JSON.parse(decodeURIComponent(escape(atob(roh))));
+        if (!x.t || typeof x.t !== "object") throw new Error("kein Programm");
+        const e = regler[+q("[data-shz]").value], plan = kopie(h.states[e].attributes.heizplan);
+        if (plan.programme.length >= 8) throw new Error("Dieser Raum hat schon 8 Programme");
+        plan.programme.push({ id: "p" + Date.now().toString(36), name: String(x.n || "Übernommen").slice(0, 30), wann: "manuell", uebrig: Number(x.u) || 17, tage: x.t });
+        await h.callService("ares_smart_home", "heizplan_setzen", { entity_id: e, plan });
+        this._msg = ["ok", `„${x.n}“ übernommen ✓ – du findest es in der Heiztabelle.`]; this.shIn = "";
+      } catch (err) { this._msg = ["err", "Der Code passt nicht: " + (err.message || err)]; }
+      this._seite();
     };
   }
 

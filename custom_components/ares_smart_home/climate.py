@@ -186,6 +186,11 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
                                {"entity_id": trv, "temperature": self._attr_target_temperature or 18})
 
     async def _dienst(self, domain: str, service: str, data: dict) -> bool:
+        if self.brain.testmodus:
+            # Testmodus: ARES rechnet mit, schaltet aber nichts – nur aufschreiben, was es getan hätte
+            self.brain.test_merken(self.rid, self.raum.get(CONF_ROOM_NAME, self.rid), domain, service, data,
+                                   getattr(self, "_letzter_grund", ""))
+            return True
         try:
             await self.hass.services.async_call(domain, service, data, blocking=True,
                                                 context=self.brain._ctx())
@@ -370,6 +375,8 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         po, pm = self._f(b.opt.get(CONF_PUFFER_OBEN)), self._f(b.opt.get(CONF_PUFFER_MITTE))
         quelle = R.waermequelle(b.erzeuger, o, kessel, vorlauf, po, pm)
         se, q_grund = R.soll_wirksam(soll, quelle, self.vorrang, o)
+        strom_v, self._strom = b.strom_versatz()
+        se = round(se + strom_v, 1)
         grenze = R.ventil_grenze(quelle, self.vorrang, o)
         if b.erzeuger in ("holz", "puffer"):
             self.schutz_an = R.schutz(kessel, float(o["schutz_ab"]), self.schutz_an)
@@ -404,6 +411,9 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             elif grenze < 100 and self.an:
                 grund += f" · Ventil max. {grenze} %"
 
+        if getattr(self, "_strom", "") in ("günstig", "teuer") and ventil is not None and not pause:
+            grund += " · Strom günstig – etwas vorheizen" if self._strom == "günstig" else " · Strom teuer – etwas weniger"
+        self._letzter_grund = grund
         await self._ext_temp(ist)
         if ventil is None:
             for trv in self.trvs:

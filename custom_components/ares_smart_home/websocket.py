@@ -29,6 +29,7 @@ def async_registrieren(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_optionen)
     websocket_api.async_register_command(hass, ws_entscheiden)
     websocket_api.async_register_command(hass, ws_neu_lernen)
+    websocket_api.async_register_command(hass, ws_finden)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "ares_smart_home/daten"})
@@ -61,6 +62,10 @@ def ws_daten(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         "protokoll": list(reversed(b.data.get("protokoll", [])[-150:])),
         "urlaub": b.urlaub, "anwesenheit": b.anwesenheit(),
         "regeln": _regeln(b),
+        "test": {k: v for k, v in (b.data.get("test") or {}).items() if k != "zuletzt"},
+        "bericht": b.data.get("letzter_bericht"),
+        "strom": {"preise": b.strom_preise(), "jetzt": b.strom_versatz()},
+        "holz_events": [e.get("ts") for e in b.data.get("holz", {}).get("events", [])[-60:]],
     })
 
 
@@ -140,3 +145,18 @@ async def ws_neu_lernen(hass: HomeAssistant, connection: websocket_api.ActiveCon
         return
     await b.async_vergessen(msg["was"])
     connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "ares_smart_home/finden"})
+@websocket_api.async_response
+async def ws_finden(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Zuhause neu durchsuchen – nur Vorschlag, gespeichert wird erst, wenn der Mensch „Passt so“ sagt."""
+    from .erkennung import async_erkennen
+
+    erg = await async_erkennen(hass)
+    v = erg["vorschlag"]
+    connection.send_result(msg["id"], {
+        "rooms": v.get(CONF_ROOMS, []), "lights": v.get("lights", []), "persons": v.get("persons", []),
+        "outdoor_sensor": v.get("outdoor_sensor"), "boiler_sensor": v.get("boiler_sensor"), "flow_sensor": v.get("flow_sensor"),
+    })
