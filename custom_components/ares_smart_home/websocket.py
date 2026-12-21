@@ -58,7 +58,27 @@ def ws_daten(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         "verlauf": list(reversed(v.verlauf[-50:])), "abgelehnt": abgelehnt,
         "wissen": wissen, "raum_status": b.raum_status, "holz": b.holz_status, "anlage": b.erzeuger_status,
         "gelernt": b.gelernt(),
+        "protokoll": list(reversed(b.data.get("protokoll", [])[-150:])),
+        "urlaub": b.urlaub, "anwesenheit": b.anwesenheit(),
+        "regeln": _regeln(b),
     })
+
+
+def _regeln(b) -> list[dict]:
+    """Freigegebene Licht- und Vorheiz-Regeln, lesbar für die Seite."""
+    from .engine import licht
+
+    rg, out = b.data.get("regeln", {}), []
+    for p, ls in rg.get("ankunft", {}).items():
+        for li in ls:
+            out.append({"art": "ankunft", "schluessel": f"{p}|{li}", "licht": li, "person": p})
+    for k, m in rg.get("zeit", {}).items():
+        li, art = k.split("|")
+        out.append({"art": "zeit", "schluessel": k, "licht": li, "wann": art, "uhrzeit": licht.hhmm(m)})
+    for k, v in rg.get("vorheizen", {}).items():
+        rid, art = k.split("|")
+        out.append({"art": "vorheizen", "schluessel": k, "raum": rid, "wann": art, "uhrzeit": licht.hhmm(v["minute"]), "ziel": v.get("ziel")})
+    return out
 
 
 @websocket_api.require_admin
