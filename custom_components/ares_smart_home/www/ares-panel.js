@@ -517,10 +517,11 @@ class AresPanel extends HTMLElement {
   }
   _sLicht(box) {
     const o = this.entwurf, h = this._h, { lichter, andere, bereich } = this._lichtKandidaten();
-    if (!this._lWahl) this._lWahl = new Set(o.lights || []);
+    const bm = (e) => ["browser_mod"].includes(h.entities?.[e]?.platform) || !h.states[e];
+    if (!this._lWahl) { this._lWahl = new Set((o.lights || []).filter((e) => !bm(e))); if (this._lWahl.size !== (o.lights || []).length) this._geaendert = true; }
     if (!this._pWahl) this._pWahl = new Set(o.persons || []);
     const wahl = this._lWahl, such = (this._lSuch || "").toLowerCase();
-    const liste = [...lichter, ...(this._lAndere ? andere : []), ...[...wahl].filter((e) => !lichter.includes(e) && !andere.includes(e) && h.states[e])]
+    const liste = [...new Set([...lichter, ...(this._lAndere ? andere : []), ...[...wahl].filter((e) => !lichter.includes(e) && h.states[e])])]
       .filter((e) => !such || (this._n(e) + " " + e + " " + bereich(e)).toLowerCase().includes(such));
     const gruppen = {}; liste.forEach((e) => (gruppen[bereich(e)] = gruppen[bereich(e)] || []).push(e));
     const namen = Object.keys(gruppen).sort((a, b) => a === "Ohne Raum" ? 1 : b === "Ohne Raum" ? -1 : a.localeCompare(b, "de"));
