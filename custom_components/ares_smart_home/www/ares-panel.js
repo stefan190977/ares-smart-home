@@ -573,7 +573,8 @@ class AresPanel extends HTMLElement {
     const raus = (e) => { const en = h.entities?.[e]; return en && (["browser_mod", "mobile_app", "ares_smart_home"].includes(en.platform) || en.hidden || en.disabled_by); };
     Object.keys(h.states).filter((e) => e.startsWith("sensor.") && !raus(e)).forEach((e) => {
       const a = h.states[e].attributes, t = (e + " " + (a.friendly_name || "")).toLowerCase(), u = a.unit_of_measurement || "", dc = a.device_class;
-      if (/forecast|prognose|gesch(ä|ae)tzt|estimat|vorhersage|predict/.test(t)) return;
+      if (/forecast|prognose|gesch(ä|ae)tzt|estimat|vorhersage|predict|auslastung|usage|memory|arbeitsspeicher|speicherplatz|disk|cpu|\bram\b/.test(t)) return;
+      if (["unavailable", "unknown"].includes(h.states[e].state)) return;
       const watt = dc === "power" || ["W", "kW"].includes(u), kwh = dc === "energy" || ["kWh", "Wh"].includes(u), proz = u === "%" || dc === "battery";
       const pv = /\bpv\b|_pv|pv_|solar|photovolt|panel|modul|mppt|balkonkraft|string/.test(t), wr = /wechselrichter|inverter|\bwr\b|_wr_|wr_|dtu|hoymiles|opendtu|ahoy|growatt|noah|deye|fronius|sma_|huawei|ecoflow|anker|zendure/.test(t);
       const netz = /netz|grid|bezug|einspeis|smart.?meter|stromz(ä|ae)hler|zaehler|3em|hausanschluss|import|export/.test(t), akku = /akku|batter|speicher|noah|powerstation|\bsoc\b|_soc|soc_|ladestand/.test(t);
@@ -586,7 +587,7 @@ class AresPanel extends HTMLElement {
       } else if (kwh && /heute|today|daily|tages|_day\b|yield_day/.test(t)) {
         if (/einspeis|export|feed|zur(ü|ue)ck/.test(t)) R.einspeisung_heute.push(e);
         else if (pv || wr) R.wechselrichter_heute.push(e);
-      } else if (proz && akku && !/temp|gesundheit|health|soh/.test(t)) R.akku_soc.push(e);
+      } else if (proz && (dc === "battery" || /\bsoc\b|_soc|soc_|ladestand|state_of_charge/.test(t)) && akku && !/temp|gesundheit|health|soh/.test(t)) R.akku_soc.push(e);
     });
     // Gesamtwerte nach vorne (z. B. „PV gesamt“, „total“)
     Object.values(R).forEach((l) => l.sort((a, b) => (/gesamt|total|summe|ac\b/.test(b) ? 1 : 0) - (/gesamt|total|summe|ac\b/.test(a) ? 1 : 0)));
@@ -599,7 +600,8 @@ class AresPanel extends HTMLElement {
       const hatSchon = ROLLEN.some(([k]) => liste(o[k]).length);
       ROLLEN.forEach(([k]) => {
         // schon eingestellt → so lassen; sonst ARES-Vorschlag: Ladestand alle Akkus, sonst je Rolle der beste Treffer
-        this._solWahl[k] = new Set(hatSchon ? liste(o[k]) : k === "akku_soc" ? R[k].filter((e) => !/gesamt|total/.test(e)) : R[k].slice(0, 1));
+        const ges = R[k].filter((e) => /gesamt|total|summe/.test(e));
+        this._solWahl[k] = new Set(hatSchon ? liste(o[k]) : k === "akku_soc" ? (ges.length ? ges.slice(0, 1) : R[k]) : R[k].slice(0, 1));
       });
     }
     const W = this._solWahl, gefunden = ROLLEN.reduce((n, [k]) => n + R[k].length, 0);
