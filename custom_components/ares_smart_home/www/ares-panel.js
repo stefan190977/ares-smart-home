@@ -11,7 +11,7 @@ const slug = (n) => String(n).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, 
 const farbe = (v) => isNaN(v) ? TX : v >= 45 ? "#ffb08a" : v >= 30 ? "#ffd39a" : v < 15 ? "#9cc4ff" : TX;
 
 const REITER = [["einrichten", "Einrichten"], ["heiztabelle", "Heiztabelle"], ["anlage", "Anlage"], ["gelernt", "Gelernt"],
-  ["uebersicht", "Übersicht"], ["licht", "Licht"], ["ereignisse", "Ereignisse"]];
+  ["uebersicht", "Übersicht"], ["solar", "Solar"], ["licht", "Licht"], ["ereignisse", "Ereignisse"]];
 const ARTEN = [
   { id: "holz", wert: "holz", name: "Holzvergaser + Puffer", kurz: "Holz", text: "Kessel, Puffer, Vorlauf. ARES erkennt „Puffer warm“ und sagt, wann nachgelegt werden muss.",
     rollen: ["Kessel", "Vorlauf", "Puffer oben", "Puffer Mitte", "Puffer unten", "Außen"] },
@@ -55,12 +55,16 @@ class AresPanel extends HTMLElement {
     if (erst) { this.attachShadow({ mode: "open" }); laden().then(() => this._seite()); this._laden().then(() => this.render()); this.render(); return; }
     const m = this.shadowRoot.querySelector("ha-menu-button"); if (m) m.hass = h;
     if (this._karte) this._karte.hass = h;
+    if (this.reiter === "solar" && this.d && !this._tippt && !this._sSetup) {
+      const f = h.states["sensor.ares_smart_home_energiefluss"]; const sig = f ? f.last_updated : "";
+      if (sig !== this._fsig) { this._fsig = sig; this._seite(); }
+    }
     if (this.reiter === "licht" && this.d && !this._tippt) {
       const sig = (this.d.optionen.lights || []).map((e) => h.states[e]?.state + (h.states[e]?.attributes.brightness ?? "")).join();
       if (sig !== this._lsig) { this._lsig = sig; this._seite(); }
     }
     const jetzt = Date.now();
-    if (jetzt - (this._zuletzt || 0) > 15000 && !this._tippt && ["anlage", "gelernt", "uebersicht", "licht", "ereignisse"].includes(this.reiter)) {
+    if (jetzt - (this._zuletzt || 0) > 15000 && !this._tippt && ["anlage", "gelernt", "uebersicht", "licht", "ereignisse"].includes(this.reiter) || (this.reiter === "solar" && !this._sSetup && this.d?.optionen && !this._tippt)) {
       this._zuletzt = jetzt; this._laden().then(() => { if (!this._tippt) this._seite(); });
     }
   }
@@ -131,7 +135,7 @@ class AresPanel extends HTMLElement {
     const m = r.querySelector("ha-menu-button"); m.hass = this._h; m.narrow = this._narrow;
     r.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => {
       this.reiter = b.dataset.r; history.replaceState(null, "", "#" + this.reiter); this._msg = null; this.render();
-      if (["anlage", "gelernt", "uebersicht", "licht", "ereignisse"].includes(this.reiter)) this._laden().then(() => this._seite());
+      if (["anlage", "gelernt", "uebersicht", "licht", "ereignisse", "solar"].includes(this.reiter)) this._laden().then(() => this._seite());
     });
     this._seite();
   }
@@ -160,6 +164,7 @@ class AresPanel extends HTMLElement {
     if (this.reiter === "gelernt") return this._gelernt(box);
     if (this.reiter === "uebersicht") return this._heute(box);
     if (this.reiter === "licht") return this._lichtSeite(box);
+    if (this.reiter === "solar") return this._solar(box);
     if (this.reiter === "ereignisse") return this._ereignisse(box);
     return this._einrichten(box);
   }
@@ -188,6 +193,9 @@ class AresPanel extends HTMLElement {
       if (art === "fenster") return e.startsWith("binary_sensor.") && ["window", "door", "opening", "garage_door"].includes(a.device_class);
       if (art === "klima") return e.startsWith("climate.");
       if (art === "laeuft") return /^(binary_sensor|switch|climate|water_heater)\./.test(e) || (e.startsWith("sensor.") && a.device_class === "power");
+      if (art === "power") return e.startsWith("sensor.") && (a.device_class === "power" || ["W", "kW"].includes(a.unit_of_measurement));
+      if (art === "battery") return e.startsWith("sensor.") && (a.device_class === "battery" || (a.unit_of_measurement === "%" && /akku|batter|soc/i.test(e + (a.friendly_name || ""))));
+      if (art === "energy") return e.startsWith("sensor.") && (a.device_class === "energy" || ["kWh", "Wh"].includes(a.unit_of_measurement));
       if (art === "tts") return e.startsWith("tts.");
       if (art === "player") return e.startsWith("media_player.");
       return true;
@@ -669,6 +677,82 @@ class AresPanel extends HTMLElement {
           <span style="flex:1;text-align:left">${f}</span><span style="min-width:28px;text-align:center;border-radius:999px;padding:3px 8px;font-size:13px;font-weight:700;background:#2a2530;color:${HE}">${n}</span></button>`; }).join("")}</div>
       <div class="karte" style="flex:1;padding:22px 26px;gap:0;min-width:0">${html || `<div class="leer">Noch keine Ereignisse.</div>`}</div></div>`;
     box.querySelectorAll("[data-ef]").forEach((b) => b.onclick = () => { this.eFilter = b.dataset.ef; this._seite(); });
+  }
+
+  /* ------------------------------------------------------------------ Solar */
+  _solar(box) {
+    const d = this.d, o = d.optionen, h = this._h, fl = h.states["sensor.ares_smart_home_energiefluss"];
+    const ROLLEN = [["pv_leistung", "Solarleistung", "power"], ["akku_soc", "Akku-Ladestand", "battery"], ["akku_laden", "Akku lädt", "power"], ["akku_entladen", "Akku entlädt", "power"],
+      ["wechselrichter_leistung", "Wechselrichter → Haus", "power"], ["netz_leistung", "Netz (+ Bezug / − Einspeisung)", "power"], ["wechselrichter_heute", "Erzeugt heute", "energy"], ["einspeisung_heute", "Eingespeist heute", "energy"]];
+    const liste = (v) => Array.isArray(v) ? v : v ? [v] : [];
+    if (!this._sRows) { this._sRows = []; ROLLEN.forEach(([k]) => liste(o[k]).forEach((e) => this._sRows.push({ k, e }))); }
+    const eingerichtet = !!fl, zeigeSetup = this._sSetup || !eingerichtet;
+    const kw = (w) => w == null || isNaN(w) ? "–" : Math.abs(w) < 1000 ? `${Math.round(w)} W` : `${F(w / 1000)} kW`;
+    let haupt = "";
+    if (eingerichtet) {
+      const w = fl.attributes, soc = w.akku_soc, akkuW = (w.laden_w || 0) - (w.entladen_w || 0), ein = (w.netz_w || 0) < -20;
+      const kreis = (bg, rand, icon, label, wert, farbe) => `<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:76px;height:76px;border-radius:50%;background:${bg};border:2px solid ${rand};display:flex;align-items:center;justify-content:center">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="${rand}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"></path></svg></div>
+        <span style="font-size:13px;color:${MU}">${label}</span><span style="font-family:'Space Grotesk';font-size:24px;font-weight:700;color:${farbe}">${wert}</span></div>`;
+      const tipps = [];
+      if (ein && -w.netz_w > 300) tipps.push(["Jetzt ist ein guter Zeitpunkt für Waschmaschine oder Geschirrspüler", `Gerade ${kw(-w.netz_w)} gehen ins Netz.`]);
+      if (soc != null && soc <= (o.akku_min_soc ?? 10) + 5) tipps.push(["Akku fast leer", "Größere Geräte lieber später einschalten, wenn wieder Sonne da ist."]);
+      if (w.netzbezug && soc != null && soc > (o.akku_min_soc ?? 10) + 10 && (w.entladen_w || 0) < 20) tipps.push(["Strom kommt aus dem Netz, obwohl der Akku Ladung hat", "Prüfe, ob der Akku entladen darf (z. B. Zeitplan oder Nulleinspeisung)."]);
+      if (!o.akku_kapazitaet && liste(o.akku_soc).length) tipps.push(["Akku-Größe fehlt", "Trage unten die Kapazität ein – dann rechnet ARES aus, wie lange der Akku reicht."]);
+      const heute = (k) => liste(o[k]).reduce((s, e) => { const v = parseFloat(h.states[e]?.state); return isNaN(v) ? s : s + (h.states[e].attributes.unit_of_measurement === "Wh" ? v / 1000 : v); }, 0);
+      const erzeugt = liste(o.wechselrichter_heute).length ? heute("wechselrichter_heute") : null, eing = liste(o.einspeisung_heute).length ? heute("einspeisung_heute") : null;
+      const selbst = erzeugt ? Math.round(Math.max(0, erzeugt - (eing || 0)) / erzeugt * 100) : null;
+      const kachel = (l, v, sub, c = TX) => `<div class="karte" style="padding:16px 18px;border-radius:16px"><div style="font-size:12px;color:${MU}">${l}</div><div style="font-family:'Space Grotesk';font-size:28px;font-weight:700;margin-top:4px;color:${c}">${v}</div><div style="font-size:13px;color:${HE}">${sub}</div></div>`;
+      haupt = `
+      <div class="zwei" style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px">
+        <div class="karte" style="padding:22px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:center;justify-items:center;border-radius:18px">
+          ${kreis("#2a2414", "#f2c46a", "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4", "Sonne", kw(w.sonne_w), "#f2c46a")}
+          <div style="font-size:24px;color:#5a4e3c">→</div>
+          ${kreis(K3, G, "M3 11l9-7 9 7M5 10v10h14V10", "Haus", kw(w.haus_w), TX)}
+          ${soc != null || w.laden_w || w.entladen_w ? kreis("#18241b", "#9fe0a8", "M7 6h10v14H7zM10 3h4v3h-4M12 10l-2 4h4l-2 4", `Akku${soc != null ? ` ${soc} %` : ""}`, (akkuW > 0 ? "+" : akkuW < 0 ? "−" : "") + kw(Math.abs(akkuW)), "#9fe0a8") : "<div></div>"}
+          <div style="font-size:13px;color:${MU2};text-align:center;line-height:1.4">${esc(w.text || "")}</div>
+          ${kreis("#14202a", "#9cc4ff", "M12 2l-5 20M12 2l5 20M8 9h8M7 14h10", "Netz", ((w.netz_w || 0) < 0 ? "−" : "") + kw(Math.abs(w.netz_w || 0)), "#9cc4ff")}</div>
+        <div class="karte" style="padding:20px 22px;gap:10px;border-radius:18px"><div class="cap">ARES empfiehlt</div>
+          ${tipps.length ? tipps.map(([t, s]) => `<div style="background:${K2};border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px"><div style="font-size:15px;font-weight:600">${esc(t)}</div><div style="font-size:13px;color:${MU}">${esc(s)}</div></div>`).join("")
+            : `<div style="background:${K2};border-radius:12px;padding:12px 14px;font-size:14px;color:${HE}">Gerade nichts zu tun – alles läuft.</div>`}</div></div>
+      <div class="vier" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">
+        ${kachel("Heute erzeugt", erzeugt != null ? `${F(erzeugt)} kWh` : "–", erzeugt != null ? "" : "Sensor „Erzeugt heute“ fehlt", "#f2c46a")}
+        ${kachel("Selbst verbraucht", selbst != null ? `${selbst} %` : "–", selbst != null ? "Rest ins Netz" : "braucht „Eingespeist heute“")}
+        ${kachel("Gespart heute", w.ersparnis_heute != null ? `${F(w.ersparnis_heute, 2)} €` : "–", `bei ${F(o.strompreis ?? 0.32, 2)} €/kWh`, "#9fe0a8")}
+        ${kachel("Akku reicht", w.akku_nutzbar_kwh > 0.05 ? esc(w.akku_reichweite_text) : "–", w.akku_nutzbar_kwh > 0.05 ? `bei ca. ${kw(w.akku_reichweite_bei_w)}` : o.akku_kapazitaet ? "Akku leer" : "Akku-Größe eintragen")}</div>`;
+    }
+    const setup = `<div class="karte" style="padding:22px 26px;gap:12px;border-radius:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="cap">${eingerichtet ? "Sensoren" : "Solar einrichten"}</span><span style="font-size:12px;color:${MU2}">Geht mit Wechselrichter, Akku, Balkonkraftwerk, Smart Meter · mehrere pro Art möglich</span></div>
+      <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${this._sRows.map((r, i) => `<div style="display:flex;align-items:center;gap:6px">
+        <select class="rolle" data-srolle="${i}" style="width:190px">${ROLLEN.map(([k, n]) => `<option value="${k}" ${k === r.k ? "selected" : ""}>${n}</option>`).join("")}</select>
+        ${this._selectFrei(ROLLEN.find((x) => x[0] === r.k)[2], r.e, `data-se="${i}" style="flex:1;min-width:0"`, "Sensor wählen …")}
+        <button class="x" data-sxx="${i}" aria-label="entfernen">×</button></div>`).join("")}</div>
+      <button class="add" data-sneu>+ Sensor hinzufügen</button>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:${HE}">
+        <label style="display:flex;align-items:center;gap:8px">Akku-Größe <input type="text" inputmode="decimal" data-sz="akku_kapazitaet" value="${esc(o.akku_kapazitaet ?? "")}" style="width:80px"> kWh</label>
+        <label style="display:flex;align-items:center;gap:8px">Strompreis <input type="text" inputmode="decimal" data-sz="strompreis" value="${esc(o.strompreis ?? 0.32)}" style="width:80px"> €/kWh</label>
+        <button class="gold k" data-ssave style="margin-left:auto">Speichern</button></div></div>`;
+    box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+        <div><h1 style="font-size:32px">Solar</h1><div style="font-size:14px;color:${MU};margin-top:4px">Was die Sonne bringt, wohin der Strom geht – und was ARES daraus macht.</div></div>
+        ${eingerichtet && (fl.attributes.netz_w || 0) < -20 ? `<span style="background:#18241b;border:1px solid #2e5a38;color:#9fe0a8;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600">Gerade Überschuss: ${kw(-fl.attributes.netz_w)}</span>` : ""}
+        ${eingerichtet ? `<button class="leise k g" data-ssetup>${zeigeSetup ? "Sensoren ausblenden" : "Sensoren ändern"}</button>` : ""}</div>
+      ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
+      ${!eingerichtet ? `<div class="box" style="color:${HE};font-size:15px;line-height:1.5">Noch kein Solar eingerichtet. Wähle unten mindestens die Solarleistung oder den Netz-Zähler – mehr Sensoren machen die Anzeige genauer.</div>` : ""}
+      ${haupt}${zeigeSetup ? setup : ""}</div>`;
+    const q = (s) => box.querySelector(s), sync = () => box.querySelectorAll("[data-se]").forEach((s) => { this._sRows[+s.dataset.se].e = s.value; });
+    if (q("[data-ssetup]")) q("[data-ssetup]").onclick = () => { this._sSetup = !zeigeSetup; this._seite(); };
+    box.querySelectorAll("[data-srolle]").forEach((s) => s.onchange = () => { sync(); this._sRows[+s.dataset.srolle].k = s.value; this._seite(); });
+    box.querySelectorAll("[data-sxx]").forEach((b) => b.onclick = () => { sync(); this._sRows.splice(+b.dataset.sxx, 1); this._seite(); });
+    if (q("[data-sneu]")) q("[data-sneu]").onclick = () => { sync(); this._sRows.push({ k: this._sRows.length ? "akku_soc" : "pv_leistung", e: "" }); this._seite(); };
+    box.querySelectorAll("input,select").forEach((el) => { el.addEventListener("focus", () => this._tippt = true); el.addEventListener("blur", () => this._tippt = false); });
+    if (q("[data-ssave]")) q("[data-ssave]").onclick = async () => {
+      sync();
+      const teil = {}; ROLLEN.forEach(([k]) => teil[k] = [...new Set(this._sRows.filter((r) => r.k === k && r.e).map((r) => r.e))]);
+      box.querySelectorAll("[data-sz]").forEach((i) => { const v = parseFloat(String(i.value).replace(",", ".")); teil[i.dataset.sz] = isNaN(v) ? null : v; });
+      if (await this._speichern(teil)) { this._msg = ["ok", "Gespeichert ✓ – ARES rechnet ab jetzt mit diesen Sensoren."]; this._sSetup = false; }
+      this._sRows = null; setTimeout(() => this._seite(), 1500); this._seite();
+    };
   }
 
   /* ------------------------------------------------------------------ Seite 4: Gelernt */
