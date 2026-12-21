@@ -573,6 +573,7 @@ class AresPanel extends HTMLElement {
     const raus = (e) => { const en = h.entities?.[e]; return en && (["browser_mod", "mobile_app", "ares_smart_home"].includes(en.platform) || en.hidden || en.disabled_by); };
     Object.keys(h.states).filter((e) => e.startsWith("sensor.") && !raus(e)).forEach((e) => {
       const a = h.states[e].attributes, t = (e + " " + (a.friendly_name || "")).toLowerCase(), u = a.unit_of_measurement || "", dc = a.device_class;
+      if (/forecast|prognose|gesch(ä|ae)tzt|estimat|vorhersage|predict/.test(t)) return;
       const watt = dc === "power" || ["W", "kW"].includes(u), kwh = dc === "energy" || ["kWh", "Wh"].includes(u), proz = u === "%" || dc === "battery";
       const pv = /\bpv\b|_pv|pv_|solar|photovolt|panel|modul|mppt|balkonkraft|string/.test(t), wr = /wechselrichter|inverter|\bwr\b|_wr_|wr_|dtu|hoymiles|opendtu|ahoy|growatt|noah|deye|fronius|sma_|huawei|ecoflow|anker|zendure/.test(t);
       const netz = /netz|grid|bezug|einspeis|smart.?meter|stromz(ä|ae)hler|zaehler|3em|hausanschluss|import|export/.test(t), akku = /akku|batter|speicher|noah|powerstation|\bsoc\b|_soc|soc_|ladestand/.test(t);
