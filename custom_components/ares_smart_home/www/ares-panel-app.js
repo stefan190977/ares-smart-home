@@ -591,7 +591,7 @@ class AresPanel extends HTMLElement {
       } else if (kwh && /heute|today|daily|tages|_day\b|yield_day/.test(t)) {
         if (/einspeis|export|feed|zur(ü|ue)ck/.test(t)) R.einspeisung_heute.push(e);
         else if (pv || wr) R.wechselrichter_heute.push(e);
-      } else if (proz && (dc === "battery" || /\bsoc\b|_soc|soc_|ladestand|state_of_charge/.test(t)) && akku && !/temp|gesundheit|health|soh/.test(t)) R.akku_soc.push(e);
+      } else if (proz && /\bsoc\b|_soc|soc_|ladestand|state_of_charge|akku|speicher|noah|powerstation|hausbatterie|stromspeicher/.test(t) && !/temp|gesundheit|health|soh/.test(t)) R.akku_soc.push(e);
     });
     // Gesamtwerte nach vorne (z. B. „PV gesamt“, „total“)
     Object.values(R).forEach((l) => l.sort((a, b) => (/gesamt|total|summe|ac\b/.test(b) ? 1 : 0) - (/gesamt|total|summe|ac\b/.test(a) ? 1 : 0)));
