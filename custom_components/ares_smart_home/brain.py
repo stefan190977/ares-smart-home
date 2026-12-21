@@ -253,6 +253,89 @@ class AresBrain:
             self._eigene = set(list(self._eigene)[-200:])
         return c
 
+    # ------------------------------------------------------------------ Batterien
+    def batterien(self) -> list[dict]:
+        """Alle Batterien im Haus (oder nur die der ARES-Geräte), schlechteste zuerst."""
+        from homeassistant.helpers import entity_registry as er
+
+        from .engine import batterie
+
+        warnen, kritisch = float(self.opt.get("batterie_warnen", 25)), float(self.opt.get("batterie_kritisch", 10))
+        reg = er.async_get(self.hass)
+        eigene_geraete = None
+        if not self.opt.get("batterie_alle", True):
+            eigene_geraete = set()
+            for r in self.rooms:
+                for k in (CONF_CLIMATE, CONF_TEMP, CONF_WINDOW):
+                    e = reg.async_get(r.get(k) or "")
+                    if e and e.device_id:
+                        eigene_geraete.add(e.device_id)
+        ausschluss = set(self.opt.get("akku_soc") or []) | set(self.opt.get("batterie_ignorieren") or [])
+        out = []
+        for st in self.hass.states.async_all(("sensor", "binary_sensor")):
+            if st.attributes.get("device_class") != "battery" or st.entity_id in ausschluss:
+                continue
+            e = reg.async_get(st.entity_id)
+            if e and (e.platform in batterie.PLATTFORM_WEG or e.disabled_by or e.hidden_by):
+                continue
+            if batterie.KEIN_GERAET.search(f"{st.entity_id} {st.name}"):
+                continue
+            if eigene_geraete is not None and (not e or e.device_id not in eigene_geraete):
+                continue
+            wert, schwach = None, False
+            if st.entity_id.startswith("binary_sensor."):
+                if st.state not in ("on", "off"):
+                    continue
+                schwach = st.state == "on"
+            else:
+                try:
+                    wert = float(st.state)
+                except ValueError:
+                    continue
+                if wert <= 0:
+                    continue  # 0 % meldet meist „weiß nicht“
+            out.append({"entity": st.entity_id, "name": st.name, "wert": wert, "schwach": schwach,
+                        "stufe": batterie.stufe(wert, schwach, warnen, kritisch)})
+        out.sort(key=lambda x: (-x["stufe"], x["wert"] if x["wert"] is not None else 101))
+        return out
+
+    def _batterien_pruefen(self) -> None:
+        """Einmal pro Stunde: schlechter gewordene Batterien melden (nicht in der Ruhezeit)."""
+        from .engine import batterie
+
+        jetzt = dt_util.utcnow().timestamp()
+        if jetzt - getattr(self, "_bat_zuletzt", 0) < 3600 or not self.opt.get("batterie_melden", True):
+            return
+        if self._ruhezeit():
+            return
+        self._bat_zuletzt = jetzt
+        liste = self.batterien()
+        stand = {b["entity"]: b["stufe"] for b in liste}
+        alt = self.data.setdefault("batterie_gemeldet", {})
+        neu = batterie.neu_zu_melden(alt, stand)
+        # wieder gut → vergessen, damit beim nächsten Mal wieder gemeldet wird
+        for e in list(alt):
+            if stand.get(e, 0) == 0:
+                alt.pop(e)
+        if not neu:
+            return
+        for e in neu:
+            alt[e] = stand[e]
+        zeilen = []
+        for b in liste:
+            if b["entity"] in neu:
+                zeilen.append(f"{b['name']}: " + ("schwach" if b["schwach"] else f"{b['wert']:.0f} %"))
+        titel = "ARES: battery low" if self.en else "ARES: Batterie schwach"
+        text = "\n".join(zeilen)
+        self._log("batterie", titel, ", ".join(zeilen))
+        ziel = self.opt.get("benachrichtigung")
+        if ziel:
+            self.hass.async_create_task(self.hass.services.async_call("notify", ziel, {"title": titel, "message": text}))
+        else:
+            self.hass.async_create_task(self.hass.services.async_call(
+                "persistent_notification", "create", {"title": titel, "message": text, "notification_id": "ares_batterie"}))
+        self._save_pending = True
+
     # ------------------------------------------------------------------ Strompreis
     def strom_preise(self) -> list[float | None]:
         from .engine import strom
@@ -496,6 +579,10 @@ class AresBrain:
     @callback
     def _zyklus(self, *_: Any) -> None:
         now = dt_util.utcnow().timestamp()
+        try:
+            self._batterien_pruefen()
+        except Exception as err:  # noqa: BLE001 - Batterien dürfen die Regelung nie stören
+            _LOGGER.debug("Batterien: %s", err)
         aussen = self._f(self.opt.get(CONF_OUTDOOR))
         vorlauf = self._f(self.opt.get(CONF_FLOW))
         for r in self.rooms:

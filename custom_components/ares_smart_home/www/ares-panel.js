@@ -427,7 +427,7 @@ class AresPanel extends HTMLElement {
 
   /* Schritt 4: Benachrichtigungen */
   _s4(box) {
-    const o = this.entwurf, sw = (k, n, text) => `<label class="sw"><span>${n}${text ? `<br><span style="font-size:12px;color:${MU2}">${text}</span>` : ""}</span><input type="checkbox" data-sw="${k}" ${(o[k] ?? k === "wochenbericht") ? "checked" : ""}></label>`;
+    const o = this.entwurf, sw = (k, n, text) => `<label class="sw"><span>${n}${text ? `<br><span style="font-size:12px;color:${MU2}">${text}</span>` : ""}</span><input type="checkbox" data-sw="${k}" ${(o[k] ?? (k === "wochenbericht" || k === "batterie_melden")) ? "checked" : ""}></label>`;
     box.innerHTML = `<div class="karte" style="width:880px;max-width:100%;padding:30px 44px;gap:16px">${this._kopf(4)}
       <h1 style="font-size:32px">Wie soll ARES Bescheid sagen?</h1>
       <p style="margin:-8px 0 0;font-size:15px;color:${HE};line-height:1.5">ARES meldet sich nur, wenn es etwas gelernt hat oder der Holzkessel Holz braucht. In der Ruhezeit bleibt es still.</p>
@@ -438,7 +438,10 @@ class AresPanel extends HTMLElement {
         <div class="box" style="display:flex;flex-direction:column;gap:4px"><span class="cap">Wann</span>
           ${sw("ansage_vorschlag", "Neuer Vorschlag", "„ARES hat etwas gelernt …“")}
           ${sw("ansage_holz", "Holz nachlegen", "nur bei Holzkessel")}
-          ${sw("wochenbericht", "Wochenbericht", "einmal pro Woche eine kurze Zusammenfassung")}</div></div>
+          ${sw("wochenbericht", "Wochenbericht", "einmal pro Woche eine kurze Zusammenfassung")}
+          ${sw("batterie_melden", "Batterie schwach", `ab ${o.batterie_warnen ?? 25} % – einstellbar unter „Läuft alles?“`)}</div></div>
+      <div class="box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="cap" style="margin-right:auto">Nachricht ans Handy</span>
+        <select data-v="benachrichtigung" style="min-width:260px"><option value="">nur in Home Assistant</option>${(this.d.benachrichtigungen || []).filter((x) => !["notify", "send_message", "persistent_notification"].includes(x)).map((x) => `<option value="${x}" ${x === o.benachrichtigung ? "selected" : ""}>${esc(x.replace(/^mobile_app_/, "Handy: ").replace(/^alexa_media_/, "Alexa: ").replace(/_/g, " "))}</option>`).join("")}</select></div>
       <div class="box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="cap" style="margin-right:auto">Ruhezeit</span>
         <span style="font-size:14px;color:${HE}">von</span><input type="time" data-v="ruhe_von" value="${esc(String(o.ruhe_von || "22:00").slice(0, 5))}">
         <span style="font-size:14px;color:${HE}">bis</span><input type="time" data-v="ruhe_bis" value="${esc(String(o.ruhe_bis || "07:00").slice(0, 5))}"></div>
@@ -449,8 +452,8 @@ class AresPanel extends HTMLElement {
     box.querySelector("[data-experte]").onclick = () => { history.pushState(null, "", "/config/integrations/integration/ares_smart_home"); window.dispatchEvent(new CustomEvent("location-changed")); };
     this._schrittEvents(box, async () => {
       if (!this._geaendert) return true;
-      const teil = {}; ["tts_entity", "media_player", "ruhe_von", "ruhe_bis"].forEach((k) => teil[k] = o[k] || null);
-      ["ansage_vorschlag", "ansage_holz", "wochenbericht"].forEach((k) => teil[k] = !!(o[k] ?? k === "wochenbericht"));
+      const teil = {}; ["tts_entity", "media_player", "ruhe_von", "ruhe_bis", "benachrichtigung"].forEach((k) => teil[k] = o[k] || null);
+      ["ansage_vorschlag", "ansage_holz", "wochenbericht", "batterie_melden"].forEach((k) => teil[k] = !!(o[k] ?? (k === "wochenbericht" || k === "batterie_melden")));
       return this._speichern(teil);
     });
   }
@@ -661,9 +664,9 @@ class AresPanel extends HTMLElement {
     const alle = this.d.protokoll || [];
     const ART = { heizung: ["Heizung", "temp", "#ffb08a"], komfort: ["Heizung", "temp", "#ffb08a"], schutz: ["Heizung", "temp", "#ffb08a"], fenster: ["Fenster", "x", "#9cc4ff"],
       licht: ["Licht", "licht", "#f2c46a"], holz: ["Holz", "holz", "#ffb08a"], anwesenheit: ["Anwesenheit", "ok", "#9fe0a8"], freigabe: ["Freigaben", "ok", G],
-      vorschlag: ["Freigaben", "zeit", G], ansage: ["Sonstiges", "zeit", MU], bericht: ["Sonstiges", "zeit", MU] };
+      vorschlag: ["Freigaben", "zeit", G], batterie: ["Batterien", "x", "#f2c46a"], ansage: ["Sonstiges", "zeit", MU], bericht: ["Sonstiges", "zeit", MU] };
     const gruppe = (e) => (ART[e.art] || ["Sonstiges"])[0];
-    const F_ = ["Alle", "Heizung", "Fenster", "Licht", "Holz", "Anwesenheit", "Freigaben", "Sonstiges"].filter((f) => f === "Alle" || alle.some((e) => gruppe(e) === f));
+    const F_ = ["Alle", "Heizung", "Fenster", "Licht", "Holz", "Anwesenheit", "Freigaben", "Batterien", "Sonstiges"].filter((f) => f === "Alle" || alle.some((e) => gruppe(e) === f));
     if (!F_.includes(this.eFilter)) this.eFilter = "Alle";
     const list = alle.filter((e) => this.eFilter === "Alle" || gruppe(e) === this.eFilter).slice(0, 80);
     const heute = new Date().toDateString(), gestern = new Date(Date.now() - 864e5).toDateString();
@@ -911,10 +914,7 @@ class AresPanel extends HTMLElement {
     const auff = [];
     if (d.bericht?.text && !off) auff.push(d.bericht.text);
     (d.gelernt || []).forEach((g) => auff.push(g.text));
-    const eig = new Set((o.rooms || []).flatMap((r) => [r.climate, ...(r.weitere_thermostate || []), r.temperature_sensor, ...(r.weitere_fuehler || []), r.window_sensor, ...(r.weitere_fenster || [])]).map((e) => this._h.entities?.[e]?.device_id).filter(Boolean));
-    Object.values(this._h.entities || {}).filter((x) => eig.has(x.device_id) && x.entity_id.startsWith("sensor.") && this._h.states[x.entity_id]?.attributes.device_class === "battery").forEach((x) => {
-      const v = parseFloat(this._h.states[x.entity_id].state); if (!isNaN(v) && v > 0 && v <= 25) auff.push(`${this._n(x.entity_id)}: Batterie ${Math.round(v)} % – bald tauschen.`);
-    });
+    (d.batterien || []).filter((b) => b.stufe > 0).slice(0, 3).forEach((b) => auff.push(`${b.name}: Batterie ${b.schwach ? "schwach" : Math.round(b.wert) + " %"} – bald tauschen.`));
     const kachel = (l, v, sub, c = HE) => `<div class="karte" style="padding:16px 18px;border-radius:16px"><div style="font-size:12px;color:${MU}">${l}</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px">${v}</div><div style="font-size:13px;color:${c}">${sub}</div></div>`;
     const bis = new Date(w.ende - 864e5);
     box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:18px">
@@ -960,13 +960,10 @@ class AresPanel extends HTMLElement {
     Object.entries(d.raum_status || {}).forEach(([rid, r]) => { if (r.ventil != null && r.ventil >= 90 && r.ist != null && r.soll != null && r.ist < r.soll - 0.8) P.push({ k: "kalt|" + rid, s: 2, ort: r.name, t: `Wird nicht warm: ${F(r.ist)}° statt ${F(r.soll)}°`, x: "Ventil steht ganz auf. Vielleicht klemmt der Ventilstift, der Heizkörper braucht Entlüften oder es kommt zu wenig Wärme an." }); });
     if (d.anlage?.taktet) P.push({ k: "takt", s: 2, ort: "Wärmeerzeuger", t: `Taktet: ${d.anlage.starts_stunde} Starts in der letzten Stunde`, x: "Zu viele kurze Starts kosten Strom und Lebensdauer. Heizkurve, Hysterese oder Mindestlaufzeit prüfen." });
     if (d.holz?.status === "nachlegen") P.push({ k: "holz", s: 1, ort: "Holzkessel", t: "Holz nachlegen", x: d.holz.text || "" });
-    // Batterien der eigenen Geräte
-    const geraete = new Set([...th, ...fu, ...fe].map((e) => h.entities?.[e]?.device_id).filter(Boolean));
-    Object.values(h.entities || {}).filter((x) => geraete.has(x.device_id)).forEach((x) => {
-      const s = h.states[x.entity_id]; if (!s) return;
-      if (s.attributes.device_class === "battery" && x.entity_id.startsWith("sensor.")) { const b = parseFloat(s.state); if (!isNaN(b) && b > 0 && b <= 25) P.push({ k: "bat|" + x.entity_id, s: b <= 10 ? 2 : 1, ort: `${raumVon(th.concat(fu, fe).find((e) => h.entities?.[e]?.device_id === x.device_id))} · Batterie`, t: `${this._n(x.entity_id)}: ${Math.round(b)} %`, x: "Bald tauschen – danach kann ARES das Gerät nicht mehr nutzen." }); }
-      if (s.attributes.device_class === "battery" && x.entity_id.startsWith("binary_sensor.") && s.state === "on") P.push({ k: "bat|" + x.entity_id, s: 1, ort: "Batterie", t: `${this._n(x.entity_id)}: Batterie schwach`, x: "Bald tauschen." });
-    });
+    // Batterien im ganzen Haus (Grenzen einstellbar)
+    const bats = d.batterien || [];
+    bats.filter((b) => b.stufe > 0).forEach((b) => P.push({ k: "bat|" + b.entity, s: b.stufe, ort: `${raumVon(b.entity) || "Batterie"} · Batterie`,
+      t: `${b.name}: ${b.schwach ? "schwach" : Math.round(b.wert) + " %"}`, x: b.stufe === 2 ? "Bitte bald tauschen – sonst fällt das Gerät aus." : "Bald tauschen." }));
     if (!d.aktiv) P.push({ k: "pause", s: 1, ort: "ARES", t: "Automatik ist pausiert", x: "ARES schaltet gerade nichts. Unter Einrichten → Räume kannst du sie wieder einschalten." });
     const offen = P.filter((p) => !this._weg(p.k) && !(this._wegMem || {})[p.k]).sort((a, b) => b.s - a.s);
     const wichtig = offen.filter((p) => p.s === 2).length, bald = offen.length - wichtig;
@@ -988,9 +985,30 @@ class AresPanel extends HTMLElement {
         <div style="flex:1;min-width:240px"><div style="font-size:12px;letter-spacing:1px;color:${farbe(p.s)[0]};font-weight:600;text-transform:uppercase">${esc(p.ort)}</div><div style="font-size:16px;font-weight:600;margin-top:3px">${esc(p.t)}</div><div style="font-size:13px;color:${MU};margin-top:3px">${esc(p.x)}</div></div>
         <div style="display:flex;gap:8px"><button class="leise k" data-pweg="${esc(p.k)}" data-tage="7">Erinnern in 1 Woche</button><button class="leise k" data-pweg="${esc(p.k)}" data-tage="1">Erledigt</button></div></div>`).join("")}
       ${offen.length ? "" : `<div class="karte" style="padding:18px 20px;flex-direction:row;gap:14px;align-items:center;border-color:#2e5a38;border-radius:16px"><span style="width:12px;height:12px;border-radius:50%;background:#9fe0a8"></span><div style="font-size:16px;font-weight:600">Alles läuft – gerade nichts zu tun.</div></div>`}
+      <div class="karte" style="padding:16px 18px;gap:12px;border-radius:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="cap">Batterien (${bats.length})</span>
+          <button class="leise k g" data-ballen>${this._bAlle ? "Weniger zeigen" : "Alle zeigen"}</button></div>
+        <div class="vier" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${(this._bAlle ? bats : bats.slice(0, 8)).map((b) => `<div style="background:${K2};border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;gap:8px;font-size:13px">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${HE}">${esc(b.name)}</span><b style="color:${b.stufe === 2 ? "#e59a8c" : b.stufe === 1 ? "#f2c46a" : "#9fe0a8"};white-space:nowrap">${b.schwach ? "schwach" : b.wert == null ? "ok" : Math.round(b.wert) + " %"}</b></div>`).join("")}</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:${HE};border-top:1px solid #2a2530;padding-top:12px">
+          <label style="display:flex;align-items:center;gap:6px">Warnen ab <button class="x" style="width:36px;height:36px" data-bset="batterie_warnen|-5">−</button><b style="color:${TX}">${o.batterie_warnen ?? 25} %</b><button class="x" style="width:36px;height:36px" data-bset="batterie_warnen|5">+</button></label>
+          <label style="display:flex;align-items:center;gap:6px">Wichtig ab <button class="x" style="width:36px;height:36px" data-bset="batterie_kritisch|-5">−</button><b style="color:${TX}">${o.batterie_kritisch ?? 10} %</b><button class="x" style="width:36px;height:36px" data-bset="batterie_kritisch|5">+</button></label>
+          <label class="sw" style="gap:8px">Alle Geräte im Haus<input type="checkbox" data-bopt="batterie_alle" ${(o.batterie_alle ?? true) ? "checked" : ""}></label>
+          <label class="sw" style="gap:8px">Nachricht schicken<input type="checkbox" data-bopt="batterie_melden" ${(o.batterie_melden ?? true) ? "checked" : ""}></label>
+          <label style="display:flex;align-items:center;gap:8px">an <select data-bziel style="max-width:260px"><option value="">Home-Assistant-Benachrichtigung</option>${(d.benachrichtigungen || []).filter((x) => !["notify", "send_message", "persistent_notification"].includes(x)).map((x) => `<option value="${x}" ${x === o.benachrichtigung ? "selected" : ""}>${esc(x.replace(/^mobile_app_/, "Handy: ").replace(/^alexa_media_/, "Alexa: ").replace(/_/g, " "))}</option>`).join("")}</select></label>
+          <span style="font-size:12px;color:${MU2};flex-basis:100%">ARES meldet jede Batterie einmal, wenn sie unter die Grenze fällt – nicht in der Ruhezeit (${esc(String(o.ruhe_von || "22:00").slice(0, 5))}–${esc(String(o.ruhe_bis || "07:00").slice(0, 5))} Uhr). Hausakkus (Solar) zählen nicht.</span></div></div>
       <div class="karte" style="padding:16px 18px;gap:10px;border-radius:16px"><div class="cap">Alles in Ordnung</div>
         <div class="vier" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:13px;color:${HE}">${ok.map((t) => `<span style="background:${K2};border-radius:8px;padding:8px 10px">✓ ${esc(t)}</span>`).join("")}</div></div></div>`;
     box.querySelectorAll("[data-pweg]").forEach((b) => b.onclick = () => { this._wegSetzen(b.dataset.pweg, +b.dataset.tage); this._seite(); });
+    const ba = box.querySelector("[data-ballen]"); if (ba) ba.onclick = () => { this._bAlle = !this._bAlle; this._seite(); };
+    box.querySelectorAll("[data-bset]").forEach((b) => b.onclick = async () => {
+      const [k, dd] = b.dataset.bset.split("|"), std = k === "batterie_warnen" ? 25 : 10;
+      let v = Math.max(5, Math.min(60, (o[k] ?? std) + +dd));
+      if (k === "batterie_kritisch") v = Math.min(v, (o.batterie_warnen ?? 25) - 5); else v = Math.max(v, (o.batterie_kritisch ?? 10) + 5);
+      await this._speichern({ [k]: v }); setTimeout(() => this._laden().then(() => this._seite()), 2000); this._seite();
+    });
+    box.querySelectorAll("[data-bopt]").forEach((c) => c.onchange = async () => { await this._speichern({ [c.dataset.bopt]: c.checked }); setTimeout(() => this._laden().then(() => this._seite()), 2000); });
+    const bz = box.querySelector("[data-bziel]"); if (bz) bz.onchange = async () => { await this._speichern({ benachrichtigung: bz.value || null }); this._seite(); };
   }
 
   /* ------------------------------------------------------------------ Strom: heizen, wenn Strom günstig ist */

@@ -65,6 +65,8 @@ def ws_daten(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         "test": {k: v for k, v in (b.data.get("test") or {}).items() if k != "zuletzt"},
         "bericht": b.data.get("letzter_bericht"),
         "strom": {"preise": b.strom_preise(), "jetzt": b.strom_versatz()},
+        "batterien": b.batterien(),
+        "benachrichtigungen": sorted(hass.services.async_services().get("notify", {})),
         "holz_events": [e.get("ts") for e in b.data.get("holz", {}).get("events", [])[-60:]],
     })
 

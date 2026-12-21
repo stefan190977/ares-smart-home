@@ -53,7 +53,8 @@ def klassifiziere(entity_id: str, device_class: str | None, unit: str | None, na
         if device_class in ("window",):
             return "fenster"
         if device_class in ("door", "garage_door"):
-            return "tuer"
+            # als „Tür“ eingetragen, heißt aber Fenster (z. B. „Kinderzimmer Fenster Tür“)
+            return "fenster" if re.search(r"fenster|window", text, re.I) else "tuer"
         if device_class == "opening":
             return "tuer" if re.search(r"t(ü|ue)r|door|tor\b", text, re.I) else "fenster"
         if device_class in ("motion", "occupancy", "presence"):

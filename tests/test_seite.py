@@ -63,3 +63,27 @@ async def test_finden(hass, hass_ws_client):
     await ws.send_json({"id": 1, "type": "ares_smart_home/finden"})
     r = await ws.receive_json()
     assert r["success"] and any(x["climate"] == "climate.bad" for x in r["result"]["rooms"])
+
+
+async def test_batterien(hass, hass_ws_client):
+    e, b = await _setup(hass)
+    hass.states.async_set("sensor.fenster_bad_batterie", "18", {"device_class": "battery", "unit_of_measurement": "%"})
+    hass.states.async_set("sensor.noah_2000_soc", "5", {"device_class": "battery", "unit_of_measurement": "%"})
+    hass.states.async_set("binary_sensor.wz_batterie", "on", {"device_class": "battery"})
+    hass.states.async_set("sensor.flur_batterie", "0", {"device_class": "battery", "unit_of_measurement": "%"})
+    liste = b.batterien()
+    ids = [x["entity"] for x in liste]
+    assert "sensor.noah_2000_soc" not in ids and "sensor.flur_batterie" not in ids
+    assert liste[0]["entity"] == "sensor.fenster_bad_batterie" and liste[0]["stufe"] == 1
+    b._ruhezeit = lambda: False
+    b._bat_zuletzt = 0
+    gesendet = []
+    hass.services.async_register("persistent_notification", "create", lambda c: gesendet.append(c.data))
+    b._batterien_pruefen()
+    await hass.async_block_till_done()
+    assert gesendet and "fenster" in gesendet[0]["message"].lower() and "18 %" in gesendet[0]["message"]
+    b._bat_zuletzt = 0
+    gesendet.clear()
+    b._batterien_pruefen()
+    await hass.async_block_till_done()
+    assert not gesendet  # nicht doppelt melden
