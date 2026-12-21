@@ -139,6 +139,20 @@ class AresPanel extends HTMLElement {
     const box = this.shadowRoot?.getElementById("seite"); if (!box) return;
     this._karte = null;
     if (this.fehler && !this.d) { box.innerHTML = `<div class="karte" style="padding:30px;max-width:700px"><h2>ARES ist noch nicht bereit</h2><p style="color:${HE}">${esc(this.fehler)}</p></div>`; return; }
+    if (this.reiter === "heiztabelle" && !this._regler().length) {
+      box.innerHTML = `<div class="karte" style="width:880px;max-width:100%;padding:30px 44px;gap:16px">
+        <h1 style="font-size:32px">Heiztabelle</h1>
+        <p style="margin:-6px 0 0;font-size:15px;color:${HE};line-height:1.6">Hier stehen die Wochenprogramme und Heizzeiten der Räume, die ARES selbst regelt.
+          Im Moment regelt ARES noch keinen Raum – deine Thermostate laufen wie bisher (z. B. über die CCU).</p>
+        <div class="box" style="display:flex;flex-direction:column;gap:8px;font-size:14px;color:${HE};line-height:1.5">
+          <span class="cap">So geht's</span>
+          <span>1. Unter <b style="color:${TX}">Einrichten → Räume</b> einen Raum antippen.</span>
+          <span>2. <b style="color:${TX}">„ARES regelt diesen Raum“</b> einschalten und „Weiter“ drücken.</span>
+          <span>3. Hier die Heizzeiten einstellen. Tipp: erst mit einem Raum ausprobieren.</span></div>
+        <button class="gold" data-zuraeumen style="align-self:flex-start">Zu den Räumen</button></div>`;
+      box.querySelector("[data-zuraeumen]").onclick = () => { this.reiter = "einrichten"; this.schritt = 2; history.replaceState(null, "", "#einrichten"); this.render(); };
+      return;
+    }
     const embed = { heiztabelle: ["ares-heizplan-card", {}] }[this.reiter];
     if (embed) return this._einbetten(box, ...embed);
     if (!this.d) { box.innerHTML = `<div class="leer">Lädt …</div>`; return; }
