@@ -27,10 +27,12 @@ class Vorschlaege:
         self.offen: dict[str, Vorschlag] = {k: Vorschlag(**v) for k, v in data.get("offen", {}).items()}
         self.verlauf: list[dict] = data.get("verlauf", [])
         self.abgelehnt: dict[str, dict] = data.get("abgelehnt", {})
+        # ganzer Vorschlag zu jedem abgelehnten – damit „Doch übernehmen“ geht
+        self.abgelehnt_info: dict[str, dict] = data.get("abgelehnt_info", {})
 
     def as_dict(self) -> dict:
         return {"offen": {k: v.as_dict() for k, v in self.offen.items()},
-                "verlauf": self.verlauf[-50:], "abgelehnt": self.abgelehnt}
+                "verlauf": self.verlauf[-50:], "abgelehnt": self.abgelehnt, "abgelehnt_info": self.abgelehnt_info}
 
     def neu(self, v: Vorschlag) -> bool:
         """Vorschlag aufnehmen. False, wenn schon offen oder genau so abgelehnt."""
@@ -41,18 +43,33 @@ class Vorschlaege:
         self.offen[v.id] = v
         return True
 
-    def entscheiden(self, vid: str, ok: bool, wann: str) -> Vorschlag | None:
+    def entscheiden(self, vid: str, ok: bool, wann: str, vorher=None) -> Vorschlag | None:
         v = self.offen.pop(vid, None)
         if v is None:
             return None
-        if ok:
-            self.abgelehnt.pop(vid, None)
-        else:
-            self.abgelehnt[vid] = v.daten
-        self.verlauf.append({"wann": wann, "titel": v.titel, "quelle": v.quelle,
-                             "ergebnis": "freigegeben" if ok else "abgelehnt"})
-        del self.verlauf[:-50]
+        self.eintragen(v, ok, wann, vorher)
         return v
+
+    def eintragen(self, v: Vorschlag, ok: bool, wann: str, vorher=None) -> None:
+        if ok:
+            self.abgelehnt.pop(v.id, None)
+            self.abgelehnt_info.pop(v.id, None)
+        else:
+            self.abgelehnt[v.id] = v.daten
+            self.abgelehnt_info[v.id] = {**v.as_dict(), "abgelehnt_am": wann}
+        self.verlauf.append({"wann": wann, "titel": v.titel, "quelle": v.quelle, "id": v.id, "text": v.text,
+                             "raum": v.daten.get("raum"), "ergebnis": "freigegeben" if ok else "abgelehnt",
+                             "vorschlag": v.as_dict() if ok else None, "vorher": vorher if ok else None})
+        del self.verlauf[:-50]
+        # alte Abgelehnte begrenzen
+        for k in list(self.abgelehnt_info)[:-40]:
+            self.abgelehnt_info.pop(k, None)
+
+    def letzte_uebernahme(self, vid: str) -> dict | None:
+        for e in reversed(self.verlauf):
+            if e.get("id") == vid and e.get("ergebnis") == "freigegeben" and not e.get("rueckgaengig"):
+                return e
+        return None
 
     def ist_abgelehnt(self, vid: str) -> bool:
         return vid in self.abgelehnt

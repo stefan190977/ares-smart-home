@@ -72,6 +72,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if hass.http is not None:
         await _karte_registrieren(hass)
         await _panel_registrieren(hass)
+    from .websocket import async_registrieren
+
+    async_registrieren(hass)
     brain = AresBrain(hass, entry)
     await brain.async_start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = brain

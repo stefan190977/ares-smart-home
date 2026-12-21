@@ -1,214 +1,532 @@
-/* ARES Smart Home – eigene Seite in der Seitenleiste (wie „HM Gerätekonfiguration“)
- * Reiter: Übersicht · Heiztabelle · Vorschläge · Anlage · Licht · Ereignisse · Einrichtung
+/* ARES Smart Home – eigene Seite in der Seitenleiste, aufgebaut wie die Vorlage „ARES Smart Home 2.0“.
+ * Einrichten (Schritt 1–4) · Heiztabelle · Anlage · Gelernt · Übersicht · Licht · Ereignisse
  */
 (() => {
 const BASIS = "/ares_smart_home";
-const T = {
-  de: { titel: "ARES Smart Home", uebersicht: "Übersicht", heiztabelle: "Heiztabelle", vorschlaege: "Vorschläge & Gelernt", anlage: "Anlage",
-    licht: "Licht & Anwesenheit", ereignisse: "Ereignisse", einrichten: "ARES einrichten", raeume: "Räume", weiter: "Weiter", zurueck: "Zurück zum Menü", gespeichert: "Gespeichert – ARES übernimmt die Änderungen.", fehler: "Fehler", laedt: "Lädt …", abbrechen: "Abbrechen", regelt: "ARES regelt", beobachtet: "nur beobachten",
-    bearbeiten: "Räume, Heizung und Fühler bearbeiten", bearbeiten2: "Öffnet den Einrichtungs-Assistenten von ARES", geraete: "Geräte und Werte ansehen",
-    pause: "Automatik", aktiv: "aktiv", pausiert: "pausiert", ferien: "Ferien", an: "an", aus: "aus", suchen: "Räume suchen …", version: "Version",
-    keine: "Noch keine Räume eingerichtet.", sortieren: "Sortieren nach:", name: "Name", temp: "Temperatur", status: "Status",
-    heizt: "heizt", erreicht: "erreicht", fenster: "Fenster offen", soll: "Soll" },
-  en: { titel: "ARES Smart Home", uebersicht: "Overview", heiztabelle: "Heating schedule", vorschlaege: "Suggestions & learned", anlage: "System",
-    licht: "Lights & presence", ereignisse: "Events", einrichten: "Set up ARES", raeume: "Rooms", weiter: "Next", zurueck: "Back to menu", gespeichert: "Saved – ARES applies the changes.", fehler: "Error", laedt: "Loading …", abbrechen: "Cancel", regelt: "ARES controls", beobachtet: "observe only",
-    bearbeiten: "Edit rooms, heating and sensors", bearbeiten2: "Opens the ARES setup assistant", geraete: "Show devices and values",
-    pause: "Automation", aktiv: "active", pausiert: "paused", ferien: "School holidays", an: "on", aus: "off", suchen: "Search rooms …", version: "Version",
-    keine: "No rooms set up yet.", sortieren: "Sort by:", name: "Name", temp: "Temperature", status: "Status",
-    heizt: "heating", erreicht: "reached", fenster: "window open", soll: "Target" },
-};
-const REITER = [["einrichten", "mdi:cog"], ["raeume", "mdi:radiator"], ["heiztabelle", "mdi:calendar-clock"], ["anlage", "mdi:fire"],
-  ["vorschlaege", "mdi:lightbulb-on-outline"], ["uebersicht", "mdi:view-dashboard"], ["licht", "mdi:home-account"], ["ereignisse", "mdi:history"]];
+const G = "#e3c98f", BG = "#0f0d12", K1 = "#1a171e", K2 = "#14120f", K3 = "#1f1b23", LI = "#3a3228", TX = "#f3ecdf", MU = "#b3a891", MU2 = "#8f8676", HE = "#c9bfab";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const F = (v) => (v == null || isNaN(v)) ? "–" : Number(v).toLocaleString("de-AT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const F = (v, d = 1) => (v == null || v === "" || isNaN(v)) ? "–" : Number(v).toLocaleString("de-AT", { minimumFractionDigits: d, maximumFractionDigits: d });
+const kopie = (o) => JSON.parse(JSON.stringify(o ?? {}));
+const slug = (n) => String(n).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "raum";
+const farbe = (v) => isNaN(v) ? TX : v >= 45 ? "#ffb08a" : v >= 30 ? "#ffd39a" : v < 15 ? "#9cc4ff" : TX;
+
+const REITER = [["einrichten", "Einrichten"], ["heiztabelle", "Heiztabelle"], ["anlage", "Anlage"], ["gelernt", "Gelernt"],
+  ["uebersicht", "Übersicht"], ["licht", "Licht"], ["ereignisse", "Ereignisse"]];
+const ARTEN = [
+  { id: "holz", wert: "holz", name: "Holzvergaser + Puffer", kurz: "Holz", text: "Kessel, Puffer, Vorlauf. ARES erkennt „Puffer warm“ und sagt, wann nachgelegt werden muss.",
+    rollen: ["Kessel", "Vorlauf", "Puffer oben", "Puffer Mitte", "Puffer unten", "Außen"] },
+  { id: "wp", wert: "waermepumpe", name: "Wärmepumpe", kurz: "Wärmepumpe", text: "Vorlauf, Außentemperatur, optional Leistung. ARES heizt bevorzugt bei Sonnenstrom.",
+    rollen: ["Vorlauf", "Außen", "Läuft / Leistung"] },
+  { id: "gas", wert: "kessel", name: "Gas- / Öl-Therme", kurz: "Gas/Öl", text: "Vorlauf und Brenner-Status. ARES senkt nachts ab und verhindert Takten.",
+    rollen: ["Vorlauf", "Brenner", "Außen"] },
+  { id: "keine", wert: "keiner", name: "Nur Thermostate", kurz: "Keine", text: "Keine Kesseldaten (z. B. Wohnung). ARES regelt nur die Räume.", rollen: ["Außen"] },
+];
+const ROLLE_KEY = { "Kessel": "boiler_sensor", "Vorlauf": "flow_sensor", "Puffer oben": "puffer_oben_sensor", "Puffer Mitte": "puffer_mitte_sensor",
+  "Puffer unten": "puffer_unten_sensor", "Außen": "outdoor_sensor", "Läuft / Leistung": "erzeuger_laeuft", "Brenner": "erzeuger_laeuft" };
+const EXTRA_ROLLEN = ["Rücklauf", "Abgas", "Weitere"];
+const SCHRITTE = ["Wärmequelle", "Räume", "Heizzeiten", "Benachrichtigungen"];
+const ICON = {
+  zeit: "M12 6v6l4 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18", temp: "M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0",
+  holz: "M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-4 2-5c0 2 1 3 2 3c0-3 0-5 1-8", x: "M6 6l12 12M18 6L6 18", ok: "M5 12l5 5L20 7",
+  licht: "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3",
+};
+const QUELLE_ICON = { heizung: "temp", komfort: "zeit", vorheizen: "zeit", holz: "holz", licht: "licht", zeit: "licht" };
 
 let geladen = null;
-const laden = () => geladen || (geladen = Promise.all(["ares-card.js", "ares-heizplan-card.js"].map((d) =>
-  customElements.get(d.replace(".js", "")) ? null : import(`${BASIS}/${d}`).catch(() => null))));
+const laden = () => geladen || (geladen = Promise.all(["ares-card", "ares-heizplan-card"].map((d) =>
+  customElements.get(d) ? null : import(`${BASIS}/${d}.js`).catch(() => null))));
 
 class AresPanel extends HTMLElement {
-  constructor() { super(); this.reiter = (location.hash || "").slice(1) || "einrichten"; this.sort = "name"; this.such = ""; }
+  constructor() {
+    super();
+    const h = (location.hash || "").slice(1);
+    this.reiter = REITER.some(([k]) => k === h) ? h : "einrichten";
+    this.schritt = 1; this.raumIdx = 0; this.gTab = 0; this.gFilter = "Alle"; this.zusatz = {};
+    if (!document.querySelector("link[data-ares-font]")) {
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.dataset.aresFont = "1";
+      l.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap";
+      document.head.appendChild(l);
+    }
+  }
   set narrow(v) { this._narrow = v; const m = this.shadowRoot?.querySelector("ha-menu-button"); if (m) m.narrow = v; }
   set panel(p) { this._panel = p; }
   set hass(h) {
     const erst = !this._h; this._h = h;
-    this.t = (h.language || "de").startsWith("de") ? T.de : T.en;
-    if (erst) { laden().then(() => this.render()); this.render(); return; }
+    if (erst) { this.attachShadow({ mode: "open" }); laden().then(() => this._seite()); this._laden().then(() => this.render()); this.render(); return; }
     const m = this.shadowRoot.querySelector("ha-menu-button"); if (m) m.hass = h;
     if (this._karte) this._karte.hass = h;
-    if (this.reiter === "raeume") {
-      const key = JSON.stringify(this._regler().map((e) => h.states[e].last_updated)) + this._schalter("pause") + this._schalter("ferien");
-      if (key !== this._key) { this._key = key; this._inhalt(); }
+    const jetzt = Date.now();
+    if (jetzt - (this._zuletzt || 0) > 15000 && !this._tippt && ["anlage", "gelernt"].includes(this.reiter)) {
+      this._zuletzt = jetzt; this._laden().then(() => { if (!this._tippt) this._seite(); });
     }
   }
-  _regler() { return Object.keys(this._h.states).filter((e) => e.startsWith("climate.") && this._h.states[e].attributes.heizplan); }
-  _schalter(art) {
-    const id = Object.keys(this._h.states).find((e) => e.startsWith("switch.ares_smart_home_") && e.includes(art === "pause" ? "automatik" : "ferien"));
-    return id ? [id, this._h.states[id].state] : [null, null];
+  async _laden() {
+    try { this.d = await this._h.callWS({ type: "ares_smart_home/daten" }); this.fehler = null; }
+    catch (e) { this.fehler = e.message || String(e); }
+    this._zuletzt = Date.now();
+    if (!this.entwurf && this.d) this._entwurfNeu();
   }
-
-  render() {
-    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
-    const t = this.t;
-    this.shadowRoot.innerHTML = `<style>
-      :host{display:block;height:100%;background:var(--primary-background-color);color:var(--primary-text-color);font-family:var(--ha-font-family-body,Roboto,sans-serif)}
-      .kopf{position:sticky;top:0;z-index:2;background:var(--app-header-background-color,var(--primary-background-color));color:var(--app-header-text-color,var(--primary-text-color));border-bottom:1px solid var(--divider-color)}
-      .zeile{display:flex;align-items:center;height:56px;padding:0 4px;gap:8px}
-      .zeile h1{font-size:20px;font-weight:400;margin:0 0 0 8px;flex:1}
-      .ver{font-size:12px;color:var(--secondary-text-color);padding-right:16px}
-      .tabs{display:flex;overflow-x:auto;padding:0 8px;scrollbar-width:none}
-      .tab{background:none;border:0;color:var(--secondary-text-color);font:inherit;font-size:14px;font-weight:500;padding:12px 16px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:flex;gap:6px;align-items:center}
-      .tab ha-icon{--mdc-icon-size:18px}
-      .tab.on{color:var(--primary-color);border-bottom-color:var(--primary-color)}
-      .inhalt{padding:16px;max-width:1400px;margin:0 auto;box-sizing:border-box}
-      .such{width:100%;box-sizing:border-box;background:var(--card-background-color);color:var(--primary-text-color);border:0;border-bottom:1px solid var(--divider-color);border-radius:6px 6px 0 0;padding:16px;font:inherit;margin-bottom:12px}
-      .sort{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--secondary-text-color);margin-bottom:12px;flex-wrap:wrap}
-      .chip{border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);border-radius:16px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
-      .chip.on{border-color:var(--primary-color);color:var(--primary-color)}
-      .gruppe{background:var(--card-background-color);border-radius:12px;border:1px solid var(--divider-color);margin-bottom:16px;overflow:hidden}
-      .gtitel{font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--secondary-text-color);padding:12px 16px;border-bottom:1px solid var(--divider-color)}
-      .reihe{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--divider-color);cursor:pointer;min-height:48px}
-      .reihe:last-child{border-bottom:0}.reihe:hover{background:var(--secondary-background-color)}
-      .reihe ha-icon{color:var(--secondary-text-color)}
-      .txt{flex:1;min-width:0}.txt b{display:block;font-weight:500}.txt span{font-size:13px;color:var(--secondary-text-color)}
-      .rechts{text-align:right;font-size:13px;color:var(--secondary-text-color)}.rechts b{display:block;font-size:16px;color:var(--primary-text-color)}
-      .punkt{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;flex:none}
-      .pfeil{color:var(--secondary-text-color);font-size:20px}
-      .leer{padding:16px;color:var(--secondary-text-color)}
-      .schritt{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:12px;padding:20px;max-width:760px}
-      .schritt h2{margin:0 0 8px;font-size:20px;font-weight:500}.beschr{color:var(--secondary-text-color);margin-bottom:16px;line-height:1.5}
-      .knoepfe{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
-      .knopf{background:var(--primary-color);color:var(--text-primary-color,#fff);border:0;border-radius:18px;padding:10px 20px;font:inherit;font-weight:500;cursor:pointer}
-      .knopf.zwei{background:none;color:var(--primary-color);border:1px solid var(--divider-color)}
-      .ok{background:rgba(67,160,71,.15);color:var(--success-color,#43a047);border-radius:8px;padding:10px 14px;margin-bottom:12px}
-      .err{background:rgba(219,68,55,.12);color:var(--error-color,#db4437);border-radius:8px;padding:10px 14px;margin-bottom:12px}
-    </style>
-    <div class="kopf"><div class="zeile"><ha-menu-button></ha-menu-button><h1>${t.titel}</h1><span class="ver">${t.version} ${esc(this._version())}</span></div>
-      <div class="tabs">${REITER.map(([k, i]) => `<button class="tab ${k === this.reiter ? "on" : ""}" data-r="${k}"><ha-icon icon="${i}"></ha-icon>${t[k]}</button>`).join("")}</div></div>
-    <div class="inhalt" id="inhalt"></div>`;
-    const m = this.shadowRoot.querySelector("ha-menu-button"); m.hass = this._h; m.narrow = this._narrow;
-    this.shadowRoot.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => { if (this._flow && b.dataset.r !== "einrichten") { this._h.callApi("DELETE", `config/config_entries/options/flow/${this._flow}`).catch(() => {}); this._flow = null; } this.reiter = b.dataset.r; history.replaceState(null, "", "#" + this.reiter); this.render(); });
-    this._inhalt();
-  }
-  _version() { const s = Object.values(this._h.states).find((x) => x.entity_id.startsWith("sensor.ares_smart_home_") && x.attributes.version); return s ? s.attributes.version : "1.1"; }
-
-  _inhalt() {
-    const box = this.shadowRoot.getElementById("inhalt"); if (!box) return;
-    this._karte = null; box.innerHTML = "";
-    const ansicht = { uebersicht: "zentrale", vorschlaege: "vorschlaege", anlage: "holz", licht: "licht", ereignisse: "ereignisse" }[this.reiter];
-    if (ansicht) return this._kartenEinsatz(box, "ares-card", { ansicht, stil: "champagner", spalten: "auto" });
-    if (this.reiter === "heiztabelle") return this._kartenEinsatz(box, "ares-heizplan-card", {});
-    if (this.reiter === "einrichten") return this._assistent(box);
-    this._einrichtung(box);
-  }
-  _kartenEinsatz(box, tag, cfg) {
-    if (!customElements.get(tag)) { box.innerHTML = `<div class="leer">…</div>`; customElements.whenDefined(tag).then(() => this._inhalt()); return; }
-    const k = document.createElement(tag); k.setConfig(cfg); k.hass = this._h; box.appendChild(k); this._karte = k;
-  }
-
-  /* ---------------- Seite 1: ARES einrichten – der Assistent direkt in der Seite */
-  async _ha_form() {
-    if (customElements.get("ha-form")) return;
-    try { const h = await window.loadCardHelpers(); const c = await h.createCardElement({ type: "entities", entities: [] }); await c.constructor.getConfigElement(); } catch (e) { /* egal */ }
-    await Promise.race([customElements.whenDefined("ha-form"), new Promise((r) => setTimeout(r, 4000))]);
-  }
-  _eintrag() { return this._eintrag_id; }
-  async _assistent(box, eingabe) {
-    const h = this._h, t = this.t;
-    box.innerHTML = `<div class="leer">${t.laedt}</div>`;
+  _entwurfNeu() { this.entwurf = kopie(this.d.optionen); this.entwurf.rooms = this.entwurf.rooms || []; this._fRows = null; this._geaendert = false; }
+  async _speichern(teil) {
+    this._msg = null;
     try {
-      if (!this._lok) this._lok = await h.loadBackendTranslation("options", "ares_smart_home").catch(() => h.localize);
-      await this._ha_form();
-      if (!this._eintrag_id) {
-        const e = (await h.callWS({ type: "config_entries/get", domain: "ares_smart_home" }))[0];
-        if (!e) { box.innerHTML = `<div class="schritt"><h2>${t.einrichten}</h2><div class="beschr">ARES Smart Home ist noch nicht hinzugefügt.</div><div class="knoepfe"><button class="knopf" id="neu">ARES hinzufügen</button></div></div>`;
-          box.querySelector("#neu").onclick = () => { history.pushState(null, "", "/config/integrations/dashboard/add?domain=ares_smart_home"); window.dispatchEvent(new CustomEvent("location-changed")); }; return; }
-        this._eintrag_id = e.entry_id;
-      }
-      let res;
-      if (!this._flow) { res = await h.callApi("POST", "config/config_entries/options/flow", { handler: this._eintrag_id, show_advanced_options: true }); this._flow = res.flow_id; }
-      else res = await h.callApi("POST", `config/config_entries/options/flow/${this._flow}`, eingabe || {});
-      this._schritt(box, res);
-    } catch (err) {
-      this._flow = null;
-      box.innerHTML = `<div class="err">${t.fehler}: ${esc(err.message || err.body?.message || err)}</div><div class="knoepfe"><button class="knopf" id="nochmal">${t.zurueck}</button></div>`;
-      box.querySelector("#nochmal").onclick = () => this._assistent(box);
-    }
+      await this._h.callWS({ type: "ares_smart_home/optionen", optionen: teil });
+      Object.assign(this.d.optionen, kopie(teil)); this._geaendert = false; this._msg = ["ok", "Gespeichert ✓"]; return true;
+    } catch (e) { this._msg = ["err", "Konnte nicht speichern: " + (e.message || e)]; this._seite(); return false; }
   }
-  _txt(step, teil, ph) {
-    let s = this._lok(`component.ares_smart_home.options.step.${step}.${teil}`) || "";
-    Object.entries(ph || {}).forEach(([k, v]) => { s = s.split(`{${k}}`).join(v); });
-    return s;
-  }
-  _schritt(box, r) {
-    const t = this.t, step = r.step_id, ph = r.description_placeholders || {};
-    if (r.type === "create_entry" || r.type === "abort") {
-      this._flow = null;
-      box.innerHTML = `<div class="ok">✓ ${t.gespeichert}</div>`;
-      setTimeout(() => this._assistent(box), 1200); return;
-    }
-    const titel = this._txt(step, "title", ph) || step, beschr = this._txt(step, "description", ph);
-    if (r.type === "menu") {
-      const opts = Array.isArray(r.menu_options) ? r.menu_options : Object.keys(r.menu_options);
-      const icon = { erkennen: "mdi:magnify-scan", raeume: "mdi:floor-plan", heizung: "mdi:radiator", holz: "mdi:fire", regelung: "mdi:tune-variant", energie: "mdi:solar-power",
-        licht: "mdi:lightbulb-group", ansagen: "mdi:bullhorn", allgemein: "mdi:shield-home", regeln: "mdi:format-list-checks", wissen: "mdi:brain", fertig: "mdi:content-save",
-        raum_neu: "mdi:plus", raum_waehlen: "mdi:pencil", raum_weg: "mdi:delete-outline", init: "mdi:arrow-left" };
-      box.innerHTML = `<div class="gruppe"><div class="gtitel">${esc(titel)}</div>${beschr ? `<div class="leer" style="padding:12px 16px 4px">${esc(beschr)}</div>` : ""}
-        ${opts.map((o) => `<div class="reihe" data-menu="${o}"><ha-icon icon="${icon[o] || "mdi:chevron-right-circle-outline"}"></ha-icon><div class="txt"><b>${esc(this._txt(step, "menu_options." + o) || o)}</b></div><span class="pfeil">›</span></div>`).join("")}</div>`;
-      box.querySelectorAll("[data-menu]").forEach((el) => el.onclick = () => this._assistent(box, { next_step_id: el.dataset.menu }));
-      return;
-    }
-    // Formular
-    box.innerHTML = `<div class="schritt"><h2>${esc(titel)}</h2>${beschr ? `<div class="beschr"></div>` : ""}${Object.keys(r.errors || {}).length ? `<div class="err">${esc(Object.entries(r.errors).map(([k, v]) => this._lok(`component.ares_smart_home.options.error.${v}`) || v).join(" · "))}</div>` : ""}
-      <div id="form"></div><div class="knoepfe"><button class="knopf zwei" id="ab">${t.abbrechen}</button><button class="knopf" id="los">${t.weiter}</button></div></div>`;
-    if (beschr) { const b = box.querySelector(".beschr"); if (customElements.get("ha-markdown")) { const m = document.createElement("ha-markdown"); m.content = beschr; m.breaks = true; b.appendChild(m); } else b.textContent = beschr; }
-    const daten = {};
-    (r.data_schema || []).forEach((f) => { const v = f.description?.suggested_value ?? f.default; if (v !== undefined) daten[f.name] = v; });
-    const form = document.createElement("ha-form");
-    form.hass = this._h; form.schema = r.data_schema || []; form.data = daten; form.error = r.errors || {};
-    form.computeLabel = (f) => this._txt(step, `data.${f.name}`) || f.name;
-    form.computeHelper = (f) => this._txt(step, `data_description.${f.name}`);
-    form.addEventListener("value-changed", (e) => { form.data = e.detail.value; });
-    box.querySelector("#form").appendChild(form);
-    box.querySelector("#los").onclick = () => this._assistent(box, form.data);
-    box.querySelector("#ab").onclick = async () => { try { await this._h.callApi("DELETE", `config/config_entries/options/flow/${this._flow}`); } catch (e) { /* egal */ } this._flow = null; this._assistent(box); };
+  async _entscheiden(vorschlag, aktion) {
+    this._msg = null;
+    try { await this._h.callWS({ type: "ares_smart_home/entscheiden", vorschlag, aktion }); } catch (e) { this._msg = ["err", e.message || String(e)]; }
+    await this._laden(); this.render();
   }
 
-  _einrichtung(box) {
-    const h = this._h, t = this.t;
-    let regler = this._regler().map((e) => h.states[e]);
-    const rs = Object.keys(h.states).filter((e) => e.startsWith("sensor.ares_smart_home_raum_")).map((e) => h.states[e]);
-    if (this.such) regler = regler.filter((s) => s.attributes.friendly_name.toLowerCase().includes(this.such.toLowerCase()));
-    const key = { name: (s) => s.attributes.friendly_name, temp: (s) => -(s.attributes.current_temperature ?? -99), status: (s) => (s.attributes.hvac_action === "heating" ? 0 : 1) };
-    regler.sort((a, b) => { const x = key[this.sort](a), y = key[this.sort](b); return x < y ? -1 : x > y ? 1 : 0; });
-    const [pid, pst] = this._schalter("pause"), [fid, fst] = this._schalter("ferien");
-    const reihe = (icon, titel, sub, rechts, data, farbe) => `<div class="reihe" ${data}><ha-icon icon="${icon}"></ha-icon><div class="txt"><b>${esc(titel)}</b><span>${esc(sub)}</span></div>${rechts}<span class="pfeil">›</span></div>`;
-    const punkt = (ok) => `<span class="punkt" style="background:${ok ? "var(--success-color,#43a047)" : "var(--disabled-color,#888)"}">${ok ? "✓" : "–"}</span>`;
-    box.innerHTML = `
-      <div class="gruppe"><div class="gtitel">ARES</div>
-        ${reihe("mdi:cog-outline", t.bearbeiten, t.bearbeiten2, "", 'data-reiter="einrichten"')}
-        ${reihe("mdi:devices", t.geraete, "", "", 'data-geh="/config/devices/dashboard?historyBack=1&domain=ares_smart_home"')}
-        ${pid ? reihe("mdi:robot-outline", t.pause, pst === "on" ? t.aktiv : t.pausiert, punkt(pst === "on"), `data-schalt="${pid}"`) : ""}
-        ${fid ? reihe("mdi:beach", t.ferien, fst === "on" ? t.an : t.aus, punkt(fst === "on"), `data-schalt="${fid}"`) : ""}
-      </div>
-      <input class="such" placeholder="${t.suchen}" value="${esc(this.such)}">
-      <div class="sort">${t.sortieren}${["name", "temp", "status"].map((k) => `<button class="chip ${this.sort === k ? "on" : ""}" data-sort="${k}">${t[k]}</button>`).join("")}</div>
-      <div class="gruppe"><div class="gtitel">${t.raeume} · ${t.regelt}</div>
-        ${regler.length ? regler.map((s) => {
-          const a = s.attributes, an = a.hvac_action === "heating";
-          return reihe(a.fenster ? "mdi:window-open-variant" : "mdi:radiator", a.friendly_name, `${t.soll} ${F(a.temperature)}° · ${a.programm || ""} · ${(a.thermostate || []).length || 1} Thermostat(e)`,
-            `<div class="rechts"><b>${F(a.current_temperature)}°</b>${a.fenster ? t.fenster : an ? t.heizt : t.erreicht}</div>`, `data-mehr="${s.entity_id}"`);
-        }).join("") : `<div class="leer">${t.keine}</div>`}
-      </div>
-      ${rs.length ? `<div class="gruppe"><div class="gtitel">${t.raeume} · ${t.beobachtet}</div>${rs.filter((s) => !regler.some((r) => r.attributes.friendly_name.endsWith(s.attributes.friendly_name?.replace(/^ARES Smart Home /, "")))).map((s) =>
-          reihe("mdi:thermometer", (s.attributes.friendly_name || "").replace(/^ARES Smart Home (Raum )?/, ""), "", `<div class="rechts"><b>${esc(s.state)}</b></div>`, `data-mehr="${s.entity_id}"`)).join("")}</div>` : ""}`;
+  /* ------------------------------------------------------------------ Rahmen */
+  render() {
     const r = this.shadowRoot;
-    r.querySelectorAll("[data-geh]").forEach((el) => el.onclick = () => { history.pushState(null, "", el.dataset.geh); window.dispatchEvent(new CustomEvent("location-changed")); });
-    r.querySelectorAll("[data-reiter]").forEach((el) => el.onclick = () => { this.reiter = el.dataset.reiter; history.replaceState(null, "", "#" + this.reiter); this.render(); });
-    r.querySelectorAll("[data-schalt]").forEach((el) => el.onclick = () => h.callService("switch", "toggle", { entity_id: el.dataset.schalt }));
-    r.querySelectorAll("[data-mehr]").forEach((el) => el.onclick = () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: el.dataset.mehr }, bubbles: true, composed: true })));
-    r.querySelectorAll("[data-sort]").forEach((el) => el.onclick = () => { this.sort = el.dataset.sort; this._inhalt(); });
-    const s = r.querySelector(".such"); s.oninput = () => { this.such = s.value; clearTimeout(this._st); this._st = setTimeout(() => { this._inhalt(); const n = this.shadowRoot.querySelector(".such"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+    r.innerHTML = `<style>
+      :host{display:block;min-height:100%;background:${BG};color:${TX};font-family:Inter,sans-serif}
+      button{font-family:inherit;cursor:pointer}
+      .top{position:sticky;top:0;z-index:3;background:rgba(15,13,18,.96);border-bottom:1px solid ${LI};display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:wrap}
+      ha-menu-button{color:${TX};margin-left:-12px}
+      .logo{width:40px;height:40px;border-radius:12px;background:#2a2318;border:1px solid ${G};display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk';font-weight:700;color:${G};font-size:18px;flex:none}
+      .name{font-family:'Space Grotesk';font-weight:700;font-size:19px;margin-right:auto}
+      .name small{display:block;font-family:Inter;font-weight:400;font-size:12px;color:${MU}}
+      .tabs{display:flex;gap:6px;flex-wrap:wrap}
+      .tab{min-height:40px;border-radius:999px;padding:6px 16px;font-size:14px;font-weight:600;background:${K3};color:${HE};border:1px solid ${LI}}
+      .tab.on{background:${G};color:#1a1408;border-color:${G}}
+      .tab .zahl{background:#c0563a;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:6px}
+      .seite{padding:28px 32px;box-sizing:border-box;display:flex;justify-content:center}
+      .karte{background:${K1};border:1px solid ${LI};border-radius:20px;box-sizing:border-box;display:flex;flex-direction:column}
+      .box{background:${K2};border:1px solid ${LI};border-radius:14px;padding:14px 16px;box-sizing:border-box}
+      .cap{font-size:12px;letter-spacing:1.5px;color:${G};font-weight:600;text-transform:uppercase}
+      h1,h2{margin:0;font-family:'Space Grotesk';font-weight:700}
+      .gold{background:${G};color:#1a1408;border:0;border-radius:12px;padding:14px 28px;font-size:15px;font-weight:700;min-height:48px}
+      .gold.k{border-radius:10px;padding:10px 18px;font-size:14px;min-height:44px}
+      .leise{background:transparent;color:${HE};border:1px solid ${LI};border-radius:12px;padding:12px 22px;font-size:15px;min-height:48px}
+      .leise.k{border-radius:10px;padding:10px 16px;font-size:14px;min-height:44px}
+      .leise.g{color:${G};border-color:#5a4e3c;font-weight:600}
+      .add{min-height:44px;border-radius:10px;border:1px dashed #5a4e3c;background:transparent;color:${G};font-size:14px;font-weight:600}
+      .x{width:44px;height:44px;border-radius:10px;border:1px solid ${LI};background:transparent;color:${MU};font-size:18px;flex:none}
+      .pill{min-height:40px;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;background:${K3};color:${HE};border:1px solid ${LI}}
+      .pill.on{background:${G};color:#1a1408;border-color:${G}}
+      select,input[type=text],input[type=time]{background:${K3};color:${TX};border:1px solid ${LI};border-radius:8px;padding:0 10px;height:44px;font-size:13px;font-family:inherit;box-sizing:border-box}
+      select.rolle{width:140px;background:#2a2318;color:${G};border-color:#5a4e3c;font-weight:600;flex:none}
+      .msg{border-radius:10px;padding:10px 14px;font-size:14px}.msg.ok{background:#18241b;color:#9fe0a8}.msg.err{background:#2a1a18;color:#e59a8c}
+      .leer{color:${MU2};font-size:15px;padding:24px;text-align:center}
+      label.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;min-height:40px}
+      label.sw input{width:22px;height:22px;accent-color:${G};flex:none}
+      .zeile{display:flex;align-items:center;gap:10px;background:${K3};border:1px solid ${LI};border-radius:10px;padding:8px 8px 8px 12px}
+      .badge{font-size:12px;color:#9fe0a8;background:#18241b;border-radius:6px;padding:4px 8px;white-space:nowrap}
+      .typ{font-size:11px;color:#1a1408;border-radius:6px;padding:3px 7px;font-weight:700;width:76px;text-align:center;flex:none}
+      @media (max-width:900px){.seite{padding:16px}.zwei{grid-template-columns:1fr!important}.gl{flex-direction:column}.gl>div:first-child{width:auto!important}}
+    </style>
+    <div class="top"><ha-menu-button></ha-menu-button><div class="logo">A</div>
+      <div class="name">ARES Smart Home<small>lernt dein Zuhause kennen · fragt immer zuerst</small></div>
+      <div class="tabs">${REITER.map(([k, n]) => `<button class="tab ${k === this.reiter ? "on" : ""}" data-r="${k}">${n}${k === "gelernt" && this.d?.offen?.length ? `<span class="zahl">${this.d.offen.length}</span>` : ""}</button>`).join("")}</div></div>
+    <div class="seite" id="seite"></div>`;
+    const m = r.querySelector("ha-menu-button"); m.hass = this._h; m.narrow = this._narrow;
+    r.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => {
+      this.reiter = b.dataset.r; history.replaceState(null, "", "#" + this.reiter); this._msg = null; this.render();
+      if (["anlage", "gelernt"].includes(this.reiter)) this._laden().then(() => this._seite());
+    });
+    this._seite();
+  }
+  _seite() {
+    const box = this.shadowRoot?.getElementById("seite"); if (!box) return;
+    this._karte = null;
+    if (this.fehler && !this.d) { box.innerHTML = `<div class="karte" style="padding:30px;max-width:700px"><h2>ARES ist noch nicht bereit</h2><p style="color:${HE}">${esc(this.fehler)}</p></div>`; return; }
+    const embed = { uebersicht: ["ares-card", { ansicht: "zentrale", stil: "champagner" }], licht: ["ares-card", { ansicht: "licht", stil: "champagner" }],
+      ereignisse: ["ares-card", { ansicht: "ereignisse", stil: "champagner" }], heiztabelle: ["ares-heizplan-card", {}] }[this.reiter];
+    if (embed) return this._einbetten(box, ...embed);
+    if (!this.d) { box.innerHTML = `<div class="leer">Lädt …</div>`; return; }
+    if (this.reiter === "anlage") return this._anlage(box);
+    if (this.reiter === "gelernt") return this._gelernt(box);
+    return this._einrichten(box);
+  }
+  _einbetten(box, tag, cfg) {
+    box.innerHTML = "";
+    if (!customElements.get(tag)) { box.innerHTML = `<div class="leer">Lädt …</div>`; customElements.whenDefined(tag).then(() => this._seite()); return; }
+    const k = document.createElement(tag); k.setConfig(cfg); k.hass = this._h; k.style.cssText = "width:100%;max-width:1280px;display:block"; box.appendChild(k); this._karte = k;
+  }
+
+  /* ------------------------------------------------------------------ Hilfen */
+  _st(e) { return this._h.states[e]; }
+  _n(e) { const s = this._st(e); return s ? (s.attributes.friendly_name || e) : e; }
+  _wert(e) {
+    const s = this._st(e); if (!s) return "–";
+    if (e.startsWith("binary_sensor.")) return s.state === "on" ? "offen" : s.state === "off" ? "zu" : s.state;
+    if (e.startsWith("climate.")) return F(s.attributes.current_temperature) + "°";
+    const v = parseFloat(s.state); if (isNaN(v)) return s.state;
+    const u = s.attributes.unit_of_measurement || ""; return u === "°C" ? F(v) + "°" : `${F(v, v % 1 ? 1 : 0)} ${u}`.trim();
+  }
+  _liste(art) {
+    const h = this._h, eigene = new Set(Object.values(h.entities || {}).filter((x) => x.platform === "ares_smart_home").map((x) => x.entity_id));
+    return Object.keys(h.states).filter((e) => {
+      if (eigene.has(e)) return false;
+      const a = h.states[e].attributes;
+      if (art === "temp") return e.startsWith("sensor.") && (a.device_class === "temperature" || a.unit_of_measurement === "°C");
+      if (art === "fenster") return e.startsWith("binary_sensor.") && ["window", "door", "opening", "garage_door"].includes(a.device_class);
+      if (art === "klima") return e.startsWith("climate.");
+      if (art === "laeuft") return /^(binary_sensor|switch|climate|water_heater)\./.test(e) || (e.startsWith("sensor.") && a.device_class === "power");
+      if (art === "tts") return e.startsWith("tts.");
+      if (art === "player") return e.startsWith("media_player.");
+      return true;
+    }).sort((a, b) => this._n(a).localeCompare(this._n(b), "de"));
+  }
+  _select(art, wert, attrs) {
+    const l = this._liste(art); if (wert && !l.includes(wert)) l.unshift(wert);
+    return `<select ${attrs} style="flex:1;min-width:0"><option value="">${art === "fenster" ? "Fensterkontakt wählen …" : art === "klima" ? "Thermostat wählen …" : "Sensor wählen …"}</option>
+      ${l.map((e) => `<option value="${e}" ${e === wert ? "selected" : ""}>${esc(this._n(e))}</option>`).join("")}</select>`;
+  }
+  _selectFrei(art, wert, attrs, leer) {
+    const l = this._liste(art); if (wert && !l.includes(wert)) l.unshift(wert);
+    return `<select ${attrs}><option value="">${leer}</option>${l.map((e) => `<option value="${e}" ${e === wert ? "selected" : ""}>${esc(this._n(e))}</option>`).join("")}</select>`;
+  }
+  _herkunft(e) {
+    const p = this._h.entities?.[e]?.platform || "";
+    return { homematicip_local: "Homematic", homematic: "Homematic", homematicip_cloud: "Homematic IP", mqtt: "Zigbee", zha: "Zigbee", deconz: "Zigbee",
+      better_thermostat: "Better Thermostat", ares_thermostat: "ARES alt", tado: "tado°", shelly: "Shelly", esphome: "ESPHome" }[p] || (p ? p.replace(/_/g, " ") : "");
+  }
+  _kopf(n) {
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:14px"><div class="logo" style="width:44px;height:44px;font-size:20px">A</div>
+      <div><div style="font-family:'Space Grotesk';font-weight:700;font-size:20px">ARES Smart Home einrichten</div><div style="font-size:13px;color:${MU}">Schritt ${n} von 4 · ${SCHRITTE[n - 1]}</div></div></div>
+      <div style="display:flex;gap:6px">${SCHRITTE.map((s, i) => `<button data-sprung="${i + 1}" aria-label="Schritt ${i + 1}: ${s}" title="${s}" style="width:40px;height:16px;border:0;padding:5px 0;background:transparent"><span style="display:block;height:6px;border-radius:3px;background:${i < n ? G : LI}"></span></button>`).join("")}</div></div>
+      ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}`;
+  }
+  _fuss(n, weiterText = "Weiter") {
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      ${n > 1 ? `<button class="leise" data-zurueck>Zurück</button>` : `<span style="font-size:13px;color:${MU2}">Danach: Räume · Heizzeiten · Benachrichtigungen</span>`}
+      <button class="gold" data-weiter>${weiterText}</button></div>`;
+  }
+  _schrittEvents(box, speichern) {
+    box.querySelectorAll("[data-sprung]").forEach((b) => b.onclick = async () => { if (await speichern()) { this.schritt = +b.dataset.sprung; this._seite(); } });
+    const z = box.querySelector("[data-zurueck]"); if (z) z.onclick = async () => { if (await speichern()) { this.schritt--; this._seite(); } };
+    const w = box.querySelector("[data-weiter]"); if (w) w.onclick = async () => {
+      w.disabled = true; w.textContent = "Speichert …";
+      if (await speichern()) {
+        if (this.schritt < 4) this.schritt++;
+        else this._msg = ["ok", "Fertig ✓ – ARES ist eingerichtet. Deine Heiztabelle findest du oben unter „Heiztabelle“."];
+        this._seite();
+      } else { w.disabled = false; w.textContent = "Weiter"; }
+    };
+    box.querySelectorAll("input,select").forEach((el) => { el.addEventListener("focus", () => this._tippt = true); el.addEventListener("blur", () => this._tippt = false); });
+  }
+
+  /* ------------------------------------------------------------------ Seite 1: Einrichten */
+  _einrichten(box) {
+    if (!this.entwurf) this._entwurfNeu();
+    if (this.schritt === 1) return this._s1(box);
+    if (this.schritt === 2) return this._s2(box);
+    if (this.schritt === 3) return this._s3(box);
+    return this._s4(box);
+  }
+  _artVon(w) { return ARTEN.find((a) => a.wert === w || (w === "puffer" && a.id === "holz")) || ARTEN[3]; }
+  _art() { return this._artVon(this.entwurf.waermeerzeuger || this.d.erzeuger); }
+  _fRowsBauen() {
+    const o = this.entwurf, art = this._art(), rows = [];
+    art.rollen.forEach((r) => rows.push({ rolle: r, e: o[ROLLE_KEY[r]] || "" }));
+    const rollen = o.anlage_rollen || {};
+    (o.anlage_fuehler || []).forEach((e) => rows.push({ rolle: rollen[e] || "Weitere", e }));
+    this._fRows = rows;
+  }
+  _fRowsSync() { this.shadowRoot.querySelectorAll("[data-fe]").forEach((s) => { if (this._fRows[+s.dataset.fe]) this._fRows[+s.dataset.fe].e = s.value; }); }
+  _s1(box) {
+    if (!this._fRows) this._fRowsBauen();
+    const art = this._art(), rows = this._fRows, rollenOpt = [...art.rollen, ...EXTRA_ROLLEN];
+    box.innerHTML = `<div class="karte" style="width:880px;max-width:100%;padding:30px 44px;gap:16px">${this._kopf(1)}
+      <h1 style="font-size:32px">Womit heizt du?</h1>
+      <p style="margin:-8px 0 0;font-size:15px;color:${HE};line-height:1.5">ARES passt die Regelung an deine Anlage an. Fehlt ein Fühler, regelt ARES trotzdem – nur mit weniger Wissen.</p>
+      <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">${ARTEN.map((a) => `
+        <button data-art="${a.id}" style="text-align:left;min-height:80px;border-radius:14px;padding:12px 16px;background:${a.id === art.id ? "#2a2318" : K3};border:${a.id === art.id ? `2px solid ${G}` : `1px solid ${LI}`}">
+          <div style="font-size:17px;font-weight:600;color:${TX}">${a.name}</div><div style="font-size:13px;color:${MU};line-height:1.45;margin-top:6px">${a.text}</div></button>`).join("")}</div>
+      <div class="box" style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Fühler (optional) · ${esc(art.name)}</span><span style="font-size:12px;color:${MU2}">${rows.filter((r) => r.e).length} Fühler · beliebig viele</span></div>
+        <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${rows.map((r, i) => `
+          <div style="display:flex;align-items:center;gap:6px">
+            <select class="rolle" data-rolle="${i}" aria-label="Art">${rollenOpt.map((x) => `<option ${x === r.rolle ? "selected" : ""}>${x}</option>`).join("")}</select>
+            ${this._select(r.rolle === "Läuft / Leistung" || r.rolle === "Brenner" ? "laeuft" : "temp", r.e, `data-fe="${i}" aria-label="Sensor"`)}
+            <button class="x" data-fx="${i}" aria-label="entfernen">×</button></div>`).join("")}</div>
+        <button class="add" data-fadd>+ Fühler hinzufügen</button></div>
+      ${this._fuss(1)}</div>`;
+    box.querySelectorAll("[data-art]").forEach((b) => b.onclick = () => {
+      const a = ARTEN.find((x) => x.id === b.dataset.art); this._fRowsSync(); this.entwurf.waermeerzeuger = a.wert;
+      const alt = this._fRows; this._fRowsBauen();
+      alt.filter((r) => r.e).forEach((r) => {
+        const z = this._fRows.find((x) => x.rolle === r.rolle && !x.e);
+        if (z) z.e = r.e; else if (!this._fRows.some((x) => x.e === r.e)) this._fRows.push({ rolle: EXTRA_ROLLEN.includes(r.rolle) ? r.rolle : "Weitere", e: r.e });
+      });
+      this._geaendert = true; this._seite();
+    });
+    box.querySelectorAll("[data-rolle]").forEach((s) => s.onchange = () => { this._fRowsSync(); this._fRows[+s.dataset.rolle].rolle = s.value; this._geaendert = true; this._seite(); });
+    box.querySelectorAll("[data-fe]").forEach((s) => s.onchange = () => { this._fRows[+s.dataset.fe].e = s.value; this._geaendert = true; });
+    box.querySelectorAll("[data-fx]").forEach((b) => b.onclick = () => {
+      this._fRowsSync(); const i = +b.dataset.fx, r = this._fRows[i];
+      if (art.rollen.includes(r.rolle) && this._fRows.filter((x) => x.rolle === r.rolle).length === 1) r.e = ""; else this._fRows.splice(i, 1);
+      this._geaendert = true; this._seite();
+    });
+    box.querySelector("[data-fadd]").onclick = () => { this._fRowsSync(); this._fRows.push({ rolle: "Weitere", e: "" }); this._seite(); };
+    this._schrittEvents(box, () => this._s1speichern());
+  }
+  async _s1speichern() {
+    this._fRowsSync();
+    const teil = { waermeerzeuger: this._art().wert };
+    Object.values(ROLLE_KEY).forEach((k) => teil[k] = null);
+    const extra = [], rollen = {};
+    this._fRows.filter((r) => r.e).forEach((r) => {
+      if (ROLLE_KEY[r.rolle] && !teil[ROLLE_KEY[r.rolle]]) teil[ROLLE_KEY[r.rolle]] = r.e;
+      else if (!extra.includes(r.e)) { extra.push(r.e); rollen[r.e] = ROLLE_KEY[r.rolle] ? "Weitere" : r.rolle; }
+    });
+    teil.anlage_fuehler = extra; teil.anlage_rollen = Object.keys(rollen).length ? rollen : null;
+    Object.assign(this.entwurf, teil);
+    const vorher = this.d.optionen, gleich = Object.keys(teil).every((k) => JSON.stringify(vorher[k] ?? null) === JSON.stringify(teil[k] ?? null) || (Array.isArray(teil[k]) && !teil[k].length && !vorher[k]));
+    if (gleich) return true;
+    return this._speichern(teil);
+  }
+
+  /* Schritt 2: Räume */
+  _s2(box) {
+    const rs = this.entwurf.rooms; if (this.raumIdx >= rs.length) this.raumIdx = Math.max(0, rs.length - 1);
+    const r = rs[this.raumIdx], z = this.zusatz;
+    const chips = rs.map((x, i) => `<button data-raum="${i}" style="min-height:44px;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;background:${i === this.raumIdx ? "#2a2318" : K3};color:${i === this.raumIdx ? TX : HE};border:${i === this.raumIdx ? `2px solid ${G}` : `1px solid ${LI}`}">${esc(x.name)}${x.ares_regelt ? ` <span style="color:${G}">●</span>` : ""}</button>`).join("");
+    const neuRaum = z.neuRaum ? `<input type="text" data-neuname placeholder="Name, z. B. Bad" style="width:180px"><button class="gold k" data-neuok>Anlegen</button><button class="leise k" data-neuab>×</button>`
+      : `<button data-neu style="min-height:44px;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;background:transparent;color:${G};border:1px dashed #5a4e3c">+ Raum</button>`;
+    let inhalt = `<div class="leer">Noch kein Raum. Tippe auf „+ Raum“.</div>`;
+    if (r) {
+      const th = [r.climate, ...(r.weitere_thermostate || [])].filter(Boolean);
+      const sens = [...[r.temperature_sensor, ...(r.weitere_fuehler || [])].filter(Boolean).map((e) => ({ typ: "Temperatur", c: "#ffb08a", e })),
+        ...[r.window_sensor, ...(r.weitere_fenster || [])].filter(Boolean).map((e) => ({ typ: "Fenster", c: "#9cc4ff", e }))];
+      const misch = r.fuehler_mischung || "mittel";
+      inhalt = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        ${z.umbenennen ? `<div style="display:flex;gap:8px"><input type="text" data-umname value="${esc(r.name)}" style="font-size:20px;width:260px"><button class="gold k" data-umok>OK</button></div>`
+          : `<h1 style="font-size:28px;cursor:pointer" data-um title="Antippen zum Umbenennen">${esc(r.name)} <span style="font-size:14px;color:${MU2};font-family:Inter;font-weight:400">✎</span></h1>`}
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="pill ${r.ares_regelt ? "on" : ""}" data-regelt style="min-height:44px">${r.ares_regelt ? "✓ ARES regelt diesen Raum" : "ARES regelt diesen Raum"}</button>
+          ${z.loeschen ? `<button class="leise k" data-weg style="color:#e59a8c;border-color:#6a3a2e">Wirklich löschen?</button>` : `<button class="leise k" data-weg>Raum löschen</button>`}</div></div>
+      <div style="font-size:13px;color:${MU};margin-top:-6px">${r.ares_regelt ? "ARES stellt die Thermostate selbst nach der Heiztabelle." : "ARES beobachtet und lernt nur – geregelt wird wie bisher (z. B. von der CCU)."}</div>
+      <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px">
+        <div class="box" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Thermostate (${th.length})</span><span style="font-size:12px;color:${MU2}">regeln gemeinsam</span></div>
+          ${th.map((e, i) => `<div class="zeile"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(this._n(e))}</div><div style="font-size:12px;color:${MU};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e} · ${this._wert(e)}</div></div>
+            ${this._herkunft(e) ? `<span class="badge">${esc(this._herkunft(e))}</span>` : ""}<button class="x" data-thx="${i}" aria-label="entfernen">×</button></div>`).join("")}
+          ${z.neuTh ? `<div style="display:flex;gap:6px">${this._select("klima", "", "data-thneu")}<button class="x" data-thab aria-label="abbrechen">×</button></div>` : `<button class="add" data-thadd>+ Thermostat hinzufügen</button>`}</div>
+        <div class="box" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Sensoren (${sens.length})</span><span style="font-size:12px;color:${MU2}">Raumtemperatur = ${({ mittel: "Mittelwert", min: "Minimum", max: "Maximum" })[misch]}</span></div>
+          ${sens.map((s, i) => `<div class="zeile"><span class="typ" style="background:${s.c}">${s.typ}</span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(this._n(s.e))}</div><div style="font-size:12px;color:${MU};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.e}</div></div>
+            <span style="font-family:'Space Grotesk';font-size:17px;font-weight:700">${this._wert(s.e)}</span><button class="x" data-sx="${i}" aria-label="entfernen">×</button></div>`).join("")}
+          ${z.neuS ? `<div style="display:flex;gap:6px"><select class="rolle" data-styp style="width:120px"><option ${z.neuS === "Temperatur" ? "selected" : ""}>Temperatur</option><option ${z.neuS === "Fenster" ? "selected" : ""}>Fenster</option></select>${this._select(z.neuS === "Fenster" ? "fenster" : "temp", "", "data-sneu")}<button class="x" data-sab aria-label="abbrechen">×</button></div>`
+            : `<button class="add" data-sadd>+ Sensor hinzufügen</button>`}</div></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:${HE};align-items:center">
+        <span class="box" style="padding:4px 12px;border-radius:10px">Mehrere Fühler: ${[["mittel", "Mittelwert"], ["min", "Minimum"], ["max", "Maximum"]].map(([k, n]) => `<button data-misch="${k}" style="background:none;border:0;padding:8px 6px;font-size:13px;color:${k === misch ? TX : HE};font-weight:${k === misch ? 700 : 400}">${n}</button>`).join("·")}</span>
+        <span class="box" style="padding:8px 12px;border-radius:10px">Fenster offen → alle Thermostate zu</span>
+        <span class="box" style="padding:8px 12px;border-radius:10px">Fühler fällt aus → ARES nimmt die anderen</span></div>`;
+    }
+    box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:26px 40px;gap:14px">${this._kopf(2)}
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${chips}${neuRaum}</div>${inhalt}${this._fuss(2)}</div>`;
+    const q = (s) => box.querySelector(s), aendern = () => { this._geaendert = true; this._seite(); };
+    box.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => { this.raumIdx = +b.dataset.raum; this.zusatz = {}; this._seite(); });
+    if (q("[data-neu]")) q("[data-neu]").onclick = () => { this.zusatz = { neuRaum: 1 }; this._seite(); setTimeout(() => this.shadowRoot.querySelector("[data-neuname]")?.focus(), 30); };
+    if (q("[data-neuab]")) q("[data-neuab]").onclick = () => { this.zusatz = {}; this._seite(); };
+    const anlegen = () => {
+      const n = q("[data-neuname]").value.trim(); if (!n) return;
+      let id = slug(n), i = 2; while (rs.some((x) => x.id === id)) id = `${slug(n)}_${i++}`;
+      rs.push({ id, name: n, fuehler_mischung: "mittel" }); this.raumIdx = rs.length - 1; this.zusatz = {}; this._tippt = false; aendern();
+    };
+    if (q("[data-neuok]")) { q("[data-neuok]").onclick = anlegen; q("[data-neuname]").onkeydown = (e) => { if (e.key === "Enter") anlegen(); }; }
+    if (r) {
+      if (q("[data-um]")) q("[data-um]").onclick = () => { this.zusatz = { umbenennen: 1 }; this._seite(); };
+      if (q("[data-umok]")) { const ok = () => { const v = q("[data-umname]").value.trim(); if (v) r.name = v; this.zusatz = {}; this._tippt = false; aendern(); }; q("[data-umok]").onclick = ok; q("[data-umname]").onkeydown = (e) => { if (e.key === "Enter") ok(); }; }
+      q("[data-regelt]").onclick = () => { r.ares_regelt = !r.ares_regelt; aendern(); };
+      q("[data-weg]").onclick = () => { if (!this.zusatz.loeschen) { this.zusatz = { loeschen: 1 }; return this._seite(); } rs.splice(this.raumIdx, 1); this.zusatz = {}; aendern(); };
+      box.querySelectorAll("[data-thx]").forEach((b) => b.onclick = () => {
+        const th = [r.climate, ...(r.weitere_thermostate || [])].filter(Boolean); th.splice(+b.dataset.thx, 1);
+        r.climate = th[0] || ""; r.weitere_thermostate = th.slice(1); aendern();
+      });
+      if (q("[data-thadd]")) q("[data-thadd]").onclick = () => { this.zusatz = { neuTh: 1 }; this._seite(); };
+      if (q("[data-thab]")) q("[data-thab]").onclick = () => { this.zusatz = {}; this._seite(); };
+      if (q("[data-thneu]")) q("[data-thneu]").onchange = (e) => { const v = e.target.value; if (!v) return; if (!r.climate) r.climate = v; else if (r.climate !== v) r.weitere_thermostate = [...new Set([...(r.weitere_thermostate || []), v])]; this.zusatz = {}; this._tippt = false; aendern(); };
+      box.querySelectorAll("[data-sx]").forEach((b) => b.onclick = () => {
+        const temp = [r.temperature_sensor, ...(r.weitere_fuehler || [])].filter(Boolean), fen = [r.window_sensor, ...(r.weitere_fenster || [])].filter(Boolean);
+        const i = +b.dataset.sx; if (i < temp.length) temp.splice(i, 1); else fen.splice(i - temp.length, 1);
+        r.temperature_sensor = temp[0] || ""; r.weitere_fuehler = temp.slice(1); r.window_sensor = fen[0] || ""; r.weitere_fenster = fen.slice(1); aendern();
+      });
+      if (q("[data-sadd]")) q("[data-sadd]").onclick = () => { this.zusatz = { neuS: "Temperatur" }; this._seite(); };
+      if (q("[data-sab]")) q("[data-sab]").onclick = () => { this.zusatz = {}; this._seite(); };
+      if (q("[data-styp]")) q("[data-styp]").onchange = (e) => { this.zusatz = { neuS: e.target.value }; this._seite(); };
+      if (q("[data-sneu]")) q("[data-sneu]").onchange = (e) => {
+        const v = e.target.value; if (!v) return;
+        if (this.zusatz.neuS === "Fenster") { if (!r.window_sensor) r.window_sensor = v; else if (r.window_sensor !== v) r.weitere_fenster = [...new Set([...(r.weitere_fenster || []), v])]; }
+        else { if (!r.temperature_sensor) r.temperature_sensor = v; else if (r.temperature_sensor !== v) r.weitere_fuehler = [...new Set([...(r.weitere_fuehler || []), v])]; }
+        this.zusatz = {}; this._tippt = false; aendern();
+      };
+      box.querySelectorAll("[data-misch]").forEach((b) => b.onclick = () => { r.fuehler_mischung = b.dataset.misch; aendern(); });
+    }
+    this._schrittEvents(box, () => this._s2speichern());
+  }
+  async _s2speichern() {
+    const ohne = this.entwurf.rooms.find((r) => !r.climate);
+    if (ohne) { this._msg = ["err", `„${ohne.name}“ braucht noch ein Thermostat.`]; this.raumIdx = this.entwurf.rooms.indexOf(ohne); this._seite(); return false; }
+    const rooms = this.entwurf.rooms.map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => !(v === "" || (Array.isArray(v) && !v.length)))));
+    if (!this._geaendert && JSON.stringify(rooms) === JSON.stringify(this.d.optionen.rooms || [])) return true;
+    return this._speichern({ rooms });
+  }
+
+  /* Schritt 3: Heizzeiten */
+  _s3(box) {
+    const geregelt = (this.entwurf.rooms || []).filter((r) => r.ares_regelt);
+    box.innerHTML = `<div class="karte" style="width:1240px;max-width:100%;padding:26px 32px;gap:14px">${this._kopf(3)}
+      <h1 style="font-size:28px">Wann soll es warm sein?</h1>
+      <p style="margin:-6px 0 0;font-size:15px;color:${HE}">Pro Raum bis zu 8 Wochenprogramme und 8 Heizzeiten pro Tag. Änderungen speichern sich sofort.</p>
+      <div id="plan">${geregelt.length ? "" : `<div class="box leer">Noch kein Raum wird von ARES geregelt. Schalte in Schritt 2 bei einem Raum „ARES regelt diesen Raum“ ein.</div>`}</div>
+      ${this._fuss(3)}</div>`;
+    if (geregelt.length) {
+      const ziel = box.querySelector("#plan");
+      const los = () => { const k = document.createElement("ares-heizplan-card"); k.setConfig({}); k.hass = this._h; ziel.appendChild(k); this._karte = k; };
+      customElements.get("ares-heizplan-card") ? los() : customElements.whenDefined("ares-heizplan-card").then(los);
+    }
+    this._schrittEvents(box, async () => true);
+  }
+
+  /* Schritt 4: Benachrichtigungen */
+  _s4(box) {
+    const o = this.entwurf, sw = (k, n, text) => `<label class="sw"><span>${n}${text ? `<br><span style="font-size:12px;color:${MU2}">${text}</span>` : ""}</span><input type="checkbox" data-sw="${k}" ${(o[k] ?? k === "wochenbericht") ? "checked" : ""}></label>`;
+    box.innerHTML = `<div class="karte" style="width:880px;max-width:100%;padding:30px 44px;gap:16px">${this._kopf(4)}
+      <h1 style="font-size:32px">Wie soll ARES Bescheid sagen?</h1>
+      <p style="margin:-8px 0 0;font-size:15px;color:${HE};line-height:1.5">ARES meldet sich nur, wenn es etwas gelernt hat oder der Holzkessel Holz braucht. In der Ruhezeit bleibt es still.</p>
+      <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+        <div class="box" style="display:flex;flex-direction:column;gap:10px"><span class="cap">Ansage</span>
+          <div style="font-size:13px;color:${MU}">Sprachdienst</div>${this._selectFrei("tts", o.tts_entity, 'data-v="tts_entity"', "Kein Sprachdienst")}
+          <div style="font-size:13px;color:${MU}">Lautsprecher</div>${this._selectFrei("player", o.media_player, 'data-v="media_player"', "Kein Lautsprecher")}</div>
+        <div class="box" style="display:flex;flex-direction:column;gap:4px"><span class="cap">Wann</span>
+          ${sw("ansage_vorschlag", "Neuer Vorschlag", "„ARES hat etwas gelernt …“")}
+          ${sw("ansage_holz", "Holz nachlegen", "nur bei Holzkessel")}
+          ${sw("wochenbericht", "Wochenbericht", "einmal pro Woche eine kurze Zusammenfassung")}</div></div>
+      <div class="box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="cap" style="margin-right:auto">Ruhezeit</span>
+        <span style="font-size:14px;color:${HE}">von</span><input type="time" data-v="ruhe_von" value="${esc(String(o.ruhe_von || "22:00").slice(0, 5))}">
+        <span style="font-size:14px;color:${HE}">bis</span><input type="time" data-v="ruhe_bis" value="${esc(String(o.ruhe_bis || "07:00").slice(0, 5))}"></div>
+      <div style="font-size:13px;color:${MU2}">Alle weiteren Einstellungen (Licht, Solar, Sicherheit, Regel-Feinheiten) findest du unter <button data-experte style="background:none;border:0;color:${G};font-size:13px;padding:0;text-decoration:underline">Experten-Einstellungen</button>.</div>
+      ${this._fuss(4, "Fertig")}</div>`;
+    box.querySelectorAll("[data-sw]").forEach((c) => c.onchange = () => { o[c.dataset.sw] = c.checked; this._geaendert = true; });
+    box.querySelectorAll("[data-v]").forEach((c) => c.onchange = () => { o[c.dataset.v] = c.type === "time" && c.value ? c.value + ":00" : c.value; this._geaendert = true; });
+    box.querySelector("[data-experte]").onclick = () => { history.pushState(null, "", "/config/integrations/integration/ares_smart_home"); window.dispatchEvent(new CustomEvent("location-changed")); };
+    this._schrittEvents(box, async () => {
+      if (!this._geaendert) return true;
+      const teil = {}; ["tts_entity", "media_player", "ruhe_von", "ruhe_bis"].forEach((k) => teil[k] = o[k] || null);
+      ["ansage_vorschlag", "ansage_holz", "wochenbericht"].forEach((k) => teil[k] = !!(o[k] ?? k === "wochenbericht"));
+      return this._speichern(teil);
+    });
+  }
+
+  /* ------------------------------------------------------------------ Seite 3: Anlage */
+  _anlage(box) {
+    const d = this.d, o = d.optionen, art = this._artVon(o.waermeerzeuger || d.erzeuger), holz = d.holz || {}, an = d.anlage || {};
+    const werte = [];
+    const mit = (n, e) => { if (e && this._st(e)) { const v = parseFloat(this._st(e).state); werte.push({ l: n, v: this._wert(e), c: farbe(v) }); } };
+    mit("Kessel", o.boiler_sensor); mit("Vorlauf", o.flow_sensor); mit("Puffer oben", o.puffer_oben_sensor); mit("Puffer Mitte", o.puffer_mitte_sensor); mit("Puffer unten", o.puffer_unten_sensor);
+    (o.anlage_fuehler || []).forEach((e) => mit((o.anlage_rollen || {})[e] || this._n(e), e));
+    mit("Außen", o.outdoor_sensor);
+    if (an.starts_heute != null) werte.push({ l: "Starts heute", v: String(an.starts_heute), c: an.taktet ? "#e59a8c" : TX }, { l: "Laufzeit heute", v: F((an.laufzeit_heute_min || 0) / 60) + " h", c: TX });
+    const rst = Object.values(d.raum_status || {}).filter((r) => r.ist != null && r.soll != null), nh = rst.filter((r) => r.ist < r.soll - 0.2).length;
+    if (rst.length) werte.push({ l: "Räume unter Soll", v: `${nh} / ${rst.length}`, c: TX });
+    const zustand = holz.text || (an.art ? (an.laeuft ? "Läuft" : "Aus") + (an.taktet ? " · taktet!" : "") : art.id === "keine" ? "Nur Thermostate – ARES regelt die Räume" : "Noch keine Kesselwerte");
+    const ok = holz.status ? !["nachlegen", "unbekannt"].includes(holz.status) : !an.taktet;
+    const hinweis = holz.restzeit_min != null ? `Die Wärme reicht noch ca. ${Math.floor(holz.restzeit_min / 60)} h ${holz.restzeit_min % 60} min.${holz.brenndauer_h ? ` Ein Abbrand reicht ca. ${F(holz.brenndauer_h)} Stunden.` : ""}${holz.k_grenze ? ` Nachlegen bei Kessel ${F(holz.k_grenze, 0)} °C.` : ""}`
+      : an.taktet ? "Der Wärmeerzeuger startet zu oft. ARES fasst Heizzeiten zusammen, damit er seltener taktet." : "ARES sammelt noch Werte. Nach ein paar Tagen steht hier, wie lange die Wärme reicht.";
+    const offen = d.offen || [], zuletzt = (d.verlauf || []).filter((v) => v.ergebnis === "freigegeben" && !v.rueckgaengig).slice(0, 2);
+    box.innerHTML = `<div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;width:1200px;max-width:100%">
+      <div class="karte" style="padding:28px 30px;gap:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font-size:26px">Wärmequelle</h1>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${ARTEN.filter((a) => a.id !== "keine" || art.id === "keine").map((a) => `<button class="pill ${a.id === art.id ? "on" : ""}" data-zuart="${a.id}" title="In der Einrichtung ändern">${a.kurz}</button>`).join("")}</div></div>
+        <div class="box" style="display:flex;align-items:center;gap:12px"><span style="width:12px;height:12px;border-radius:50%;background:${ok ? "#9fe0a8" : "#e59a8c"};flex:none"></span><span style="font-size:16px;font-weight:600">${esc(zustand)}</span></div>
+        ${werte.length ? `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">${werte.map((w) => `<div class="box"><div style="font-size:12px;color:${MU}">${esc(w.l)}</div><div style="font-family:'Space Grotesk';font-size:28px;font-weight:700;margin-top:4px;color:${w.c}">${esc(w.v)}</div></div>`).join("")}</div>`
+          : `<div class="box" style="color:${HE};display:flex;align-items:center;gap:10px;flex-wrap:wrap">Noch keine Fühler eingetragen. <button class="leise k g" data-zuart="${art.id}">Fühler eintragen</button></div>`}
+        <div class="box" style="font-size:14px;line-height:1.5;color:${HE}">${esc(hinweis)}</div>
+        <div style="font-size:12px;color:${MU2}">Fehlende Fühler werden ausgeblendet – ARES zeigt nur, was es messen kann.</div></div>
+      <div class="karte" style="padding:28px 30px;gap:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:26px">ARES fragt nach</h2>
+          ${offen.length ? `<span style="background:#c0563a;color:#fff;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700">${offen.length} offen</span>` : ""}</div>
+        <div style="font-size:14px;color:${MU};margin-top:-6px">ARES lernt mit, ändert aber nichts ohne dein OK.</div>
+        ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
+        ${offen.slice(0, 3).map((v) => `<div class="box" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+          <div class="cap" style="letter-spacing:1.2px">${esc(this._raumName(v.daten?.raum) || v.titel)} · gelernt</div>
+          <div style="font-size:15px;line-height:1.45">${esc(v.text)}</div>
+          <div style="display:flex;gap:10px"><button class="gold k" data-ent="${esc(v.id)}" data-a="ok">Übernehmen</button><button class="leise k" data-ent="${esc(v.id)}" data-a="nein">Nein danke</button></div></div>`).join("")}
+        ${zuletzt.map((v) => `<div class="box" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px"><div class="cap" style="letter-spacing:1.2px">Übernommen · ${esc(v.wann)}</div><div style="font-size:15px;line-height:1.45">${esc(v.text || v.titel)}</div></div>`).join("")}
+        ${!offen.length && !zuletzt.length ? `<div class="leer">Gerade nichts offen – ARES fragt, sobald es etwas gelernt hat.</div>` : ""}
+        ${offen.length || zuletzt.length ? `<button class="leise k g" data-zugelernt style="align-self:flex-start">Alles ansehen, was ARES gelernt hat →</button>` : ""}</div></div>`;
+    this._entEvents(box);
+    box.querySelectorAll("[data-zuart]").forEach((b) => b.onclick = () => { this.reiter = "einrichten"; this.schritt = 1; history.replaceState(null, "", "#einrichten"); this.render(); });
+    const zg = box.querySelector("[data-zugelernt]"); if (zg) zg.onclick = () => { this.reiter = "gelernt"; history.replaceState(null, "", "#gelernt"); this.render(); };
+  }
+  _raumName(rid) { if (!rid) return ""; const r = (this.d.optionen.rooms || []).find((x) => x.id === rid); return r ? r.name : (this.d.raum_status?.[rid]?.name || rid); }
+  _entEvents(box) {
+    box.querySelectorAll("[data-ent]").forEach((b) => b.onclick = () => {
+      if (b.dataset.sicher && !b.dataset.bestaetigt) { b.dataset.bestaetigt = "1"; b.textContent = b.dataset.sicher; return; }
+      b.disabled = true; this._entscheiden(b.dataset.ent, b.dataset.a);
+    });
+  }
+
+  /* ------------------------------------------------------------------ Seite 4: Gelernt */
+  _gelernt(box) {
+    const d = this.d, o = d.optionen;
+    const wartet = (d.offen || []).map((v) => ({ id: v.id, raum: this._raumName(v.daten?.raum) || v.titel, wann: v.erstellt ? "seit " + v.erstellt.slice(0, 6) : "", q: v.quelle, text: v.text, grund: (v.details || []).join(" · ") || (v.sicherheit ? `Sicherheit ${v.sicherheit} %` : "") }));
+    const uebernommen = (d.verlauf || []).filter((v) => v.ergebnis === "freigegeben").map((v) => ({ id: v.id, raum: this._raumName(v.raum) || v.titel, wann: v.wann, q: v.quelle, text: v.text || v.titel, grund: v.rueckgaengig ? `Rückgängig gemacht am ${v.rueckgaengig}` : "", kann: !!v.vorschlag && !v.rueckgaengig, weg: !!v.rueckgaengig }));
+    const abgelehnt = (d.abgelehnt || []).map((v) => ({ id: v.id, raum: this._raumName(v.daten?.raum) || v.titel, wann: v.abgelehnt_am || "", q: v.quelle, text: v.text || v.titel, grund: "Abgelehnt.", kann: !!v.daten && !!v.text }));
+    const wissen = (d.wissen || []).map((w) => ({ id: "raum:" + w.raum, raum: w.name, wann: `aus ${w.lernschritte} Messungen`, q: "heizung",
+      text: `Wird 1 °C wärmer in ${w.aufheizen > 0 ? Math.round(60 / w.aufheizen) : "?"} min · kühlt ${F(w.auskuehlen)} °C/h aus.`, grund: `Genauigkeit: ${w.lernschritte >= 20 ? "gut" : w.lernschritte >= 6 ? "mittel" : "lernt noch"}${w.uebernommen ? " · übernommen" : ""}` }));
+    (d.gelernt || []).filter((g) => g.art === "holz").forEach((g) => wissen.push({ id: "holz", raum: "Holzkessel", wann: "", q: "holz", text: g.text, grund: "" }));
+    const T = [
+      { n: "Wartet auf dich", t: "Wartet auf dich", u: "Neue Vorschläge – entscheide in Ruhe.", bg: "#2a2318", fg: G, L: wartet },
+      { n: "Übernommen", t: "Übernommen", u: "Läuft schon. Tippe „Rückgängig“, wenn es dir doch nicht passt.", bg: "#18241b", fg: "#9fe0a8", L: uebernommen },
+      { n: "Abgelehnt", t: "Abgelehnt", u: "ARES fragt das nicht noch einmal – außer du holst es zurück.", bg: "#2a1a18", fg: "#e59a8c", L: abgelehnt },
+      { n: "Was ARES weiß", t: "Was ARES über dein Haus weiß", u: "Messwerte, aus denen ARES rechnet. Mit „Neu lernen“ fängt ARES für diesen Raum von vorne an.", bg: K3, fg: "#9cc4ff", L: wissen },
+    ];
+    const t = T[this.gTab], raeume = ["Alle", ...new Set(t.L.map((e) => e.raum).filter(Boolean))];
+    if (!raeume.includes(this.gFilter)) this.gFilter = "Alle";
+    const list = t.L.filter((e) => this.gFilter === "Alle" || e.raum === this.gFilter);
+    const knopf = (e) => {
+      if (this.gTab === 0) return `<button class="leise k" data-ent="${esc(e.id)}" data-a="nein">Nein danke</button><button class="gold k" data-ent="${esc(e.id)}" data-a="ok">Übernehmen</button>`;
+      if (this.gTab === 1) return e.kann ? `<button class="leise k g" data-ent="${esc(e.id)}" data-a="rueckgaengig">Rückgängig</button>` : "";
+      if (this.gTab === 2) return `<button class="leise k" data-ent="${esc(e.id)}" data-a="loeschen" data-sicher="Sicher löschen?">Löschen</button>${e.kann ? `<button class="leise k g" data-ent="${esc(e.id)}" data-a="doch">Doch übernehmen</button>` : ""}`;
+      return e.id.startsWith("raum:") ? `<button class="leise k g" data-lernen="${esc(e.id)}">Neu lernen</button>` : "";
+    };
+    const sw = (k, n, std) => `<label class="sw">${n}<input type="checkbox" data-opt="${k}" ${(o[k] ?? std) ? "checked" : ""}></label>`;
+    box.innerHTML = `<div class="gl" style="display:flex;gap:24px;width:1200px;max-width:100%;align-items:stretch">
+      <div style="width:300px;display:flex;flex-direction:column;gap:12px;flex:none">
+        <h1 style="font-size:28px;margin-bottom:4px">ARES lernt</h1>
+        <p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:${MU}">ARES beobachtet, was du von Hand änderst, und macht daraus Vorschläge. Nichts wird ohne dein OK geändert – und alles lässt sich rückgängig machen.</p>
+        ${T.map((r, i) => `<button data-gtab="${i}" style="display:flex;align-items:center;gap:10px;min-height:52px;border-radius:14px;padding:10px 16px;font-size:15px;font-weight:600;background:${i === this.gTab ? "#2a2318" : K1};color:${TX};border:${i === this.gTab ? `2px solid ${G}` : `1px solid ${LI}`}">
+          <span style="flex:1;text-align:left">${r.n}</span><span style="min-width:28px;text-align:center;border-radius:999px;padding:3px 8px;font-size:13px;font-weight:700;${i === 0 && r.L.length ? "background:#c0563a;color:#fff" : `background:#2a2530;color:${HE}`}">${r.L.length}</span></button>`).join("")}
+        <div style="margin-top:auto;background:${K1};border:1px solid ${LI};border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px">
+          <div class="cap">Lernen</div>
+          ${sw("komfort_an", "Vorschläge machen", true)}
+          <label class="sw">Erst nach gleichen Tagen <span style="display:flex;align-items:center;gap:6px"><button class="x" style="width:36px;height:36px" data-tage="-1" aria-label="weniger">−</button><b>${o.komfort_tage ?? 3}</b><button class="x" style="width:36px;height:36px" data-tage="1" aria-label="mehr">+</button></span></label>
+          ${sw("frueher_starten", "Heizzeit früher starten", true)}
+          ${sw("ansage_vorschlag", "Ansage bei neuem Vorschlag", false)}</div></div>
+      <div class="karte" style="flex:1;padding:26px 30px;gap:14px;min-width:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div><h2 style="font-size:24px">${t.t}</h2><div style="font-size:13px;color:${MU};margin-top:4px">${t.u}</div></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${raeume.map((n) => `<button data-gf="${esc(n)}" style="min-height:36px;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;background:${n === this.gFilter ? G : K3};color:${n === this.gFilter ? "#1a1408" : HE};border:1px solid ${n === this.gFilter ? G : LI}">${esc(n)}</button>`).join("")}</div></div>
+        ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
+        ${list.map((e) => `<div class="box" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;${e.weg ? "opacity:.55" : ""}">
+          <div style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:${t.bg};color:${t.fg}">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[this.gTab === 2 ? "x" : this.gTab === 1 ? (e.q === "holz" ? "holz" : "ok") : QUELLE_ICON[e.q] || "zeit"]}"></path></svg></div>
+          <div style="flex:1;min-width:200px"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span class="cap" style="letter-spacing:1px">${esc(e.raum)}</span><span style="font-size:12px;color:${MU2}">${esc(e.wann)}</span></div>
+            <div style="font-size:15px;line-height:1.4;margin-top:3px">${esc(e.text)}</div>${e.grund ? `<div style="font-size:12px;color:${MU2};margin-top:3px">${esc(e.grund)}</div>` : ""}</div>
+          <div style="display:flex;gap:8px;flex-shrink:0">${knopf(e)}</div></div>`).join("")}
+        ${list.length ? "" : `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:${MU2};font-size:15px;min-height:200px">Hier ist gerade nichts.</div>`}</div></div>`;
+    box.querySelectorAll("[data-gtab]").forEach((b) => b.onclick = () => { this.gTab = +b.dataset.gtab; this.gFilter = "Alle"; this._msg = null; this._seite(); });
+    box.querySelectorAll("[data-gf]").forEach((b) => b.onclick = () => { this.gFilter = b.dataset.gf; this._seite(); });
+    box.querySelectorAll("[data-opt]").forEach((c) => c.onchange = async () => { await this._speichern({ [c.dataset.opt]: c.checked }); this._seite(); });
+    box.querySelectorAll("[data-tage]").forEach((b) => b.onclick = async () => { const n = Math.max(2, Math.min(7, (o.komfort_tage ?? 3) + +b.dataset.tage)); await this._speichern({ komfort_tage: n }); this._seite(); });
+    box.querySelectorAll("[data-lernen]").forEach((b) => b.onclick = async () => {
+      if (!b.dataset.ok) { b.dataset.ok = "1"; b.textContent = "Sicher? Alles für diesen Raum vergessen"; return; }
+      b.disabled = true;
+      try { await this._h.callWS({ type: "ares_smart_home/neu_lernen", was: b.dataset.lernen }); this._msg = ["ok", "ARES lernt diesen Raum neu."]; } catch (e) { this._msg = ["err", e.message || String(e)]; }
+      await this._laden(); this._seite();
+    });
+    this._entEvents(box);
   }
 }
 if (!customElements.get("ares-panel")) customElements.define("ares-panel", AresPanel);

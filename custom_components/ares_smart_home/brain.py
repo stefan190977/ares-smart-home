@@ -312,7 +312,9 @@ class AresBrain:
             ids = [vid]
         erledigt = False
         for i in ids:
-            v = self.vorschlaege.entscheiden(i, ok, dt_util.now().strftime("%d.%m. %H:%M"))
+            vor = self.vorschlaege.offen.get(i)
+            vorher = self._zustand_holen(vor) if (ok and vor) else None
+            v = self.vorschlaege.entscheiden(i, ok, dt_util.now().strftime("%d.%m. %H:%M"), vorher)
             if v is None:
                 continue
             erledigt = True
@@ -325,6 +327,88 @@ class AresBrain:
             await self._save()
             self._dirty()
         return erledigt
+
+    # ------------------------------------------------------------------ Rückgängig / Doch übernehmen
+    def _ort(self, v: Vorschlag) -> tuple[dict, str] | None:
+        """Wo ein Vorschlag seinen Wert ablegt (Behälter, Schlüssel)."""
+        d, q = v.daten, v.quelle
+        if q == "heizung":
+            return self.data["raeume"].setdefault(d["raum"], {}), "aktiv"
+        if q == "komfort":
+            return self.data["komfort"].setdefault(d["raum"], {}).setdefault(d["slot"], {"offset": 0.0, "log": {}}), "offset"
+        if q == "holz":
+            return self.data["holz"], "aktiv"
+        if q == "zeit":
+            return self.data["regeln"]["zeit"], f"{d['licht']}|{d['art']}"
+        if q == "vorheizen":
+            return self.data["regeln"]["vorheizen"], f"{d['raum']}|{d['art']}"
+        return None
+
+    def _zustand_holen(self, v: Vorschlag | None) -> dict | None:
+        if v is None:
+            return None
+        if v.quelle == "licht":
+            return {"drin": v.daten["licht"] in self.data["regeln"]["ankunft"].get(v.daten["person"], [])}
+        ort = self._ort(v)
+        if ort is None:
+            return None
+        beh, key = ort
+        return {"da": key in beh, "wert": beh.get(key)}
+
+    def _zustand_setzen(self, v: Vorschlag, vorher: dict | None) -> None:
+        if vorher is None:
+            return
+        if v.quelle == "licht":
+            liste = self.data["regeln"]["ankunft"].setdefault(v.daten["person"], [])
+            if not vorher.get("drin") and v.daten["licht"] in liste:
+                liste.remove(v.daten["licht"])
+            return
+        ort = self._ort(v)
+        if ort is None:
+            return
+        beh, key = ort
+        if vorher.get("da"):
+            beh[key] = vorher.get("wert")
+        else:
+            beh.pop(key, None)
+
+    async def async_rueckgaengig(self, vid: str) -> bool:
+        """Übernommenen Vorschlag zurücknehmen – alter Zustand wird wiederhergestellt."""
+        e = self.vorschlaege.letzte_uebernahme(vid)
+        if e is None or not e.get("vorschlag"):
+            return False
+        v = Vorschlag(**e["vorschlag"])
+        self._zustand_setzen(v, e.get("vorher"))
+        e["rueckgaengig"] = dt_util.now().strftime("%d.%m. %H:%M")
+        self._log("freigabe", v.titel, "undone" if self.en else "rückgängig gemacht")
+        await self._save()
+        self._dirty()
+        return True
+
+    async def async_doch_uebernehmen(self, vid: str) -> bool:
+        info = self.vorschlaege.abgelehnt_info.get(vid)
+        if not info:
+            return False
+        felder = {k: info[k] for k in ("id", "quelle", "titel", "text", "details", "daten", "erstellt", "sicherheit") if k in info}
+        v = Vorschlag(**felder)
+        vorher = self._zustand_holen(v)
+        self._uebernehmen(v)
+        self.vorschlaege.eintragen(v, True, dt_util.now().strftime("%d.%m. %H:%M"), vorher)
+        self._zaehle("freigegeben")
+        self._log("freigabe", v.titel, "approved" if self.en else "doch übernommen")
+        await self._save()
+        self._dirty()
+        return True
+
+    async def async_abgelehnt_loeschen(self, vid: str) -> bool:
+        """Abgelehnten Vorschlag vergessen – ARES darf ihn später wieder vorschlagen."""
+        a = self.vorschlaege.abgelehnt.pop(vid, None)
+        b = self.vorschlaege.abgelehnt_info.pop(vid, None)
+        if a is None and b is None:
+            return False
+        await self._save()
+        self._dirty()
+        return True
 
     def _uebernehmen(self, v: Vorschlag) -> None:
         d = v.daten
