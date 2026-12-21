@@ -21,17 +21,42 @@ const GRUPPEN = [
 const REITER = GRUPPEN.flatMap(([, , l]) => l);
 const GRUPPE_VON = Object.fromEntries(GRUPPEN.flatMap(([g, , l]) => l.map(([k]) => [k, g])));
 const ARTEN = [
-  { id: "holz", wert: "holz", name: "Holzvergaser + Puffer", kurz: "Holz", text: "Kessel, Puffer, Vorlauf. ARES erkennt „Puffer warm“ und sagt, wann nachgelegt werden muss.",
-    rollen: ["Kessel", "Vorlauf", "Puffer oben", "Puffer Mitte", "Puffer unten", "Außen"] },
-  { id: "wp", wert: "waermepumpe", name: "Wärmepumpe", kurz: "Wärmepumpe", text: "Vorlauf, Außentemperatur, optional Leistung. ARES heizt bevorzugt bei Sonnenstrom.",
-    rollen: ["Vorlauf", "Außen", "Läuft / Leistung"] },
-  { id: "gas", wert: "kessel", name: "Gas- / Öl-Therme", kurz: "Gas/Öl", text: "Vorlauf und Brenner-Status. ARES senkt nachts ab und verhindert Takten.",
-    rollen: ["Vorlauf", "Brenner", "Außen"] },
-  { id: "keine", wert: "keiner", name: "Nur Thermostate", kurz: "Keine", text: "Keine Kesseldaten (z. B. Wohnung). ARES regelt nur die Räume.", rollen: ["Außen"] },
+  { id: "holz", wert: "holz", name: "Holzvergaser + Puffer", kurz: "Holz", text: "Kessel, Puffer, Abgas. ARES rechnet aus, wie voll der Puffer ist und wann du nachlegen musst.",
+    rollen: ["Kessel", "Vorlauf", "Puffer oben", "Puffer Mitte", "Puffer unten", "Außen"],
+    extra: ["Puffer (weitere Schicht)", "Abgas", "Kessel-Rücklauf", "Laddomat", "Heizkreis-Rücklauf", "Warmwasser", "Weitere"],
+    felder: [["puffer_liter", "Puffergröße", "Liter"], ["puffer_min", "Puffer reicht nicht mehr unter", "°C"]],
+    hilfe: { fuehler: "Kessel, Vorlauf, Puffer oben/Mitte/unten (beliebig viele Schichten), Abgas, Kessel-Rücklauf, Laddomat, Heizkreis-Rücklauf, Warmwasser, Außen – und alles Weitere.",
+      lernt: ["Wie voll der Puffer ist (in % oder kWh) und wie lange die Wärme reicht", "Wann du nachlegen musst – als Uhrzeit", "Wie lange ein Abbrand dauert und wie viel er in den Puffer bringt (Abgas zeigt Anfang und Ende)", "Wie viel Wärme das Haus bei welcher Außentemperatur braucht", "Ob der Laddomat richtig lädt (Rücklauf zu kalt?)", "Überhitzungsschutz: zu heißer Kessel → alle Heizkörper auf"],
+      einstellung: "Puffergröße in Litern und ab welcher Temperatur es für die Heizkörper nicht mehr reicht. Ohne Literangabe rechnet ARES in Prozent." } },
+  { id: "wp", wert: "waermepumpe", name: "Wärmepumpe", kurz: "Wärmepumpe", text: "Vorlauf, Außen, Strom. ARES heizt bevorzugt bei Sonnenstrom oder günstigem Strom.",
+    rollen: ["Vorlauf", "Außen", "Läuft / Leistung"],
+    extra: ["Rücklauf", "Strom heute", "Wärmemenge heute", "Abtauen", "Warmwasser", "Puffer (weitere Schicht)", "Weitere"],
+    felder: [["wp_leistung_kw", "Heizleistung", "kW"]],
+    hilfe: { fuehler: "Vorlauf, Rücklauf, Außen, Stromverbrauch (W oder kWh), Wärmemenge, Kompressor an/aus, Abtauen, Warmwasser, Puffer – und alles Weitere.",
+      lernt: ["Wie effizient sie läuft (COP: Wärme pro kWh Strom, je nach Außentemperatur)", "Ob sie taktet (zu oft kurz an und aus)", "Wann Heizen am günstigsten ist – Sonnenstrom oder billiger Strompreis", "Ob die Heizkurve passt („Vorlauf könnte 2° niedriger sein“)", "Wie oft sie abtaut"],
+      einstellung: "Die Heizleistung in kW (steht auf dem Typenschild). Für Strompreis-Heizen siehe Strom." } },
+  { id: "gas", wert: "kessel", brennstoff: "gas", name: "Gasheizung", kurz: "Gas", text: "Gastherme oder Brennwertkessel: Vorlauf, Rücklauf, Brenner. ARES verhindert Takten und spart Gas.",
+    rollen: ["Vorlauf", "Brenner", "Außen"],
+    extra: ["Rücklauf", "Modulation", "Abgas", "Gaszähler", "Warmwasser", "Wasserdruck", "Weitere"],
+    felder: [["gaspreis", "Gaspreis", "€/kWh"]],
+    hilfe: { fuehler: "Vorlauf, Rücklauf, Außen, Brenner an/aus oder Modulation in %, Abgas, Gaszähler (m³ oder kWh), Warmwasser, Wasserdruck – und alles Weitere.",
+      lernt: ["Gasverbrauch pro Tag je nach Außentemperatur – und was er kostet", "Ob die Therme taktet", "Brennwert: ob der Rücklauf kalt genug ist (unter ca. 55 °C), sonst Vorschlag für eine niedrigere Heizkurve", "Wasserdruck fällt langsam → Wasser nachfüllen"],
+      einstellung: "Der Gaspreis pro kWh – für die Kosten." } },
+  { id: "oel", wert: "kessel", brennstoff: "oel", name: "Ölheizung", kurz: "Öl", text: "Vorlauf, Brenner, Öltank. ARES sagt dir, wie lange das Öl noch reicht.",
+    rollen: ["Vorlauf", "Brenner", "Außen"],
+    extra: ["Rücklauf", "Abgas", "Öltank", "Warmwasser", "Weitere"],
+    felder: [["oeltank_liter", "Tankgröße", "Liter"], ["oelpreis", "Ölpreis", "€/Liter"]],
+    hilfe: { fuehler: "Vorlauf, Rücklauf, Außen, Brenner an/aus, Abgas, Öltank-Füllstand (Liter oder %), Warmwasser – und alles Weitere.",
+      lernt: ["Ölverbrauch pro Tag je nach Außentemperatur", "„Öl reicht noch bis ca. …“ – rechtzeitig nachbestellen", "Brennerstarts und Laufzeit, Warnung beim Takten", "Ob Heizkurve und Nachtabsenkung passen", "Abgas: ob der Wirkungsgrad schlechter wird (Service fällig?)"],
+      einstellung: "Tankgröße in Litern und Ölpreis – für Reichweite und Kosten." } },
+  { id: "keine", wert: "keiner", name: "Nur Thermostate", kurz: "Keine", text: "Keine Kesseldaten (z. B. Wohnung). ARES regelt nur die Räume.", rollen: ["Außen"], extra: ["Weitere"], felder: [],
+    hilfe: { fuehler: "Nur die Außentemperatur (optional) – den Rest machen die Thermostate in den Räumen.",
+      lernt: ["Wie schnell jeder Raum warm wird und auskühlt", "Wann eine Heizzeit früher starten muss, damit es pünktlich warm ist", "Deine Handänderungen als Vorschlag für die Heiztabelle"],
+      einstellung: "Keine – einfach weiter zu den Räumen." } },
 ];
 const ROLLE_KEY = { "Kessel": "boiler_sensor", "Vorlauf": "flow_sensor", "Puffer oben": "puffer_oben_sensor", "Puffer Mitte": "puffer_mitte_sensor",
   "Puffer unten": "puffer_unten_sensor", "Außen": "outdoor_sensor", "Läuft / Leistung": "erzeuger_laeuft", "Brenner": "erzeuger_laeuft" };
-const EXTRA_ROLLEN = ["Rücklauf", "Abgas", "Weitere"];
+const NICHT_TEMP = /Läuft|Brenner|Strom|Wärmemenge|Abtauen|Modulation|Gaszähler|Wasserdruck|Öltank/;
 const SCHRITTE = ["Wärmequelle", "Räume", "Heizzeiten", "Licht", "Solar", "Benachrichtigungen"];
 const ICON = {
   zeit: "M12 6v6l4 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18", temp: "M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0",
@@ -339,8 +364,12 @@ class AresPanel extends HTMLElement {
     if (this.schritt === 5) return this._sSolar(box);
     return this._s4(box);
   }
-  _artVon(w) { return ARTEN.find((a) => a.wert === w || (w === "puffer" && a.id === "holz")) || ARTEN[3]; }
-  _art() { return this._artVon(this.entwurf.waermeerzeuger || this.d.erzeuger); }
+  _artVon(w, b) {
+    b = b ?? (this.entwurf?.brennstoff || this.d?.optionen?.brennstoff);
+    if (w === "kessel") return ARTEN.find((a) => a.brennstoff === (b || "gas"));
+    return ARTEN.find((a) => a.wert === w || (w === "puffer" && a.id === "holz")) || ARTEN[ARTEN.length - 1];
+  }
+  _art() { return this._artVon(this.entwurf.waermeerzeuger || this.d.erzeuger, this.entwurf.brennstoff); }
   _fRowsBauen() {
     const o = this.entwurf, art = this._art(), rows = [];
     art.rollen.forEach((r) => rows.push({ rolle: r, e: o[ROLLE_KEY[r]] || "" }));
@@ -351,28 +380,38 @@ class AresPanel extends HTMLElement {
   _fRowsSync() { this.shadowRoot.querySelectorAll("[data-fe]").forEach((s) => { if (this._fRows[+s.dataset.fe]) this._fRows[+s.dataset.fe].e = s.value; }); }
   _s1(box) {
     if (!this._fRows) this._fRowsBauen();
-    const art = this._art(), rows = this._fRows, rollenOpt = [...art.rollen, ...EXTRA_ROLLEN];
+    const art = this._art(), rows = this._fRows, rollenOpt = [...art.rollen, ...art.extra];
+    const hilfe = this._hilfeArt ? ARTEN.find((a) => a.id === this._hilfeArt) : null;
     box.innerHTML = `<div class="karte" style="width:880px;max-width:100%;padding:30px 44px;gap:16px">${this._kopf(1)}
       <h1 style="font-size:32px">Womit heizt du?</h1>
       <p style="margin:-8px 0 0;font-size:15px;color:${HE};line-height:1.5">ARES passt die Regelung an deine Anlage an. Fehlt ein Fühler, regelt ARES trotzdem – nur mit weniger Wissen.</p>
       <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">${ARTEN.map((a) => `
-        <button data-art="${a.id}" style="text-align:left;min-height:80px;border-radius:14px;padding:12px 16px;background:${a.id === art.id ? "#2a2318" : K3};border:${a.id === art.id ? `2px solid ${G}` : `1px solid ${LI}`}">
-          <div style="font-size:17px;font-weight:600;color:${TX}">${a.name}</div><div style="font-size:13px;color:${MU};line-height:1.45;margin-top:6px">${a.text}</div></button>`).join("")}</div>
+        <div style="position:relative"><button data-art="${a.id}" style="width:100%;text-align:left;min-height:84px;border-radius:14px;padding:12px 52px 12px 16px;background:${a.id === art.id ? "#2a2318" : K3};border:${a.id === art.id ? `2px solid ${G}` : `1px solid ${LI}`}">
+          <div style="font-size:17px;font-weight:600;color:${TX}">${a.name}</div><div style="font-size:13px;color:${MU};line-height:1.45;margin-top:6px">${a.text}</div></button>
+          <button data-hilfe="${a.id}" aria-label="Was ARES bei ${a.name} kann" title="Mehr erfahren" style="position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:1px solid ${G};background:${this._hilfeArt === a.id ? G : "#2a2318"};color:${this._hilfeArt === a.id ? "#1a1408" : G};font-weight:700;font-size:15px">?</button></div>`).join("")}</div>
+      ${hilfe ? `<div role="region" aria-label="Erklärung ${hilfe.name}" style="background:${TX};color:#1a1408;border-radius:14px;padding:16px 18px;font-size:14px;line-height:1.5;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b style="font-size:16px">${hilfe.name}: was ARES damit kann</b><button data-hilfe="${hilfe.id}" aria-label="Schließen" style="background:none;border:0;font-size:20px;color:#6a5a3a">×</button></div>
+        <div><b>Fühler, die du eintragen kannst:</b> ${hilfe.hilfe.fuehler}</div>
+        <div><b>Was ARES daraus lernt:</b><ul style="margin:4px 0 0 18px;padding:0">${hilfe.hilfe.lernt.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+        <div><b>Einstellungen:</b> ${hilfe.hilfe.einstellung}</div>
+        <div style="font-size:12px;color:#6a5a3a">Fühler mit „Weitere“: ARES lernt selbst, was für sie normal ist, und meldet Ungewöhnliches unter „Läuft alles?“. Fehlt ein Fühler, regelt ARES trotzdem – nur mit weniger Wissen.</div></div>` : ""}
       <div class="box" style="display:flex;flex-direction:column;gap:8px">
         <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Fühler (optional) · ${esc(art.name)}</span><span style="font-size:12px;color:${MU2}">${rows.filter((r) => r.e).length} Fühler · beliebig viele</span></div>
         <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${rows.map((r, i) => `
           <div style="display:flex;align-items:center;gap:6px">
             <select class="rolle" data-rolle="${i}" aria-label="Art">${rollenOpt.map((x) => `<option ${x === r.rolle ? "selected" : ""}>${x}</option>`).join("")}</select>
-            ${this._select(r.rolle === "Läuft / Leistung" || r.rolle === "Brenner" ? "laeuft" : "temp", r.e, `data-fe="${i}" aria-label="Sensor"`)}
+            ${this._select(r.rolle === "Läuft / Leistung" || r.rolle === "Brenner" ? "laeuft" : NICHT_TEMP.test(r.rolle) ? "alle" : "temp", r.e, `data-fe="${i}" aria-label="Sensor"`)}
             <button class="x" data-fx="${i}" aria-label="entfernen">×</button></div>`).join("")}</div>
         <button class="add" data-fadd>+ Fühler hinzufügen</button></div>
+      ${art.felder.length ? `<div class="box" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:${HE}"><span class="cap" style="margin-right:auto">Für die Rechnung</span>
+        ${art.felder.map(([k, n, e]) => `<label style="display:flex;align-items:center;gap:8px">${n} <input type="text" inputmode="decimal" data-af="${k}" value="${esc(this.entwurf[k] ?? (k === "puffer_min" ? 40 : ""))}" style="width:90px"> ${e}</label>`).join("")}</div>` : ""}
       ${this._fuss(1)}</div>`;
     box.querySelectorAll("[data-art]").forEach((b) => b.onclick = () => {
-      const a = ARTEN.find((x) => x.id === b.dataset.art); this._fRowsSync(); this.entwurf.waermeerzeuger = a.wert;
+      const a = ARTEN.find((x) => x.id === b.dataset.art); this._fRowsSync(); this.entwurf.waermeerzeuger = a.wert; this.entwurf.brennstoff = a.brennstoff || null;
       const alt = this._fRows; this._fRowsBauen();
       alt.filter((r) => r.e).forEach((r) => {
         const z = this._fRows.find((x) => x.rolle === r.rolle && !x.e);
-        if (z) z.e = r.e; else if (!this._fRows.some((x) => x.e === r.e)) this._fRows.push({ rolle: EXTRA_ROLLEN.includes(r.rolle) ? r.rolle : "Weitere", e: r.e });
+        if (z) z.e = r.e; else if (!this._fRows.some((x) => x.e === r.e)) this._fRows.push({ rolle: a.extra.includes(r.rolle) ? r.rolle : "Weitere", e: r.e });
       });
       this._geaendert = true; this._seite();
     });
@@ -384,11 +423,14 @@ class AresPanel extends HTMLElement {
       this._geaendert = true; this._seite();
     });
     box.querySelector("[data-fadd]").onclick = () => { this._fRowsSync(); this._fRows.push({ rolle: "Weitere", e: "" }); this._seite(); };
+    box.querySelectorAll("[data-hilfe]").forEach((b) => b.onclick = () => { this._hilfeArt = this._hilfeArt === b.dataset.hilfe ? null : b.dataset.hilfe; this._fRowsSync(); this._seite(); });
+    box.querySelectorAll("[data-af]").forEach((i) => i.onchange = () => { const v = parseFloat(String(i.value).replace(",", ".")); this.entwurf[i.dataset.af] = isNaN(v) ? null : v; this._geaendert = true; });
     this._schrittEvents(box, () => this._s1speichern());
   }
   async _s1speichern() {
     this._fRowsSync();
-    const teil = { waermeerzeuger: this._art().wert };
+    const art = this._art(), teil = { waermeerzeuger: art.wert, brennstoff: art.brennstoff || null };
+    art.felder.forEach(([k]) => { teil[k] = this.entwurf[k] ?? (k === "puffer_min" ? 40 : null); });
     Object.values(ROLLE_KEY).forEach((k) => teil[k] = null);
     const extra = [], rollen = {};
     this._fRows.filter((r) => r.e).forEach((r) => {
