@@ -57,6 +57,61 @@ const ARTEN = [
 const ROLLE_KEY = { "Kessel": "boiler_sensor", "Vorlauf": "flow_sensor", "Puffer oben": "puffer_oben_sensor", "Puffer Mitte": "puffer_mitte_sensor",
   "Puffer unten": "puffer_unten_sensor", "Außen": "outdoor_sensor", "Läuft / Leistung": "erzeuger_laeuft", "Brenner": "erzeuger_laeuft" };
 const NICHT_TEMP = /Läuft|Brenner|Strom|Wärmemenge|Abtauen|Modulation|Gaszähler|Wasserdruck|Öltank/;
+const HILFE = {
+  einrichten: ["Einrichten – Übersicht", "Hier richtest du ARES ein: Heizung, Räume, Licht, Solar und Benachrichtigungen. Jede Kachel zeigt, was schon eingestellt ist (✓).",
+    ["Tippe eine Kachel an, um diesen Bereich zu ändern.", "„Der Reihe nach einrichten“ führt dich durch alle 6 Schritte.", "„Geräte automatisch finden“ sucht Thermostate, Fühler und Fenster selbst."],
+    "Nichts davon schaltet sofort etwas – ARES fragt immer erst, und mit dem Testmodus kannst du alles gefahrlos ausprobieren."],
+  e1: ["Wärmequelle", "Womit du heizt und welche Fühler deine Anlage hat. Daraus rechnet ARES, wie viel Wärme da ist.",
+    ["Heizungsart antippen – das „?“ in jeder Kachel erklärt, was ARES damit kann.", "Für jeden Fühler die Rolle wählen (Kessel, Puffer, Abgas …) und den Sensor dazu.", "„+ Fühler hinzufügen“ – beliebig viele, auch „Weitere“."],
+    "Fühler mit „Weitere“ beobachtet ARES selbst und meldet, wenn einer ungewöhnliche Werte zeigt."],
+  e2: ["Räume & Fühler", "Jeder Raum mit seinen Thermostaten, Temperaturfühlern und Fenstern.",
+    ["Raum oben antippen, um ihn zu bearbeiten – Name antippen zum Umbenennen.", "„ARES regelt diesen Raum“: ARES stellt die Thermostate selbst nach der Heiztabelle. Aus: ARES beobachtet nur.", "Mehrere Fühler: Mittelwert, Minimum oder Maximum wählen.", "„Geräte automatisch finden“ sucht alles neu – deine Einstellungen bleiben."],
+    "Erst mit Testmodus einschalten – dann rechnet ARES nur mit, ohne zu schalten."],
+  e3: ["Heizzeiten", "Die Heiztabelle für die Räume, die ARES selbst regelt.", ["Siehe „Heiztabelle“ – hier ist sie direkt in der Einrichtung."], "Ohne „ARES regelt“ bleibt diese Seite leer."],
+  e4: ["Licht & Personen", "Welche Lampen und Schalter ARES beobachten soll und wer im Haus wohnt.",
+    ["Häkchen setzen oder per Raum „alle“ antippen.", "„Auch andere Schalter zeigen“ für Steckdosen mit Lampe.", "Personen anhaken – für „Licht an beim Heimkommen“."],
+    "ARES schaltet nie ein Licht ohne dein OK – es merkt sich nur und fragt dann."],
+  e5: ["Solar & Akku", "Welche Sensoren deine Solaranlage, deinen Akku und den Netzzähler messen.",
+    ["Die wahrscheinlichsten Sensoren sind schon angehakt – prüfen und anpassen.", "Akku-Größe und Strompreis eintragen, dann rechnet ARES Reichweite und Ersparnis."],
+    "Keine Solaranlage? „Keine Solaranlage“ und „Weiter“."],
+  e6: ["Benachrichtigungen", "Wie und wann ARES Bescheid sagt.",
+    ["Lautsprecher für Ansagen wählen.", "„Nachricht ans Handy“: z. B. dein iPhone.", "Ruhezeit: dann bleibt ARES still."],
+    "Batterie-Grenzen stellst du unter ARES → Läuft alles? ein."],
+  heiztabelle: ["Heiztabelle", "Für jeden Raum, den ARES regelt: Wochenprogramme und Heizzeiten.",
+    ["Links den Raum wählen, oben das Programm (bis zu 8).", "Tag antippen, dann Heizzeiten mit −/+ ändern oder „+ Heizzeit“ (bis zu 8 pro Tag).", "„Übrige Zeit“ = Temperatur außerhalb der Heizzeiten. „wie am Vortag“ übernimmt den Tag davor.", "„Nur heute“ für eine Ausnahme bis zu einer Uhrzeit."],
+    "Änderungen speichern sich sofort – du musst nichts bestätigen."],
+  anlage: ["Anlage", "Was deine Wärmequelle gerade macht – mit allen eingetragenen Fühlern – und was ARES dazu fragt.",
+    ["Vorschläge rechts mit „Übernehmen“ oder „Nein danke“ entscheiden.", "Heizungsart oder Fühler ändern: oben auf die Art tippen."],
+    "Fehlende Fühler werden einfach ausgeblendet."],
+  test: ["Testmodus", "ARES rechnet für alle Räume mit „ARES regelt“ mit, schaltet aber nichts. Du siehst, was es gemacht hätte.",
+    ["„Testmodus starten“ – 7 Tage sind ein guter Zeitraum.", "Die Tabelle zeigt: was wirklich eingestellt ist – und was ARES anders gemacht hätte.", "„Jetzt scharf schalten“, wenn alles passt."],
+    "Deine CCU und dein bisheriges System laufen im Testmodus ganz normal weiter."],
+  licht: ["Licht", "Deine Lichter, was ARES bemerkt hat und welche Regeln schon laufen.",
+    ["Licht antippen schaltet es um.", "Vorschläge mit „Übernehmen“ oder „Nein“ entscheiden.", "Rechts: Regeln ein/aus und deine Szenen."],
+    "„Freigegebene Regeln ausführen“ muss an sein, damit übernommene Regeln auch schalten."],
+  solar: ["Solar", "Was die Sonne bringt, wohin der Strom geht und wie lange der Akku reicht.",
+    ["„Sensoren ändern“ zum Anpassen, „Automatisch suchen“ findet sie neu.", "Akku-Größe eintragen für die Reichweite."],
+    "Grün „Überschuss“ = guter Zeitpunkt für Waschmaschine & Co."],
+  strom: ["Strompreis", "Bei günstigem Strom heizt ARES etwas vor, bei teurem etwas weniger – vor allem für Wärmepumpen.",
+    ["Oben „An“ einschalten und eine Preisquelle wählen (Tibber, Nordpool, EPEX …).", "Mit −/+ festlegen, wie weit ARES höchstens vor- oder zurückheizt."],
+    "Es wird nie kälter als dein Soll minus der eingestellten Grenze."],
+  uebersicht: ["Heute", "Was heute los ist: draußen, wer zu Hause ist, wie viel Wärme da ist, und was ARES heute plant.",
+    ["„Nur heute anders“: Raum, Temperatur und bis wann – danach läuft das Programm normal.", "„Boost alle“ heizt alle geregelten Räume kurz voll.", "„Ferien“ schaltet die Ferien-Programme ein."],
+    "Rot bei „Achtung“ = etwas braucht dich (Fenster offen, Holz nachlegen …)."],
+  gelernt: ["Gelernt", "Alles, was ARES gelernt hat – offen, übernommen, abgelehnt – und was es über dein Haus weiß.",
+    ["„Übernehmen“ oder „Nein danke“ bei neuen Vorschlägen.", "„Rückgängig“ nimmt etwas Übernommenes zurück.", "„Doch übernehmen“ holt Abgelehntes zurück.", "Links unten: wie ARES lernen soll."],
+    "Nichts wird ohne dein OK geändert."],
+  lernt: ["Lernt noch", "Wie weit ARES mit dem Lernen ist: pro Raum, bei deinen Handänderungen, beim Holzkessel und beim Licht.",
+    ["Einfach anschauen – hier musst du nichts tun."], "Ist ein Balken voll, fragt ARES unter „Gelernt“, ob es das Wissen übernehmen soll."],
+  woche: ["Deine Woche", "Die letzten 7 Tage: Abbrände, wie genau geregelt wurde, Fenster offen, Heizstunden pro Raum.",
+    ["Mit ‹ › zu früheren Wochen blättern.", "Unten: Wochenbericht ans Handy ein/aus."], "Die Zahlen kommen aus dem Verlauf von Home Assistant."],
+  probleme: ["Läuft alles?", "ARES prüft rund um die Uhr Thermostate, Fühler, Fenster, Heizraum und alle Batterien im Haus.",
+    ["Bei einem Hinweis „Erledigt“ oder „Erinnern in 1 Woche“.", "Batterien: ab wann ARES warnt, ab wann es wichtig ist, und wohin die Nachricht geht."],
+    "Hausakkus (Solar) und Handys zählen nicht als Batterie."],
+  ereignisse: ["Ereignisse", "Alles, was ARES bemerkt und getan hat – die letzten 150 Einträge.", ["Links nach Art filtern."], "Hilfreich, wenn du wissen willst, warum etwas passiert ist."],
+  teilen: ["Teilen", "Ein Wochenprogramm als Code weitergeben oder eines übernehmen.",
+    ["Programm wählen, „Code kopieren“ und weitergeben.", "Code einfügen, Raum wählen, „Als neues Programm übernehmen“."], "Raumnamen und Geräte werden nicht mitgeschickt."],
+};
 const SCHRITTE = ["Wärmequelle", "Räume", "Heizzeiten", "Licht", "Solar", "Benachrichtigungen"];
 const ICON = {
   zeit: "M12 6v6l4 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18", temp: "M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0",
@@ -147,7 +202,7 @@ class AresPanel extends HTMLElement {
       .utab.on{color:${G};border-bottom-color:${G}}
       .utab .zahl{background:#c0563a;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:6px}
       .tab .zahl{background:#c0563a;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:6px}
-      .seite{padding:28px 32px;box-sizing:border-box;display:flex;justify-content:center}
+      .seite{padding:28px 32px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center}
       .karte{background:${K1};border:1px solid ${LI};border-radius:20px;box-sizing:border-box;display:flex;flex-direction:column}
       .box{background:${K2};border:1px solid ${LI};border-radius:14px;padding:14px 16px;box-sizing:border-box}
       .cap{font-size:12px;letter-spacing:1.5px;color:${G};font-weight:600;text-transform:uppercase}
@@ -198,6 +253,36 @@ class AresPanel extends HTMLElement {
     if (["einrichten", "anlage", "gelernt", "uebersicht", "licht", "ereignisse", "solar", "probleme", "test", "strom", "woche", "teilen", "lernt"].includes(this.reiter)) this._laden().then(() => this._seite());
   }
   _seite() {
+    this._seiteInnen();
+    try { this._hilfeEinbauen(); } catch (e) { /* Hilfe ist nur Zugabe */ }
+  }
+  _hilfeEinbauen() {
+    const box = this.shadowRoot?.getElementById("seite"), hilfe = HILFE[this.reiter];
+    if (!box || !hilfe) return;
+    let h = box.querySelector("h1, h2");
+    if (!h) { // Seiten ohne eigene Überschrift (z. B. Heiztabelle-Karte): kleine Kopfzeile davor
+      const kopf = document.createElement("div"); kopf.style.cssText = "width:1280px;max-width:100%;margin-bottom:12px";
+      kopf.innerHTML = `<h2 style="font-size:22px">${hilfe[0]}</h2>`; box.prepend(kopf); h = kopf.firstElementChild;
+    }
+    if (h.querySelector("[data-seitehilfe]")) return;
+    const offen = this._hilfeSeite === this.reiter;
+    const knopf = document.createElement("button");
+    knopf.dataset.seitehilfe = "1"; knopf.textContent = "?"; knopf.title = "Was ist das hier?"; knopf.setAttribute("aria-label", `Hilfe zu ${hilfe[0]}`);
+    knopf.style.cssText = `margin-left:10px;width:30px;height:30px;border-radius:50%;border:1px solid ${G};background:${offen ? G : "#2a2318"};color:${offen ? "#1a1408" : G};font:700 14px Inter,sans-serif;vertical-align:middle;cursor:pointer`;
+    knopf.onclick = () => { this._hilfeSeite = offen ? null : this.reiter; this._seite(); };
+    h.appendChild(knopf);
+    if (!offen) return;
+    const p = document.createElement("div");
+    p.setAttribute("role", "region"); p.setAttribute("aria-label", `Hilfe ${hilfe[0]}`);
+    p.style.cssText = `width:1200px;max-width:100%;box-sizing:border-box;background:${TX};color:#1a1408;border-radius:14px;padding:16px 18px;font-size:14px;line-height:1.5;margin-bottom:16px`;
+    p.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:16px">${hilfe[0]}</b><button data-hz aria-label="Schließen" style="background:none;border:0;font-size:20px;color:#6a5a3a;cursor:pointer">×</button></div>
+      <div style="margin-top:4px">${hilfe[1]}</div>
+      <div style="margin-top:8px"><b>Das kannst du hier tun:</b><ul style="margin:4px 0 0 18px;padding:0">${hilfe[2].map((x) => `<li>${x}</li>`).join("")}</ul></div>
+      <div style="margin-top:6px;font-size:13px;color:#6a5a3a">Tipp: ${hilfe[3]}</div>`;
+    p.querySelector("[data-hz]").onclick = () => { this._hilfeSeite = null; this._seite(); };
+    box.prepend(p);
+  }
+  _seiteInnen() {
     const box = this.shadowRoot?.getElementById("seite"); if (!box) return;
     this._karte = null;
     if (this.fehler && !this.d) { box.innerHTML = `<div class="karte" style="padding:30px;max-width:700px"><h2>ARES ist noch nicht bereit</h2><p style="color:${HE}">${esc(this.fehler)}</p></div>`; return; }
