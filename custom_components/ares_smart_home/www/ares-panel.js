@@ -24,7 +24,7 @@ const ARTEN = [
 const ROLLE_KEY = { "Kessel": "boiler_sensor", "Vorlauf": "flow_sensor", "Puffer oben": "puffer_oben_sensor", "Puffer Mitte": "puffer_mitte_sensor",
   "Puffer unten": "puffer_unten_sensor", "Außen": "outdoor_sensor", "Läuft / Leistung": "erzeuger_laeuft", "Brenner": "erzeuger_laeuft" };
 const EXTRA_ROLLEN = ["Rücklauf", "Abgas", "Weitere"];
-const SCHRITTE = ["Wärmequelle", "Räume", "Heizzeiten", "Benachrichtigungen"];
+const SCHRITTE = ["Wärmequelle", "Räume", "Heizzeiten", "Licht", "Solar", "Benachrichtigungen"];
 const ICON = {
   zeit: "M12 6v6l4 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18", temp: "M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0",
   holz: "M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-4 2-5c0 2 1 3 2 3c0-3 0-5 1-8", x: "M6 6l12 12M18 6L6 18", ok: "M5 12l5 5L20 7",
@@ -224,13 +224,13 @@ class AresPanel extends HTMLElement {
   _kopf(n) {
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:14px"><div class="logo" style="width:44px;height:44px;font-size:20px">A</div>
-      <div><div style="font-family:'Space Grotesk';font-weight:700;font-size:20px">ARES Smart Home einrichten</div><div style="font-size:13px;color:${MU}">Schritt ${n} von 4 · ${SCHRITTE[n - 1]}</div></div></div>
+      <div><div style="font-family:'Space Grotesk';font-weight:700;font-size:20px">ARES Smart Home einrichten</div><div style="font-size:13px;color:${MU}">Schritt ${n} von ${SCHRITTE.length} · ${SCHRITTE[n - 1]}</div></div></div>
       <div style="display:flex;gap:6px">${SCHRITTE.map((s, i) => `<button data-sprung="${i + 1}" aria-label="Schritt ${i + 1}: ${s}" title="${s}" style="width:40px;height:16px;border:0;padding:5px 0;background:transparent"><span style="display:block;height:6px;border-radius:3px;background:${i < n ? G : LI}"></span></button>`).join("")}</div></div>
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}`;
   }
   _fuss(n, weiterText = "Weiter") {
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      ${n > 1 ? `<button class="leise" data-zurueck>Zurück</button>` : `<span style="font-size:13px;color:${MU2}">Danach: Räume · Heizzeiten · Benachrichtigungen</span>`}
+      ${n > 1 ? `<button class="leise" data-zurueck>Zurück</button>` : `<span style="font-size:13px;color:${MU2}">Danach: Räume · Heizzeiten · Licht · Solar · Benachrichtigungen</span>`}
       <button class="gold" data-weiter>${weiterText}</button></div>`;
   }
   _schrittEvents(box, speichern) {
@@ -239,7 +239,7 @@ class AresPanel extends HTMLElement {
     const w = box.querySelector("[data-weiter]"); if (w) w.onclick = async () => {
       w.disabled = true; w.textContent = "Speichert …";
       if (await speichern()) {
-        if (this.schritt < 4) this.schritt++;
+        if (this.schritt < SCHRITTE.length) this.schritt++;
         else this._msg = ["ok", "Fertig ✓ – ARES ist eingerichtet. Deine Heiztabelle findest du oben unter „Heiztabelle“."];
         this._seite();
       } else { w.disabled = false; w.textContent = "Weiter"; }
@@ -253,6 +253,8 @@ class AresPanel extends HTMLElement {
     if (this.schritt === 1) return this._s1(box);
     if (this.schritt === 2) return this._s2(box);
     if (this.schritt === 3) return this._s3(box);
+    if (this.schritt === 4) return this._sLicht(box);
+    if (this.schritt === 5) return this._sSolar(box);
     return this._s4(box);
   }
   _artVon(w) { return ARTEN.find((a) => a.wert === w || (w === "puffer" && a.id === "holz")) || ARTEN[3]; }
@@ -425,10 +427,132 @@ class AresPanel extends HTMLElement {
     this._schrittEvents(box, async () => true);
   }
 
-  /* Schritt 4: Benachrichtigungen */
+  /* Schritt 4: Licht & Personen */
+  _lichtKandidaten() {
+    const h = this._h, LICHT = /licht|lampe|leuchte|light|lamp|beleuchtung|led|strahler|spot|deckenlicht|stehlampe|lichterkette/i;
+    const bereich = (e) => { const en = h.entities?.[e]; const a = en?.area_id || (en?.device_id && h.devices?.[en.device_id]?.area_id); return a ? (h.areas?.[a]?.name || a) : "Ohne Raum"; };
+    const raus = (e) => { const en = h.entities?.[e]; return en && (["browser_mod", "ares_smart_home"].includes(en.platform) || en.hidden || en.entity_category); };
+    const alle = Object.keys(h.states).filter((e) => (e.startsWith("light.") || e.startsWith("switch.")) && !raus(e));
+    const lichter = alle.filter((e) => e.startsWith("light.") || LICHT.test(e + " " + (h.states[e].attributes.friendly_name || "")));
+    const andere = alle.filter((e) => !lichter.includes(e));
+    return { lichter, andere, bereich };
+  }
+  _sLicht(box) {
+    const o = this.entwurf, h = this._h, { lichter, andere, bereich } = this._lichtKandidaten();
+    if (!this._lWahl) this._lWahl = new Set(o.lights || []);
+    if (!this._pWahl) this._pWahl = new Set(o.persons || []);
+    const wahl = this._lWahl, such = (this._lSuch || "").toLowerCase();
+    const liste = [...lichter, ...(this._lAndere ? andere : []), ...[...wahl].filter((e) => !lichter.includes(e) && !andere.includes(e) && h.states[e])]
+      .filter((e) => !such || (this._n(e) + " " + e + " " + bereich(e)).toLowerCase().includes(such));
+    const gruppen = {}; liste.forEach((e) => (gruppen[bereich(e)] = gruppen[bereich(e)] || []).push(e));
+    const namen = Object.keys(gruppen).sort((a, b) => a === "Ohne Raum" ? 1 : b === "Ohne Raum" ? -1 : a.localeCompare(b, "de"));
+    const personen = Object.keys(h.states).filter((e) => e.startsWith("person.") && (h.states[e].attributes.device_trackers || []).length);
+    const an = (e) => h.states[e]?.state === "on";
+    box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:26px 40px;gap:14px">${this._kopf(4)}
+      <h1 style="font-size:28px">Welche Lichter soll ARES kennen?</h1>
+      <p style="margin:-6px 0 0;font-size:15px;color:${HE};line-height:1.5">ARES hat ${lichter.length} Lampen und Lichtschalter gefunden. Hak an, welche ARES beobachten soll – es merkt sich, wann du sie einschaltest, und fragt dann, ob es das übernehmen soll. Ohne dein OK schaltet ARES nie ein Licht.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <input type="text" data-lsuch placeholder="Suchen, z. B. Küche oder Decke …" value="${esc(this._lSuch || "")}" style="flex:1;min-width:220px">
+        <button class="leise k g" data-lalle>Alle gefundenen anhaken</button><button class="leise k" data-lkeine>Keine</button>
+        <span style="font-size:13px;color:${MU}"><b style="color:${TX}">${wahl.size}</b> ausgewählt</span></div>
+      <div style="display:flex;flex-direction:column;gap:12px;max-height:46vh;overflow:auto;padding-right:4px">
+        ${namen.length ? namen.map((g) => `<div class="box" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">${esc(g)}</span><button data-lgruppe="${esc(g)}" style="background:none;border:0;color:${G};font-size:12px;font-weight:600">${gruppen[g].every((e) => wahl.has(e)) ? "keine" : "alle"}</button></div>
+          <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${gruppen[g].map((e) => `<label style="display:flex;align-items:center;gap:10px;background:${K3};border:1px solid ${wahl.has(e) ? "#5a4e3c" : LI};border-radius:10px;padding:8px 10px;cursor:pointer;min-height:44px">
+            <input type="checkbox" data-l="${e}" ${wahl.has(e) ? "checked" : ""} style="width:22px;height:22px;accent-color:${G};flex:none">
+            <span style="flex:1;min-width:0"><span style="display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(this._n(e))}</span><span style="font-size:11px;color:${MU2}">${e.startsWith("switch.") ? "Schalter" : "Licht"}</span></span>
+            <span style="font-size:12px;color:${an(e) ? "#f2c46a" : MU2}">${an(e) ? "an" : "aus"}</span></label>`).join("")}</div></div>`).join("")
+          : `<div class="leer">Nichts gefunden.</div>`}</div>
+      <label class="sw" style="font-size:13px;color:${HE}">Auch andere Schalter zeigen (${andere.length}) – z. B. Steckdosen, an denen eine Lampe hängt<input type="checkbox" data-landere ${this._lAndere ? "checked" : ""}></label>
+      <div class="box" style="display:flex;flex-direction:column;gap:8px"><div class="cap">Wer wohnt hier? (für „Licht an beim Heimkommen“)</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${personen.length ? personen.map((p) => `<label style="display:flex;align-items:center;gap:8px;background:${K3};border:1px solid ${this._pWahl.has(p) ? "#5a4e3c" : LI};border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer">
+          <input type="checkbox" data-p="${p}" ${this._pWahl.has(p) ? "checked" : ""} style="width:22px;height:22px;accent-color:${G}"><span style="font-weight:600">${esc(this._n(p))}</span><span style="font-size:12px;color:${MU2}">${h.states[p].state === "home" ? "zu Hause" : "weg"}</span></label>`).join("")
+          : `<span style="font-size:14px;color:${MU2}">Keine Personen mit Handy gefunden.</span>`}</div></div>
+      ${this._fuss(4)}</div>`;
+    const neu = () => { this._geaendert = true; this._seite(); };
+    box.querySelectorAll("[data-l]").forEach((c) => c.onchange = () => { c.checked ? wahl.add(c.dataset.l) : wahl.delete(c.dataset.l); neu(); });
+    box.querySelectorAll("[data-p]").forEach((c) => c.onchange = () => { c.checked ? this._pWahl.add(c.dataset.p) : this._pWahl.delete(c.dataset.p); neu(); });
+    box.querySelectorAll("[data-lgruppe]").forEach((b) => b.onclick = () => { const g = gruppen[b.dataset.lgruppe], alle = g.every((e) => wahl.has(e)); g.forEach((e) => alle ? wahl.delete(e) : wahl.add(e)); neu(); });
+    box.querySelector("[data-lalle]").onclick = () => { lichter.forEach((e) => wahl.add(e)); neu(); };
+    box.querySelector("[data-lkeine]").onclick = () => { wahl.clear(); neu(); };
+    box.querySelector("[data-landere]").onchange = (e) => { this._lAndere = e.target.checked; this._seite(); };
+    const s = box.querySelector("[data-lsuch]"); s.oninput = () => { this._lSuch = s.value; clearTimeout(this._lst); this._lst = setTimeout(() => { this._seite(); const n = this.shadowRoot.querySelector("[data-lsuch]"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 300); };
+    this._schrittEvents(box, async () => {
+      const lights = [...wahl], persons = [...this._pWahl];
+      if (!this._geaendert && JSON.stringify(lights) === JSON.stringify(this.d.optionen.lights || []) && JSON.stringify(persons) === JSON.stringify(this.d.optionen.persons || [])) return true;
+      o.lights = lights; o.persons = persons;
+      return this._speichern({ lights, persons });
+    });
+  }
+
+  /* Schritt 5: Solar – ARES sucht alles selbst */
+  _solarFinden() {
+    const h = this._h, R = {};
+    const ROLLEN = [["pv_leistung", "Solarleistung"], ["wechselrichter_leistung", "Wechselrichter → Haus"], ["akku_soc", "Akku-Ladestand"], ["akku_laden", "Akku lädt"],
+      ["akku_entladen", "Akku entlädt"], ["netz_leistung", "Netz (+ Bezug / − Einspeisung)"], ["wechselrichter_heute", "Erzeugt heute"], ["einspeisung_heute", "Eingespeist heute"]];
+    ROLLEN.forEach(([k]) => R[k] = []);
+    const raus = (e) => { const en = h.entities?.[e]; return en && (["browser_mod", "mobile_app", "ares_smart_home"].includes(en.platform) || en.hidden || en.disabled_by); };
+    Object.keys(h.states).filter((e) => e.startsWith("sensor.") && !raus(e)).forEach((e) => {
+      const a = h.states[e].attributes, t = (e + " " + (a.friendly_name || "")).toLowerCase(), u = a.unit_of_measurement || "", dc = a.device_class;
+      const watt = dc === "power" || ["W", "kW"].includes(u), kwh = dc === "energy" || ["kWh", "Wh"].includes(u), proz = u === "%" || dc === "battery";
+      const pv = /\bpv\b|_pv|pv_|solar|photovolt|panel|modul|mppt|balkonkraft|string/.test(t), wr = /wechselrichter|inverter|\bwr\b|_wr_|wr_|dtu|hoymiles|opendtu|ahoy|growatt|noah|deye|fronius|sma_|huawei|ecoflow|anker|zendure/.test(t);
+      const netz = /netz|grid|bezug|einspeis|smart.?meter|stromz(ä|ae)hler|zaehler|3em|hausanschluss|import|export/.test(t), akku = /akku|batter|speicher|noah|powerstation|\bsoc\b|_soc|soc_|ladestand/.test(t);
+      if (watt) {
+        if (akku && /entlad|discharg/.test(t)) R.akku_entladen.push(e);
+        else if (akku && /lade|charg/.test(t)) R.akku_laden.push(e);
+        else if (netz && !pv) R.netz_leistung.push(e);
+        else if (pv && !akku && !netz) R.pv_leistung.push(e);
+        else if (wr && !akku && !netz && /ac|ausgang|output|leistung|power/.test(t)) R.wechselrichter_leistung.push(e);
+      } else if (kwh && /heute|today|daily|tages|_day\b|yield_day/.test(t)) {
+        if (/einspeis|export|feed|zur(ü|ue)ck/.test(t)) R.einspeisung_heute.push(e);
+        else if (pv || wr) R.wechselrichter_heute.push(e);
+      } else if (proz && akku && !/temp|gesundheit|health|soh/.test(t)) R.akku_soc.push(e);
+    });
+    // Gesamtwerte nach vorne (z. B. „PV gesamt“, „total“)
+    Object.values(R).forEach((l) => l.sort((a, b) => (/gesamt|total|summe|ac\b/.test(b) ? 1 : 0) - (/gesamt|total|summe|ac\b/.test(a) ? 1 : 0)));
+    return { ROLLEN, R };
+  }
+  _sSolar(box) {
+    const o = this.entwurf, { ROLLEN, R } = this._solarFinden(), liste = (v) => Array.isArray(v) ? v : v ? [v] : [];
+    if (!this._solWahl) {
+      this._solWahl = {};
+      const hatSchon = ROLLEN.some(([k]) => liste(o[k]).length);
+      ROLLEN.forEach(([k]) => {
+        // schon eingestellt → so lassen; sonst ARES-Vorschlag: Ladestand alle Akkus, sonst je Rolle der beste Treffer
+        this._solWahl[k] = new Set(hatSchon ? liste(o[k]) : k === "akku_soc" ? R[k].filter((e) => !/gesamt|total/.test(e)) : R[k].slice(0, 1));
+      });
+    }
+    const W = this._solWahl, gefunden = ROLLEN.reduce((n, [k]) => n + R[k].length, 0);
+    box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:26px 40px;gap:14px">${this._kopf(5)}
+      <h1 style="font-size:28px">${gefunden ? "Hast du eine Solaranlage?" : "Keine Solaranlage gefunden"}</h1>
+      <p style="margin:-6px 0 0;font-size:15px;color:${HE};line-height:1.5">${gefunden ? `ARES hat ${gefunden} passende Sensoren gefunden und die wahrscheinlichsten schon angehakt. Stimmt etwas nicht, nimm das Häkchen weg oder setz es woanders. Keine Anlage? Einfach alle Häkchen weg und „Weiter“.` : "ARES hat keine Sensoren für Solar, Akku oder Netz gefunden. Du kannst diesen Schritt überspringen – später geht das auch unter „Solar“."}</p>
+      <div style="display:flex;flex-direction:column;gap:10px;max-height:50vh;overflow:auto;padding-right:4px">
+        ${ROLLEN.filter(([k]) => R[k].length || W[k].size).map(([k, n]) => { const l = [...new Set([...R[k], ...W[k]])]; return `<div class="box" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">${n}</span><span style="font-size:12px;color:${MU2}">${W[k].size} von ${l.length} angehakt</span></div>
+          <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${l.map((e) => `<label style="display:flex;align-items:center;gap:10px;background:${K3};border:1px solid ${W[k].has(e) ? "#5a4e3c" : LI};border-radius:10px;padding:8px 10px;cursor:pointer;min-height:44px">
+            <input type="checkbox" data-sol="${k}|${e}" ${W[k].has(e) ? "checked" : ""} style="width:22px;height:22px;accent-color:${G};flex:none">
+            <span style="flex:1;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(this._n(e))}</span>
+            <span style="font-family:'Space Grotesk';font-weight:700;white-space:nowrap">${this._wert(e)}</span></label>`).join("")}</div></div>`; }).join("")}</div>
+      ${gefunden ? `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:${HE}">
+        <label style="display:flex;align-items:center;gap:8px">Akku-Größe <input type="text" inputmode="decimal" data-solz="akku_kapazitaet" value="${esc(o.akku_kapazitaet ?? "")}" style="width:80px"> kWh</label>
+        <label style="display:flex;align-items:center;gap:8px">Strompreis <input type="text" inputmode="decimal" data-solz="strompreis" value="${esc(o.strompreis ?? 0.32)}" style="width:80px"> €/kWh</label>
+        <button class="leise k" data-solkeine style="margin-left:auto">Keine Solaranlage</button></div>` : ""}
+      ${this._fuss(5)}</div>`;
+    box.querySelectorAll("[data-sol]").forEach((c) => c.onchange = () => { const [k, e] = c.dataset.sol.split("|"); c.checked ? W[k].add(e) : W[k].delete(e); this._geaendert = true; this._seite(); });
+    box.querySelectorAll("[data-solz]").forEach((i) => i.onchange = () => { const v = parseFloat(String(i.value).replace(",", ".")); o[i.dataset.solz] = isNaN(v) ? null : v; this._geaendert = true; });
+    const kk = box.querySelector("[data-solkeine]"); if (kk) kk.onclick = () => { Object.values(W).forEach((s) => s.clear()); this._geaendert = true; this._seite(); };
+    this._schrittEvents(box, async () => {
+      if (!this._geaendert) return true;
+      const teil = {}; ROLLEN.forEach(([k]) => { teil[k] = [...W[k]]; o[k] = teil[k]; });
+      ["akku_kapazitaet", "strompreis"].forEach((k) => { if (o[k] != null) teil[k] = o[k]; });
+      return this._speichern(teil);
+    });
+  }
+
+  /* Schritt 6: Benachrichtigungen */
   _s4(box) {
     const o = this.entwurf, sw = (k, n, text) => `<label class="sw"><span>${n}${text ? `<br><span style="font-size:12px;color:${MU2}">${text}</span>` : ""}</span><input type="checkbox" data-sw="${k}" ${(o[k] ?? (k === "wochenbericht" || k === "batterie_melden")) ? "checked" : ""}></label>`;
-    box.innerHTML = `<div class="karte" style="width:880px;max-width:100%;padding:30px 44px;gap:16px">${this._kopf(4)}
+    box.innerHTML = `<div class="karte" style="width:880px;max-width:100%;padding:30px 44px;gap:16px">${this._kopf(6)}
       <h1 style="font-size:32px">Wie soll ARES Bescheid sagen?</h1>
       <p style="margin:-8px 0 0;font-size:15px;color:${HE};line-height:1.5">ARES meldet sich nur, wenn es etwas gelernt hat oder der Holzkessel Holz braucht. In der Ruhezeit bleibt es still.</p>
       <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
@@ -446,7 +570,7 @@ class AresPanel extends HTMLElement {
         <span style="font-size:14px;color:${HE}">von</span><input type="time" data-v="ruhe_von" value="${esc(String(o.ruhe_von || "22:00").slice(0, 5))}">
         <span style="font-size:14px;color:${HE}">bis</span><input type="time" data-v="ruhe_bis" value="${esc(String(o.ruhe_bis || "07:00").slice(0, 5))}"></div>
       <div style="font-size:13px;color:${MU2}">Alle weiteren Einstellungen (Licht, Solar, Sicherheit, Regel-Feinheiten) findest du unter <button data-experte style="background:none;border:0;color:${G};font-size:13px;padding:0;text-decoration:underline">Experten-Einstellungen</button>.</div>
-      ${this._fuss(4, "Fertig")}</div>`;
+      ${this._fuss(6, "Fertig")}</div>`;
     box.querySelectorAll("[data-sw]").forEach((c) => c.onchange = () => { o[c.dataset.sw] = c.checked; this._geaendert = true; });
     box.querySelectorAll("[data-v]").forEach((c) => c.onchange = () => { o[c.dataset.v] = c.type === "time" && c.value ? c.value + ":00" : c.value; this._geaendert = true; });
     box.querySelector("[data-experte]").onclick = () => { history.pushState(null, "", "/config/integrations/integration/ares_smart_home"); window.dispatchEvent(new CustomEvent("location-changed")); };
@@ -625,7 +749,7 @@ class AresPanel extends HTMLElement {
           return `<button data-licht="${e}" style="text-align:left;background:${an ? "#2a2414" : K1};border:1px solid ${an ? "#6a5a2e" : LI};border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;color:${TX};min-height:72px">
             <div style="display:flex;justify-content:space-between;gap:8px;width:100%"><span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(this._n(e))}</span><span style="font-size:12px;color:${an ? "#f2c46a" : MU2};white-space:nowrap">${an ? "an" + (hell != null ? ` · ${hell} %` : "") : "aus"}</span></div>
             <div style="font-size:12px;color:${HE}">seit ${zeit(s)}</div></button>`;
-        }).join("")}</div>` : `<div class="box" style="color:${HE}">Noch keine Lichter ausgewählt. <button class="leise k g" data-experte style="margin-left:8px">Lichter auswählen</button></div>`}
+        }).join("")}</div>` : `<div class="box" style="color:${HE};display:flex;align-items:center;gap:10px;flex-wrap:wrap">Noch keine Lichter ausgewählt. <button class="gold k" data-zulicht>Lichter auswählen</button></div>`}
         <div class="karte" style="padding:18px 20px;gap:10px;border-radius:18px"><div class="cap">ARES hat bemerkt</div>
           ${offen.length ? offen.map((v) => `<div style="background:${K2};border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
             <div style="flex:1;min-width:200px"><div style="font-size:15px;font-weight:600">${esc(v.titel)}</div><div style="font-size:12px;color:${MU2}">${esc(v.text)}</div></div>
@@ -656,6 +780,7 @@ class AresPanel extends HTMLElement {
     const nav = (p) => { history.pushState(null, "", p); window.dispatchEvent(new CustomEvent("location-changed")); };
     const ns = box.querySelector("[data-neuszene]"); if (ns) ns.onclick = () => nav("/config/scene/edit/new");
     const ex = box.querySelector("[data-experte]"); if (ex) ex.onclick = () => nav("/config/integrations/integration/ares_smart_home");
+    const zl = box.querySelector("[data-zulicht]"); if (zl) zl.onclick = () => { this.reiter = "einrichten"; this.schritt = 4; this._lWahl = null; this._pWahl = null; history.replaceState(null, "", "#einrichten"); this.render(); };
     this._entEvents(box);
   }
 
@@ -739,7 +864,7 @@ class AresPanel extends HTMLElement {
         <select class="rolle" data-srolle="${i}" style="width:190px">${ROLLEN.map(([k, n]) => `<option value="${k}" ${k === r.k ? "selected" : ""}>${n}</option>`).join("")}</select>
         ${this._selectFrei(ROLLEN.find((x) => x[0] === r.k)[2], r.e, `data-se="${i}" style="flex:1;min-width:0"`, "Sensor wählen …")}
         <button class="x" data-sxx="${i}" aria-label="entfernen">×</button></div>`).join("")}</div>
-      <button class="add" data-sneu>+ Sensor hinzufügen</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="add" data-sneu style="flex:1">+ Sensor hinzufügen</button><button class="gold k" data-ssuch>Automatisch suchen</button></div>
       <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:${HE}">
         <label style="display:flex;align-items:center;gap:8px">Akku-Größe <input type="text" inputmode="decimal" data-sz="akku_kapazitaet" value="${esc(o.akku_kapazitaet ?? "")}" style="width:80px"> kWh</label>
         <label style="display:flex;align-items:center;gap:8px">Strompreis <input type="text" inputmode="decimal" data-sz="strompreis" value="${esc(o.strompreis ?? 0.32)}" style="width:80px"> €/kWh</label>
@@ -757,6 +882,7 @@ class AresPanel extends HTMLElement {
     box.querySelectorAll("[data-srolle]").forEach((s) => s.onchange = () => { sync(); this._sRows[+s.dataset.srolle].k = s.value; this._seite(); });
     box.querySelectorAll("[data-sxx]").forEach((b) => b.onclick = () => { sync(); this._sRows.splice(+b.dataset.sxx, 1); this._seite(); });
     if (q("[data-sneu]")) q("[data-sneu]").onclick = () => { sync(); this._sRows.push({ k: this._sRows.length ? "akku_soc" : "pv_leistung", e: "" }); this._seite(); };
+    if (q("[data-ssuch]")) q("[data-ssuch]").onclick = () => { this.reiter = "einrichten"; this.schritt = 5; this._solWahl = null; if (this.entwurf) Object.assign(this.entwurf, kopie(this.d.optionen)); history.replaceState(null, "", "#einrichten"); this.render(); };
     box.querySelectorAll("input,select").forEach((el) => { el.addEventListener("focus", () => this._tippt = true); el.addEventListener("blur", () => this._tippt = false); });
     if (q("[data-ssave]")) q("[data-ssave]").onclick = async () => {
       sync();
