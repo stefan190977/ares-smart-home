@@ -41,9 +41,37 @@ async def _karte_registrieren(hass: HomeAssistant) -> None:
         logging.getLogger(__name__).warning("ARES-Karte konnte nicht registriert werden: %s", err)
 
 
+PANEL_PFAD = "ares"
+
+
+async def _panel_registrieren(hass: HomeAssistant) -> None:
+    """Eigener Eintrag „ARES“ in der Seitenleiste – wie die HM-Gerätekonfiguration."""
+    if hass.data.get(f"{DOMAIN}_panel"):
+        return
+    try:
+        from homeassistant.components import panel_custom
+
+        await panel_custom.async_register_panel(
+            hass,
+            webcomponent_name="ares-panel",
+            frontend_url_path=PANEL_PFAD,
+            sidebar_title="ARES",
+            sidebar_icon="mdi:home-thermometer-outline",
+            module_url=f"{CARD_BASIS}/ares-panel.js?v={VERSION}",
+            require_admin=False,
+            config={},
+        )
+        hass.data[f"{DOMAIN}_panel"] = True
+    except Exception as err:  # noqa: BLE001 - Panel ist optional
+        import logging
+
+        logging.getLogger(__name__).warning("ARES-Seitenleiste konnte nicht registriert werden: %s", err)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if hass.http is not None:
         await _karte_registrieren(hass)
+        await _panel_registrieren(hass)
     brain = AresBrain(hass, entry)
     await brain.async_start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = brain
@@ -72,6 +100,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.services.async_remove(DOMAIN, "freigabe")
         hass.services.async_remove(DOMAIN, "regel_entfernen")
     return ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Integration gelöscht → ARES aus der Seitenleiste nehmen (beim Neuladen bleibt sie stehen)."""
+    if hass.data.pop(f"{DOMAIN}_panel", None):
+        from homeassistant.components.frontend import async_remove_panel
+
+        async_remove_panel(hass, PANEL_PFAD)
 
 
 async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:

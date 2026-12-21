@@ -2,9 +2,10 @@
   "domain": "ares_smart_home",
   "name": "ARES Smart Home",
   "after_dependencies": [
-    "recorder",
     "frontend",
-    "http"
+    "http",
+    "panel_custom",
+    "recorder"
   ],
   "codeowners": [
     "@stefan190977"
