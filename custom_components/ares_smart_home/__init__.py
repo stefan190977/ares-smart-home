@@ -32,7 +32,7 @@ async def _karte_registrieren(hass: HomeAssistant) -> None:
         from homeassistant.components.http import StaticPathConfig
 
         pfad = Path(__file__).parent / "www"
-        await hass.http.async_register_static_paths([StaticPathConfig(CARD_BASIS, str(pfad), True)])
+        await hass.http.async_register_static_paths([StaticPathConfig(CARD_BASIS, str(pfad), False)])
         for datei in KARTEN:
             add_extra_js_url(hass, f"{CARD_BASIS}/{datei}?v={VERSION}")
     except Exception as err:  # noqa: BLE001 - Karte ist optional
