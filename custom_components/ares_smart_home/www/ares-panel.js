@@ -10,8 +10,15 @@ const kopie = (o) => JSON.parse(JSON.stringify(o ?? {}));
 const slug = (n) => String(n).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "raum";
 const farbe = (v) => isNaN(v) ? TX : v >= 45 ? "#ffb08a" : v >= 30 ? "#ffd39a" : v < 15 ? "#9cc4ff" : TX;
 
-const REITER = [["einrichten", "Einrichten"], ["uebersicht", "Heute"], ["heiztabelle", "Heiztabelle"], ["anlage", "Anlage"], ["gelernt", "Gelernt"],
-  ["probleme", "Läuft alles?"], ["woche", "Woche"], ["test", "Testmodus"], ["solar", "Solar"], ["strom", "Strom"], ["licht", "Licht"], ["teilen", "Teilen"], ["ereignisse", "Ereignisse"]];
+const GRUPPEN = [
+  ["heizung", "Heizung", [["heiztabelle", "Heiztabelle"], ["anlage", "Anlage"], ["e1", "Wärmequelle"], ["e2", "Räume & Fühler"], ["e3", "Heizzeiten"], ["test", "Testmodus"]]],
+  ["licht", "Licht", [["licht", "Licht"], ["e4", "Lichter auswählen"]]],
+  ["pv", "PV", [["solar", "Solar"], ["e5", "Sensoren suchen"]]],
+  ["strom", "Strom", [["strom", "Strompreis"]]],
+  ["ares", "ARES", [["uebersicht", "Heute"], ["gelernt", "Gelernt"], ["lernt", "Lernt noch"], ["woche", "Woche"], ["probleme", "Läuft alles?"], ["ereignisse", "Ereignisse"], ["teilen", "Teilen"], ["einrichten", "Einrichten"], ["e6", "Benachrichtigungen"]]],
+];
+const REITER = GRUPPEN.flatMap(([, , l]) => l);
+const GRUPPE_VON = Object.fromEntries(GRUPPEN.flatMap(([g, , l]) => l.map(([k]) => [k, g])));
 const ARTEN = [
   { id: "holz", wert: "holz", name: "Holzvergaser + Puffer", kurz: "Holz", text: "Kessel, Puffer, Vorlauf. ARES erkennt „Puffer warm“ und sagt, wann nachgelegt werden muss.",
     rollen: ["Kessel", "Vorlauf", "Puffer oben", "Puffer Mitte", "Puffer unten", "Außen"] },
@@ -40,7 +47,8 @@ class AresPanel extends HTMLElement {
   constructor() {
     super();
     const h = (location.hash || "").slice(1);
-    this.reiter = REITER.some(([k]) => k === h) ? h : "einrichten";
+    this.reiter = REITER.some(([k]) => k === h) ? h : null;
+    if (/^e\d$/.test(this.reiter || "")) this.schritt = +this.reiter[1];
     this.schritt = 1; this.raumIdx = 0; this.gTab = 0; this.gFilter = "Alle"; this.zusatz = {};
     if (!document.querySelector("link[data-ares-font]")) {
       const l = document.createElement("link"); l.rel = "stylesheet"; l.dataset.aresFont = "1";
@@ -73,7 +81,9 @@ class AresPanel extends HTMLElement {
     catch (e) { this.fehler = e.message || String(e); }
     this._zuletzt = Date.now();
     if (!this.entwurf && this.d) this._entwurfNeu();
+    this._startseite();
   }
+  _startseite() { if (!this.reiter) this.reiter = (this.d?.optionen?.rooms || []).length ? "uebersicht" : "einrichten"; }
   _entwurfNeu() { this.entwurf = kopie(this.d.optionen); this.entwurf.rooms = this.entwurf.rooms || []; this._fRows = null; this._geaendert = false; }
   async _speichern(teil) {
     this._msg = null;
@@ -100,8 +110,12 @@ class AresPanel extends HTMLElement {
       .name{font-family:'Space Grotesk';font-weight:700;font-size:19px;margin-right:auto}
       .name small{display:block;font-family:Inter;font-weight:400;font-size:12px;color:${MU}}
       .tabs{display:flex;gap:6px;flex-wrap:wrap}
-      .tab{min-height:40px;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;background:${K3};color:${HE};border:1px solid ${LI}}
+      .tab{min-height:40px;border-radius:999px;padding:6px 18px;font-size:15px;font-weight:600;background:${K3};color:${HE};border:1px solid ${LI}}
       .tab.on{background:${G};color:#1a1408;border-color:${G}}
+      .unter{position:sticky;top:61px;z-index:2;display:flex;gap:4px;flex-wrap:wrap;padding:8px 20px 0;background:rgba(15,13,18,.96);border-bottom:1px solid ${LI}}
+      .utab{background:none;border:0;border-bottom:2px solid transparent;color:${MU};font-size:14px;font-weight:600;padding:10px 12px;min-height:44px}
+      .utab.on{color:${G};border-bottom-color:${G}}
+      .utab .zahl{background:#c0563a;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:6px}
       .tab .zahl{background:#c0563a;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:6px}
       .seite{padding:28px 32px;box-sizing:border-box;display:flex;justify-content:center}
       .karte{background:${K1};border:1px solid ${LI};border-radius:20px;box-sizing:border-box;display:flex;flex-direction:column}
@@ -130,15 +144,29 @@ class AresPanel extends HTMLElement {
     </style>
     <div class="top"><ha-menu-button></ha-menu-button><div class="logo">A</div>
       <div class="name">ARES Smart Home<small>lernt dein Zuhause kennen · fragt immer zuerst</small></div>
-      <div class="tabs">${REITER.map(([k, n]) => `<button class="tab ${k === this.reiter ? "on" : ""}" data-r="${k}">${n}${k === "gelernt" && this.d?.offen?.length ? `<span class="zahl">${this.d.offen.length}</span>` : ""}</button>`).join("")}</div></div>
+      <div class="tabs">${GRUPPEN.map(([g, n, l]) => `<button class="tab ${g === GRUPPE_VON[this.reiter] ? "on" : ""}" data-g="${g}">${n}${g === "ares" && this.d?.offen?.length ? `<span class="zahl">${this.d.offen.length}</span>` : ""}</button>`).join("")}</div></div>
+    <div class="unter">${(GRUPPEN.find(([g]) => g === GRUPPE_VON[this.reiter]) || GRUPPEN[4])[2].map(([k, n]) => `<button class="utab ${k === this.reiter ? "on" : ""}" data-r="${k}">${n}${k === "gelernt" && this.d?.offen?.length ? `<span class="zahl">${this.d.offen.length}</span>` : ""}</button>`).join("")}</div>
     <div class="seite" id="seite"></div>`;
     const m = r.querySelector("ha-menu-button"); m.hass = this._h; m.narrow = this._narrow;
-    r.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => {
-      this.reiter = b.dataset.r; history.replaceState(null, "", "#" + this.reiter); this._msg = null; this.render();
-      if (this.reiter === "woche") this._woche = null;
-      if (["anlage", "gelernt", "uebersicht", "licht", "ereignisse", "solar", "probleme", "test", "strom", "woche", "teilen"].includes(this.reiter)) this._laden().then(() => this._seite());
+    r.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => {
+      const g = GRUPPEN.find(([x]) => x === b.dataset.g); if (GRUPPE_VON[this.reiter] === g[0]) return;
+      this.reiter = (this._letzter || {})[g[0]] || g[2][0][0]; this._wechsel();
     });
+    r.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => { this.reiter = b.dataset.r; this._wechsel(); });
     this._seite();
+  }
+  _wechsel() {
+    (this._letzter = this._letzter || {})[GRUPPE_VON[this.reiter]] = this.reiter;
+    if (/^e\d$/.test(this.reiter)) {
+      this.schritt = +this.reiter[1]; this._finden = null;
+      if (this.reiter === "e4") { this._lWahl = null; this._pWahl = null; }
+      if (this.reiter === "e5") this._solWahl = null;
+    }
+    if (this.reiter === "einrichten") this.schritt = 1;
+    history.replaceState(null, "", "#" + this.reiter); this._msg = null;
+    if (this.reiter === "woche") this._woche = null;
+    this.render();
+    if (["anlage", "gelernt", "uebersicht", "licht", "ereignisse", "solar", "probleme", "test", "strom", "woche", "teilen", "lernt"].includes(this.reiter)) this._laden().then(() => this._seite());
   }
   _seite() {
     const box = this.shadowRoot?.getElementById("seite"); if (!box) return;
@@ -155,7 +183,7 @@ class AresPanel extends HTMLElement {
           <span>2. <b style="color:${TX}">„ARES regelt diesen Raum“</b> einschalten und „Weiter“ drücken.</span>
           <span>3. Hier die Heizzeiten einstellen. Tipp: erst mit einem Raum ausprobieren.</span></div>
         <button class="gold" data-zuraeumen style="align-self:flex-start">Zu den Räumen</button></div>`;
-      box.querySelector("[data-zuraeumen]").onclick = () => { this.reiter = "einrichten"; this.schritt = 2; history.replaceState(null, "", "#einrichten"); this.render(); };
+      box.querySelector("[data-zuraeumen]").onclick = () => { this.reiter = "e2"; this._wechsel(); };
       return;
     }
     const embed = { heiztabelle: ["ares-heizplan-card", {}] }[this.reiter];
@@ -171,7 +199,9 @@ class AresPanel extends HTMLElement {
     if (this.reiter === "probleme") return this._probleme(box);
     if (this.reiter === "strom") return this._stromSeite(box);
     if (this.reiter === "teilen") return this._teilen(box);
+    if (this.reiter === "lernt") return this._lerntNoch(box);
     if (this.reiter === "ereignisse") return this._ereignisse(box);
+    if (/^e\d$/.test(this.reiter)) { this.schritt = +this.reiter[1]; }
     return this._einrichten(box);
   }
   _einbetten(box, tag, cfg) {
@@ -233,14 +263,19 @@ class AresPanel extends HTMLElement {
       ${n > 1 ? `<button class="leise" data-zurueck>Zurück</button>` : `<span style="font-size:13px;color:${MU2}">Danach: Räume · Heizzeiten · Licht · Solar · Benachrichtigungen</span>`}
       <button class="gold" data-weiter>${weiterText}</button></div>`;
   }
+  _zuSchritt(n) {
+    this.schritt = n;
+    if (/^e\d$/.test(this.reiter)) { this.reiter = `e${n}`; (this._letzter = this._letzter || {})[GRUPPE_VON[this.reiter]] = this.reiter; history.replaceState(null, "", "#" + this.reiter); this.render(); }
+    else this._seite();
+  }
   _schrittEvents(box, speichern) {
-    box.querySelectorAll("[data-sprung]").forEach((b) => b.onclick = async () => { if (await speichern()) { this.schritt = +b.dataset.sprung; this._seite(); } });
-    const z = box.querySelector("[data-zurueck]"); if (z) z.onclick = async () => { if (await speichern()) { this.schritt--; this._seite(); } };
+    box.querySelectorAll("[data-sprung]").forEach((b) => b.onclick = async () => { if (await speichern()) this._zuSchritt(+b.dataset.sprung); });
+    const z = box.querySelector("[data-zurueck]"); if (z) z.onclick = async () => { if (await speichern()) this._zuSchritt(this.schritt - 1); };
     const w = box.querySelector("[data-weiter]"); if (w) w.onclick = async () => {
       w.disabled = true; w.textContent = "Speichert …";
       if (await speichern()) {
-        if (this.schritt < SCHRITTE.length) this.schritt++;
-        else this._msg = ["ok", "Fertig ✓ – ARES ist eingerichtet. Deine Heiztabelle findest du oben unter „Heiztabelle“."];
+        if (this.schritt < SCHRITTE.length) return this._zuSchritt(this.schritt + 1);
+        this._msg = ["ok", "Fertig ✓ – ARES ist eingerichtet. Deine Heiztabelle findest du unter Heizung → Heiztabelle."];
         this._seite();
       } else { w.disabled = false; w.textContent = "Weiter"; }
     };
@@ -620,8 +655,8 @@ class AresPanel extends HTMLElement {
         ${!offen.length && !zuletzt.length ? `<div class="leer">Gerade nichts offen – ARES fragt, sobald es etwas gelernt hat.</div>` : ""}
         ${offen.length || zuletzt.length ? `<button class="leise k g" data-zugelernt style="align-self:flex-start">Alles ansehen, was ARES gelernt hat →</button>` : ""}</div></div>`;
     this._entEvents(box);
-    box.querySelectorAll("[data-zuart]").forEach((b) => b.onclick = () => { this.reiter = "einrichten"; this.schritt = 1; history.replaceState(null, "", "#einrichten"); this.render(); });
-    const zg = box.querySelector("[data-zugelernt]"); if (zg) zg.onclick = () => { this.reiter = "gelernt"; history.replaceState(null, "", "#gelernt"); this.render(); };
+    box.querySelectorAll("[data-zuart]").forEach((b) => b.onclick = () => { this.reiter = "e1"; this._wechsel(); });
+    const zg = box.querySelector("[data-zugelernt]"); if (zg) zg.onclick = () => { this.reiter = "gelernt"; this._wechsel(); };
   }
   _raumName(rid) { if (!rid) return ""; const r = (this.d.optionen.rooms || []).find((x) => x.id === rid); return r ? r.name : (this.d.raum_status?.[rid]?.name || rid); }
   _entEvents(box) {
@@ -780,7 +815,7 @@ class AresPanel extends HTMLElement {
     const nav = (p) => { history.pushState(null, "", p); window.dispatchEvent(new CustomEvent("location-changed")); };
     const ns = box.querySelector("[data-neuszene]"); if (ns) ns.onclick = () => nav("/config/scene/edit/new");
     const ex = box.querySelector("[data-experte]"); if (ex) ex.onclick = () => nav("/config/integrations/integration/ares_smart_home");
-    const zl = box.querySelector("[data-zulicht]"); if (zl) zl.onclick = () => { this.reiter = "einrichten"; this.schritt = 4; this._lWahl = null; this._pWahl = null; history.replaceState(null, "", "#einrichten"); this.render(); };
+    const zl = box.querySelector("[data-zulicht]"); if (zl) zl.onclick = () => { this.reiter = "e4"; this._wechsel(); };
     this._entEvents(box);
   }
 
@@ -882,7 +917,7 @@ class AresPanel extends HTMLElement {
     box.querySelectorAll("[data-srolle]").forEach((s) => s.onchange = () => { sync(); this._sRows[+s.dataset.srolle].k = s.value; this._seite(); });
     box.querySelectorAll("[data-sxx]").forEach((b) => b.onclick = () => { sync(); this._sRows.splice(+b.dataset.sxx, 1); this._seite(); });
     if (q("[data-sneu]")) q("[data-sneu]").onclick = () => { sync(); this._sRows.push({ k: this._sRows.length ? "akku_soc" : "pv_leistung", e: "" }); this._seite(); };
-    if (q("[data-ssuch]")) q("[data-ssuch]").onclick = () => { this.reiter = "einrichten"; this.schritt = 5; this._solWahl = null; if (this.entwurf) Object.assign(this.entwurf, kopie(this.d.optionen)); history.replaceState(null, "", "#einrichten"); this.render(); };
+    if (q("[data-ssuch]")) q("[data-ssuch]").onclick = () => { if (this.entwurf) Object.assign(this.entwurf, kopie(this.d.optionen)); this.reiter = "e5"; this._wechsel(); };
     box.querySelectorAll("input,select").forEach((el) => { el.addEventListener("focus", () => this._tippt = true); el.addEventListener("blur", () => this._tippt = false); });
     if (q("[data-ssave]")) q("[data-ssave]").onclick = async () => {
       sync();
@@ -938,7 +973,7 @@ class AresPanel extends HTMLElement {
       const ids = new Set(); neu.forEach((r) => { let id = r.id, k = 2; while (ids.has(id)) id = `${r.id}_${k++}`; r.id = id; ids.add(id); });
       const teil = { rooms: neu };
       if (f.lichter && (f.r.lights.length || f.r.persons.length)) { teil.lights = f.r.lights; teil.persons = f.r.persons; }
-      if (await this._speichern(teil)) { this.entwurf.rooms = kopie(neu); if (teil.lights) { this.entwurf.lights = teil.lights; this.entwurf.persons = teil.persons; } this._finden = null; this.raumIdx = 0; if (weiter) this.schritt = 3; this._seite(); }
+      if (await this._speichern(teil)) { this.entwurf.rooms = kopie(neu); if (teil.lights) { this.entwurf.lights = teil.lights; this.entwurf.persons = teil.persons; } this._finden = null; this.raumIdx = 0; if (weiter) this._zuSchritt(3); else this._seite(); }
     };
     box.querySelector("[data-fok]").onclick = () => uebernehmen(true);
     box.querySelector("[data-fein]").onclick = () => uebernehmen(false);
@@ -1213,6 +1248,37 @@ class AresPanel extends HTMLElement {
       } catch (err) { this._msg = ["err", "Der Code passt nicht: " + (err.message || err)]; }
       this._seite();
     };
+  }
+
+  /* ------------------------------------------------------------------ Lernt noch */
+  _lerntNoch(box) {
+    const d = this.d, o = d.optionen, h = this._h, tage = o.komfort_tage ?? 3;
+    const SLOT = (k) => { const [art, std] = String(k).split("_"); const s = parseInt(std, 10); return `${art === "frei" ? "freie Tage" : "werktags"}${isNaN(s) ? "" : ` ${String(s).padStart(2, "0")}–${String(s + (o.komfort_block_h ?? 2)).padStart(2, "0")} Uhr`}`; };
+    const raeume = (d.wissen || []).map((w) => {
+      const sens = h.states[`sensor.ares_smart_home_raum_${w.raum}`], gem = sens?.attributes.komfort_gemerkt || {};
+      return { ...w, gemerkt: Object.entries(gem) };
+    }).sort((a, b) => (a.fortschritt ?? 0) - (b.fortschritt ?? 0));
+    const holzN = (d.holz_events || []).length;
+    const balken = (p, c = G) => `<div style="flex:1;height:10px;background:${K2};border-radius:5px;overflow:hidden"><div style="width:${Math.max(2, Math.min(100, p))}%;height:100%;background:${c}"></div></div>`;
+    box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:18px">
+      <div><h1 style="font-size:32px">Was ARES noch lernt</h1><div style="font-size:14px;color:${MU};margin-top:4px">ARES braucht ein paar Tage, bis es dein Haus kennt. Hier siehst du, wie weit es ist – fertig Gelerntes findest du unter „Gelernt“.</div></div>
+      <div class="zwei" style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px">
+        <div class="karte" style="padding:20px 22px;gap:12px;border-radius:18px"><div class="cap">Wie schnell wird jeder Raum warm?</div>
+          ${raeume.length ? raeume.map((r) => `<div style="display:flex;align-items:center;gap:12px"><span style="width:160px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</span>
+            ${balken(r.fortschritt ?? 0, (r.fortschritt ?? 0) >= 100 ? "#9fe0a8" : G)}<span style="width:120px;text-align:right;font-size:13px;color:${(r.fortschritt ?? 0) >= 100 ? "#9fe0a8" : HE}">${(r.fortschritt ?? 0) >= 100 ? "fertig ✓" : `${r.fortschritt ?? 0} % · ${r.lernschritte} Messungen`}</span></div>`).join("")
+            : `<div style="font-size:14px;color:${MU2}">Noch keine Räume eingerichtet.</div>`}
+          <div style="font-size:12px;color:${MU2};margin-top:4px">ARES misst bei jedem Aufheizen und Abkühlen mit. Ab 100 % schlägt es dir vor, die Werte zu übernehmen.</div></div>
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div class="karte" style="padding:20px 22px;gap:10px;border-radius:18px"><div class="cap">Deine Handänderungen</div>
+            ${raeume.some((r) => r.gemerkt.length) ? raeume.filter((r) => r.gemerkt.length).flatMap((r) => r.gemerkt.map(([slot, n]) => `<div style="background:${K2};border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px">
+              <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(r.name)}</div><div style="font-size:12px;color:${MU2}">${SLOT(slot)}</div></div>
+              <span style="font-size:13px;color:${HE};white-space:nowrap">${Math.min(n, tage)} von ${tage} Tagen</span></div>`)).join("")
+              : `<div style="font-size:14px;color:${MU2};line-height:1.5">Noch nichts gemerkt. Drehst du an ${tage} Tagen zur gleichen Zeit von Hand, fragt ARES, ob es das übernehmen soll.</div>`}</div>
+          ${["holz", "puffer"].includes(o.waermeerzeuger || d.erzeuger) ? `<div class="karte" style="padding:20px 22px;gap:10px;border-radius:18px"><div class="cap">Holzkessel</div>
+            <div style="display:flex;align-items:center;gap:12px">${balken(Math.min(100, holzN / 5 * 100), holzN >= 5 ? "#9fe0a8" : G)}<span style="font-size:13px;color:${HE};white-space:nowrap">${holzN} von 5 Abbränden</span></div>
+            <div style="font-size:12px;color:${MU2}">Danach weiß ARES, wann du nachlegen musst und wie lange eine Ladung reicht.</div></div>` : ""}
+          <div class="karte" style="padding:20px 22px;gap:8px;border-radius:18px"><div class="cap">Licht</div>
+            <div style="font-size:14px;color:${HE};line-height:1.5">${(o.lights || []).length ? `ARES beobachtet ${(o.lights || []).length} Lichter. Nach ${o.zeit_tage ?? 4} Tagen mit gleichem Muster fragt es nach.` : "Noch keine Lichter ausgewählt."}</div></div></div></div></div>`;
   }
 
   /* ------------------------------------------------------------------ Seite 4: Gelernt */
