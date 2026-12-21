@@ -11,14 +11,14 @@ const T = {
     auto: "Automatik", manuell: "Manuell", boost: "Boost", aus: "Aus", programme: "Wochenprogramme", aktiv: "aktiv",
     neu: "+ Programm", heizzeit: "+ Heizzeit", frei_von: "von 8 frei", tabelle: "Heiztabelle", uebrig: "Übrige Zeit",
     wie_vortag: "wie am Vortag", ferien: "Ferien", nur_heute: "Nur heute", bis: "bis", setzen: "Setzen", beenden: "Beenden",
-    loeschen: "Löschen", fertig: "Fertig", umschalten: "Gilt", name: "Name", prog_weg: "Programm löschen",
+    loeschen: "Löschen", fertig: "Fertig", wirklich: "Wirklich löschen?", von: "von", bis: "bis", umschalten: "Gilt", name: "Name", prog_weg: "Programm löschen",
     wann: { immer: "immer", werktags: "werktags (Mo–Fr, ohne Ferien)", frei: "frei (Wochenende, Feiertag, Ferien)", ferien: "in den Ferien", urlaub: "wenn alle weg sind", manuell: "nur von Hand" },
     heizt: "heizt", ruht: "erreicht", fenster: "Fenster offen", gespeichert: "gespeichert", uhr: "Uhr", soll: "Soll" },
   en: { raeume: "Rooms", keine: "No room is controlled by ARES yet. In the integration, switch on “ARES controls this room” for a room.",
     auto: "Auto", manuell: "Manual", boost: "Boost", aus: "Off", programme: "Weekly programs", aktiv: "active",
     neu: "+ Program", heizzeit: "+ Heating time", frei_von: "of 8 free", tabelle: "Heating schedule", uebrig: "Rest of the time",
     wie_vortag: "same as the day before", ferien: "School holidays", nur_heute: "Only today", bis: "until", setzen: "Set", beenden: "End",
-    loeschen: "Delete", fertig: "Done", umschalten: "Applies", name: "Name", prog_weg: "Delete program",
+    loeschen: "Delete", fertig: "Done", wirklich: "Really delete?", von: "from", bis: "to", umschalten: "Applies", name: "Name", prog_weg: "Delete program",
     wann: { immer: "always", werktags: "workdays (Mon–Fri, no holidays)", frei: "days off (weekend, holiday, school holidays)", ferien: "school holidays", urlaub: "when everyone is away", manuell: "manual only" },
     heizt: "heating", ruht: "reached", fenster: "window open", gespeichert: "saved", uhr: "", soll: "Target" },
 };
@@ -90,8 +90,14 @@ class AresHeizplanCard extends HTMLElement {
     const jetzt = new Date(), jm = jetzt.getHours() * 60 + jetzt.getMinutes(), heuteIdx = (jetzt.getDay() + 6) % 7;
     const strich = this.tag === heuteIdx ? `<div class="jetzt" style="left:${jm / 14.4}%"></div>` : "";
     const zeilen = z.map((x, i) => this.edit === i ? `
-      <div class="zeit edit"><input type="time" data-f="von" data-i="${i}" value="${x.von}"><span>–</span><input type="time" data-f="bis" data-i="${i}" value="${x.bis === "24:00" ? "23:59" : x.bis}">
-        <button class="mini rot" data-act="weg" data-i="${i}">${t.loeschen}</button><button class="mini" data-act="fertig">${t.fertig}</button></div>` : `
+      <div class="zeit edit">
+        <span class="nr">${i + 1}</span><span class="lbl">${t.von}</span><input type="time" data-f="von" data-i="${i}" value="${x.von}" aria-label="${t.von}">
+        <span class="lbl">${t.bis}</span><input type="time" data-f="bis" data-i="${i}" value="${x.bis === "24:00" ? "23:59" : x.bis}" aria-label="${t.bis}">
+        <span class="trenn"></span>
+        <button class="pm" data-act="minus" data-i="${i}" aria-label="kälter">−</button><span class="temp" style="color:${farbe(x.t)}">${F(x.t)}°</span><button class="pm" data-act="plus" data-i="${i}" aria-label="wärmer">+</button>
+        <span class="trenn"></span>
+        <button class="gold" data-act="fertig">✓ ${t.fertig}</button>
+        <button class="mini rot" data-act="weg" data-i="${i}">${this.wegFrage === i ? t.wirklich : t.loeschen}</button></div>` : `
       <div class="zeit"><button class="zt" data-act="edit" data-i="${i}"><span class="nr">${i + 1}</span><b>${x.von}</b><span>–</span><b>${x.bis}</b></button>
         <button class="pm" data-act="minus" data-i="${i}" aria-label="kälter">−</button><span class="temp" style="color:${farbe(x.t)}">${F(x.t)}°</span><button class="pm" data-act="plus" data-i="${i}" aria-label="wärmer">+</button></div>`).join("");
     const nh = a.nur_heute;
@@ -134,9 +140,12 @@ class AresHeizplanCard extends HTMLElement {
         const x = p();
         if (act === "minus" || act === "plus") { const z = this._eigene(x, this.tag); z[i].t = Math.max(5, Math.min(30, z[i].t + (act === "plus" ? 0.5 : -0.5))); }
         else if (act === "u_minus" || act === "u_plus") x.uebrig = Math.max(5, Math.min(30, x.uebrig + (act === "u_plus" ? 0.5 : -0.5)));
-        else if (act === "edit") { this.edit = i; this.render(); return; }
-        else if (act === "fertig") { this.edit = null; }
-        else if (act === "weg") { this._eigene(x, this.tag).splice(i, 1); this.edit = null; }
+        else if (act === "edit") { this.edit = i; this.wegFrage = null; this.render(); return; }
+        else if (act === "fertig") { this.edit = null; this.wegFrage = null; this.render(); return; }
+        else if (act === "weg") {
+          if (this.wegFrage !== i) { this.wegFrage = i; this.render(); return; }
+          this._eigene(x, this.tag).splice(i, 1); this.edit = null; this.wegFrage = null;
+        }
         else if (act === "add") {
           const z = this._eigene(x, this.tag); const last = z.length ? m2(z[z.length - 1].bis) : 360;
           const von = Math.min(last, 22 * 60), bis = Math.min(von + 60, 24 * 60);
@@ -206,7 +215,11 @@ class AresHeizplanCard extends HTMLElement {
     .skala{display:flex;justify-content:space-between;font-size:10px;color:#8f8676;margin-top:-6px}
     .zeiten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .zeit{display:flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--li);border-radius:10px;padding:4px 6px}
-    .zeit.edit{grid-column:span 2;padding:8px}
+    .zeit.edit{grid-column:span 2;padding:8px 10px;flex-wrap:wrap;gap:8px;border-color:var(--g)}
+    .zeit.edit .lbl{font-size:12px;color:var(--mu)}
+    .zeit.edit input[type=time]{height:40px;font-size:15px}
+    .zeit.edit .trenn{width:1px;height:28px;background:var(--li);margin:0 2px}
+    .zeit.edit .gold{background:var(--g);color:#1a1408;border:0;border-radius:9px;padding:0 16px;height:40px;font-weight:700}
     .zt{flex:1;display:flex;align-items:center;gap:6px;background:none;border:0;font-size:16px;min-height:40px;text-align:left}
     .zt .nr{font-size:10px;color:#8f8676;width:12px}
     .pm{width:40px;height:40px;border-radius:9px;border:1px solid var(--li);background:#1f1b23;font-size:18px}
