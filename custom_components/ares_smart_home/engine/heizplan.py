@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-MAX_ZEITEN = 8
+MAX_ZEITEN = 13  # wie die CCU
 MAX_PROGRAMME = 8
 WANN = ("immer", "werktags", "frei", "ferien", "urlaub", "manuell")
 # Vorrang beim automatischen Umschalten (das Speziellste gewinnt)

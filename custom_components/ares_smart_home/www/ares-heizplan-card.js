@@ -11,14 +11,14 @@ const T = {
     auto: "Automatik", manuell: "Manuell", boost: "Boost", aus: "Aus", programme: "Wochenprogramme", aktiv: "aktiv",
     neu: "+ Programm", heizzeit: "+ Heizzeit", frei_von: "von 8 frei", tabelle: "Heiztabelle", uebrig: "Übrige Zeit",
     wie_vortag: "wie am Vortag", ferien: "Ferien", nur_heute: "Nur heute", bis: "bis", setzen: "Setzen", beenden: "Beenden",
-    loeschen: "Löschen", fertig: "Fertig", wirklich: "Wirklich löschen?", von: "von", bis: "bis", umschalten: "Gilt", name: "Name", prog_weg: "Programm löschen",
+    loeschen: "Löschen", fertig: "Fertig", wirklich: "Wirklich löschen?", von: "von", bis: "bis", temperatur: "Temperatur", schaltzeit: "Schaltzeit", kopieren: "Tag kopieren auf:", alle_tage: "alle Tage", kopieren_los: "Kopieren", umschalten: "Gilt", name: "Name", prog_weg: "Programm löschen",
     wann: { immer: "immer", werktags: "werktags (Mo–Fr, ohne Ferien)", frei: "frei (Wochenende, Feiertag, Ferien)", ferien: "in den Ferien", urlaub: "wenn alle weg sind", manuell: "nur von Hand" },
     heizt: "heizt", ruht: "erreicht", fenster: "Fenster offen", gespeichert: "gespeichert", uhr: "Uhr", soll: "Soll" },
   en: { raeume: "Rooms", keine: "No room is controlled by ARES yet. In the integration, switch on “ARES controls this room” for a room.",
     auto: "Auto", manuell: "Manual", boost: "Boost", aus: "Off", programme: "Weekly programs", aktiv: "active",
     neu: "+ Program", heizzeit: "+ Heating time", frei_von: "of 8 free", tabelle: "Heating schedule", uebrig: "Rest of the time",
     wie_vortag: "same as the day before", ferien: "School holidays", nur_heute: "Only today", bis: "until", setzen: "Set", beenden: "End",
-    loeschen: "Delete", fertig: "Done", wirklich: "Really delete?", von: "from", bis: "to", umschalten: "Applies", name: "Name", prog_weg: "Delete program",
+    loeschen: "Delete", fertig: "Done", wirklich: "Really delete?", von: "from", bis: "to", temperatur: "Temperature", schaltzeit: "switching time", kopieren: "Copy day to:", alle_tage: "all days", kopieren_los: "Copy", umschalten: "Applies", name: "Name", prog_weg: "Delete program",
     wann: { immer: "always", werktags: "workdays (Mon–Fri, no holidays)", frei: "days off (weekend, holiday, school holidays)", ferien: "school holidays", urlaub: "when everyone is away", manuell: "manual only" },
     heizt: "heating", ruht: "reached", fenster: "window open", gespeichert: "saved", uhr: "", soll: "Target" },
 };
@@ -57,6 +57,16 @@ class AresHeizplanCard extends HTMLElement {
     if (p.tage[String(d)] === "=") p.tage[String(d)] = JSON.parse(JSON.stringify(this._zeiten(p, d)));
     return p.tage[String(d)];
   }
+  _seg(p, d) {
+    const z = [...this._zeiten(p, d)].sort((a, b) => m2(a.von) - m2(b.von)), out = []; let cur = 0;
+    z.forEach((x) => { const v = m2(x.von), e = m2(x.bis); if (v > cur) out.push({ von: hm(cur), bis: x.von, t: p.uebrig }); if (e > Math.max(v, cur)) out.push({ von: hm(Math.max(v, cur)), bis: e >= 1440 ? "24:00" : x.bis, t: x.t }); cur = Math.max(cur, e); });
+    if (cur < 1440) out.push({ von: hm(cur), bis: "24:00", t: p.uebrig });
+    return out;
+  }
+  _segSetzen(p, d, segs) {
+    let von = 0;
+    p.tage[String(d)] = segs.map((x, i) => { const bis = i === segs.length - 1 ? 1440 : m2(x.bis); const r = { von: hm(von), bis: bis >= 1440 ? "24:00" : hm(bis), t: x.t }; von = bis; return r; });
+  }
   _speichern() {
     clearTimeout(this._tmr);
     this._tmr = setTimeout(() => {
@@ -89,17 +99,18 @@ class AresHeizplanCard extends HTMLElement {
     const balken = z.map((x) => `<div class="seg" style="left:${m2(x.von) / 14.4}%;width:${(m2(x.bis) - m2(x.von)) / 14.4}%;background:${farbe(x.t)}">${F(x.t, 0)}°</div>`).join("");
     const jetzt = new Date(), jm = jetzt.getHours() * 60 + jetzt.getMinutes(), heuteIdx = (jetzt.getDay() + 6) % 7;
     const strich = this.tag === heuteIdx ? `<div class="jetzt" style="left:${jm / 14.4}%"></div>` : "";
-    const zeilen = z.map((x, i) => this.edit === i ? `
-      <div class="zeit edit">
-        <span class="nr">${i + 1}</span><span class="lbl">${t.von}</span><input type="time" data-f="von" data-i="${i}" value="${x.von}" aria-label="${t.von}">
-        <span class="lbl">${t.bis}</span><input type="time" data-f="bis" data-i="${i}" value="${x.bis === "24:00" ? "23:59" : x.bis}" aria-label="${t.bis}">
-        <span class="trenn"></span>
-        <button class="pm" data-act="minus" data-i="${i}" aria-label="kälter">−</button><span class="temp" style="color:${farbe(x.t)}">${F(x.t)}°</span><button class="pm" data-act="plus" data-i="${i}" aria-label="wärmer">+</button>
-        <span class="trenn"></span>
-        <button class="gold" data-act="fertig">✓ ${t.fertig}</button>
-        <button class="mini rot" data-act="weg" data-i="${i}">${this.wegFrage === i ? t.wirklich : t.loeschen}</button></div>` : `
-      <div class="zeit"><button class="zt" data-act="edit" data-i="${i}"><span class="nr">${i + 1}</span><b>${x.von}</b><span>–</span><b>${x.bis}</b></button>
-        <button class="pm" data-act="minus" data-i="${i}" aria-label="kälter">−</button><span class="temp" style="color:${farbe(x.t)}">${F(x.t)}°</span><button class="pm" data-act="plus" data-i="${i}" aria-label="wärmer">+</button></div>`).join("");
+    // CCU-Ansicht: der Tag als durchgehende Liste „bis Uhrzeit → Temperatur“
+    const segs = this._seg(p, this.tag), MAXS = 13;
+    const kopie = this.kopie || new Set();
+    const zeilen = `<div class="ccu"><div class="ccu-kopf"><span>Nr.</span><span>${t.von}</span><span>${t.bis}</span><span>${t.temperatur}</span><span></span></div>
+      ${segs.map((x, i) => { const letzte = i === segs.length - 1; return `<div class="ccu-zeile">
+        <span class="nr">${i + 1}</span><span class="von">${x.von}</span>
+        ${letzte ? `<span class="von">24:00</span>` : `<input type="time" step="900" data-ccu-bis="${i}" value="${x.bis}" aria-label="${t.bis}">`}
+        <span class="tz"><button class="pm" data-ccu-t="${i}|-0.5" aria-label="kälter">−</button><b style="color:${farbe(x.t)}">${F(x.t)}°</b><button class="pm" data-ccu-t="${i}|0.5" aria-label="wärmer">+</button></span>
+        ${letzte ? "<span></span>" : `<button class="x" data-ccu-weg="${i}" aria-label="Zeile ${i + 1} löschen" title="Zeile löschen">${this.wegFrage === i ? "?" : "×"}</button>`}</div>`; }).join("")}
+      ${segs.length < MAXS ? `<button class="add" data-ccu-add>+ ${t.schaltzeit} <span>(${MAXS - segs.length} ${t.frei_von.replace("8", MAXS)})</span></button>` : ""}</div>
+      <div class="box kopie"><span>${t.kopieren}</span>${this.tage.map((n, i) => i === this.tag ? "" : `<button class="tag klein ${kopie.has(i) ? "on" : ""}" data-kopie-tag="${i}">${n}</button>`).join("")}
+        <button class="mini" data-kopie-alle>${t.alle_tage}</button><button class="gold" data-kopie-los ${kopie.size ? "" : "disabled"}>${t.kopieren_los}</button></div>`;
     const nh = a.nur_heute;
     this.shadowRoot.innerHTML = `${this._css()}<ha-card><div class="wrap ${kompakt ? "k" : ""}">${raeume}
       <div class="rechts">
@@ -111,10 +122,8 @@ class AresHeizplanCard extends HTMLElement {
         <div class="cap">${t.tabelle} · ${esc(p.name)}</div>
         <div class="tage">${tage}</div>
         <div class="bar">${balken}${strich}</div><div class="skala"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
-        <div class="zeiten">${zeilen}${z.length < 8 ? `<button class="add" data-act="add">${t.heizzeit} <span>(${8 - z.length} ${t.frei_von})</span></button>` : ""}</div>
+        ${zeilen}
         <div class="unten">
-          <div class="box"><span>${t.uebrig}</span><button class="pm" data-act="u_minus">−</button><b style="color:${farbe(p.uebrig)}">${F(p.uebrig)}°</b><button class="pm" data-act="u_plus">+</button></div>
-          ${this.tag > 0 ? `<label class="box"><input type="checkbox" data-act="gleich" ${gleich ? "checked" : ""}> ${this.tage[this.tag]} ${t.wie_vortag}</label>` : ""}
           <div class="box">${t.nur_heute}${nh ? ` <b>${F(nh.t)}° ${t.bis} ${nh.bis}</b> <button class="mini" data-act="nh_ende">${t.beenden}</button>` :
             ` <input type="number" step="0.5" min="5" max="30" value="${F((a.temperature || 20) + 1, 1).replace(",", ".")}" data-nh="t"> ${t.bis} <input type="time" value="22:00" data-nh="bis"> <button class="mini" data-act="nh">${t.setzen}</button>`}</div>
         </div>
@@ -125,6 +134,27 @@ class AresHeizplanCard extends HTMLElement {
 
   _events() {
     const r = this.shadowRoot, p = () => this._p();
+    const segs = () => this._seg(p(), this.tag), neu = (l) => { this._segSetzen(p(), this.tag, l); this.wegFrage = null; this._speichern(); this.render(); };
+    r.querySelectorAll("[data-ccu-t]").forEach((b) => b.onclick = () => { const [i, d] = b.dataset.ccuT.split("|"); const l = segs(); l[+i].t = Math.max(5, Math.min(30, l[+i].t + +d)); neu(l); });
+    r.querySelectorAll("[data-ccu-bis]").forEach((el) => { el.onfocus = () => this._tippt = true; el.onchange = () => {
+      const l = segs(), i = +el.dataset.ccuBis; if (!el.value) return;
+      const min = m2(l[i].von) + 15, max = (i + 2 < l.length ? m2(l[i + 1].bis) : 1440) - 15;
+      l[i].bis = hm(Math.max(min, Math.min(max, m2(el.value)))); this._tippt = false; neu(l);
+    }; });
+    r.querySelectorAll("[data-ccu-weg]").forEach((b) => b.onclick = () => {
+      const i = +b.dataset.ccuWeg; if (this.wegFrage !== i) { this.wegFrage = i; return this.render(); }
+      const l = segs(); l.splice(i, 1); neu(l);
+    });
+    const add = r.querySelector("[data-ccu-add]"); if (add) add.onclick = () => {
+      const l = segs(), x = l[l.length - 1], v = m2(x.von), mitte = Math.round((v + (1440 - v) / 2) / 15) * 15;
+      if (1440 - v < 30) return; l.splice(l.length - 1, 0, { von: x.von, bis: hm(mitte), t: x.t }); neu(l);
+    };
+    r.querySelectorAll("[data-kopie-tag]").forEach((b) => b.onclick = () => { this.kopie = this.kopie || new Set(); const d = +b.dataset.kopieTag; this.kopie.has(d) ? this.kopie.delete(d) : this.kopie.add(d); this.render(); });
+    const ka = r.querySelector("[data-kopie-alle]"); if (ka) ka.onclick = () => { this.kopie = new Set([0, 1, 2, 3, 4, 5, 6].filter((d) => d !== this.tag)); this.render(); };
+    const kl = r.querySelector("[data-kopie-los]"); if (kl) kl.onclick = () => {
+      const l = segs(); (this.kopie || new Set()).forEach((d) => this._segSetzen(p(), d, JSON.parse(JSON.stringify(l))));
+      this._segSetzen(p(), this.tag, l); this.kopie = null; this._speichern(); this.render();
+    };
     r.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => { this.sel = b.dataset.raum; this.edit = null; this._plan_laden(); this.render(); });
     r.querySelectorAll("[data-modus]").forEach((b) => b.onclick = () => {
       const m = b.dataset.modus;
@@ -132,7 +162,7 @@ class AresHeizplanCard extends HTMLElement {
       else this._call("set_hvac_mode", { hvac_mode: m });
     });
     r.querySelectorAll("[data-prog]").forEach((b) => b.onclick = () => { this.prog = b.dataset.prog; this.edit = null; this.render(); });
-    r.querySelectorAll("[data-tag]").forEach((b) => b.onclick = () => { this.tag = +b.dataset.tag; this.edit = null; this.render(); });
+    r.querySelectorAll("[data-tag]").forEach((b) => b.onclick = () => { this.tag = +b.dataset.tag; this.edit = null; this.wegFrage = null; this.kopie = null; this.render(); });
     r.querySelectorAll("input,select").forEach((el) => { el.onfocus = () => this._tippt = true; el.onblur = () => { this._tippt = false; }; });
     r.querySelectorAll("[data-act]").forEach((el) => {
       const act = el.dataset.act, i = +el.dataset.i;
@@ -215,6 +245,16 @@ class AresHeizplanCard extends HTMLElement {
     .skala{display:flex;justify-content:space-between;font-size:10px;color:#8f8676;margin-top:-6px}
     .zeiten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .zeit{display:flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--li);border-radius:10px;padding:4px 6px}
+    .ccu{display:flex;flex-direction:column;gap:6px}
+    .ccu-kopf,.ccu-zeile{display:grid;grid-template-columns:40px 80px 130px 1fr 44px;gap:10px;align-items:center}
+    .ccu-kopf{font-size:12px;color:var(--mu);padding:0 12px}
+    .ccu-zeile{background:var(--bg2);border:1px solid var(--li);border-radius:10px;padding:6px 12px;min-height:52px}
+    .ccu-zeile .von{font-size:16px;font-weight:600}
+    .ccu-zeile input[type=time]{height:40px;font-size:16px;width:120px}
+    .ccu-zeile .tz{display:flex;align-items:center;gap:10px}.ccu-zeile .tz b{font-size:18px;width:56px;text-align:center}
+    .x{width:40px;height:40px;border-radius:9px;border:1px solid var(--li);background:transparent;color:#e59a8c;font-size:18px}
+    .kopie{gap:6px}.tag.klein{width:auto;padding:0 12px;height:36px}
+    .kopie .gold{background:var(--g);color:#1a1408;border:0;border-radius:9px;padding:0 16px;height:36px;font-weight:700}.kopie .gold[disabled]{opacity:.4}
     .zeit.edit{grid-column:span 2;padding:8px 10px;flex-wrap:wrap;gap:8px;border-color:var(--g)}
     .zeit.edit .lbl{font-size:12px;color:var(--mu)}
     .zeit.edit input[type=time]{height:40px;font-size:15px}

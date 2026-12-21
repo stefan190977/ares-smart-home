@@ -88,7 +88,7 @@ def test_umschalten_ferien_urlaub_manuell():
 def test_grenzen():
     with pytest.raises(ValueError):
         HP.pruefe({"programme": [{"name": "x", "tage": {"0": [{"von": f"{h:02d}:00", "bis": f"{h:02d}:30", "t": 20}
-                                                              for h in range(9)]}}]})
+                                                              for h in range(14)]}}]})
     with pytest.raises(ValueError):
         HP.pruefe({"programme": []})
     p = HP.pruefe({"programme": [{"name": "x", "tage": {"0": [{"von": "10:00", "bis": "08:00", "t": 20}]}}]})
