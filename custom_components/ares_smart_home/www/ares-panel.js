@@ -868,7 +868,13 @@ class AresPanel extends HTMLElement {
   }
 
   /* ------------------------------------------------------------------ Deine Woche mit ARES */
-  async _wocheLaden() {
+  _wocheLaden() {
+    if (this._wLaedt && this._wLaedtOff === (this.wOff || 0)) return this._wLaedt;
+    this._wLaedtOff = this.wOff || 0;
+    this._wLaedt = this._wocheLadenEcht().finally(() => { this._wLaedt = null; });
+    return this._wLaedt;
+  }
+  async _wocheLadenEcht() {
     const h = this._h, o = this.d.optionen, off = this.wOff || 0;
     const ende = new Date(); ende.setHours(0, 0, 0, 0); ende.setDate(ende.getDate() + 1 - off * 7); const start = new Date(ende - 7 * 864e5);
     const rooms = o.rooms || [], climates = rooms.map((r) => r.climate).filter(Boolean), fenster = rooms.flatMap((r) => [r.window_sensor, ...(r.weitere_fenster || [])]).filter(Boolean);
@@ -882,7 +888,7 @@ class AresPanel extends HTMLElement {
         for (let i = 0; i < L.length; i++) {
           const a = L[i].a || {}, t0 = (L[i].lu || L[i].lc) * 1000, t1 = i + 1 < L.length ? (L[i + 1].lu || L[i + 1].lc) * 1000 : Math.min(Date.now(), ende.getTime());
           if (a.hvac_action === "heating") s += (t1 - t0) / 36e5;
-          if (typeof a.current_temperature === "number" && typeof a.temperature === "number" && a.temperature > 10) out.abw.push(Math.abs(a.current_temperature - a.temperature));
+          if (typeof a.current_temperature === "number" && typeof a.temperature === "number" && a.temperature >= 16) out.abw.push(Math.abs(a.current_temperature - a.temperature));
         }
         out.stunden[raum.name] = Math.round(s);
       });
@@ -891,7 +897,7 @@ class AresPanel extends HTMLElement {
         const tage = {}; r[o.outdoor_sensor].forEach((x) => { const v = parseFloat(x.s); if (isNaN(v)) return; const k = new Date((x.lu || x.lc) * 1000).toDateString(); tage[k] = Math.min(tage[k] ?? 99, v); });
         const k = Object.entries(tage).sort((a, b) => a[1] - b[1])[0]; if (k) out.kalt = { tag: new Date(k[0]), t: k[1] };
       }
-    } catch (e) { out.fehler = e.message || String(e); }
+    } catch (e) { out.fehler = e.message || e.code || JSON.stringify(e); }
     this._woche = { ...out, off };
   }
   _wocheSeite(box) {
@@ -905,8 +911,9 @@ class AresPanel extends HTMLElement {
     const auff = [];
     if (d.bericht?.text && !off) auff.push(d.bericht.text);
     (d.gelernt || []).forEach((g) => auff.push(g.text));
-    Object.keys(this._h.states).filter((e) => this._h.states[e].attributes.device_class === "battery" && e.startsWith("sensor.")).forEach((e) => {
-      const v = parseFloat(this._h.states[e].state); if (!isNaN(v) && v <= 25) auff.push(`${this._n(e)}: Batterie ${Math.round(v)} % – bald tauschen.`);
+    const eig = new Set((o.rooms || []).flatMap((r) => [r.climate, ...(r.weitere_thermostate || []), r.temperature_sensor, ...(r.weitere_fuehler || []), r.window_sensor, ...(r.weitere_fenster || [])]).map((e) => this._h.entities?.[e]?.device_id).filter(Boolean));
+    Object.values(this._h.entities || {}).filter((x) => eig.has(x.device_id) && x.entity_id.startsWith("sensor.") && this._h.states[x.entity_id]?.attributes.device_class === "battery").forEach((x) => {
+      const v = parseFloat(this._h.states[x.entity_id].state); if (!isNaN(v) && v > 0 && v <= 25) auff.push(`${this._n(x.entity_id)}: Batterie ${Math.round(v)} % – bald tauschen.`);
     });
     const kachel = (l, v, sub, c = HE) => `<div class="karte" style="padding:16px 18px;border-radius:16px"><div style="font-size:12px;color:${MU}">${l}</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px">${v}</div><div style="font-size:13px;color:${c}">${sub}</div></div>`;
     const bis = new Date(w.ende - 864e5);
@@ -917,8 +924,8 @@ class AresPanel extends HTMLElement {
       ${w.fehler ? `<div class="msg err">Verlauf nicht lesbar: ${esc(w.fehler)}</div>` : ""}
       <div class="vier" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">
         ${kachel("Holz verheizt", `${holzW} ${holzW === 1 ? "Abbrand" : "Abbrände"}`, holzV ? `${holzW <= holzV ? holzV - holzW + " weniger" : holzW - holzV + " mehr"} als die Woche davor` : "Nachlegen wird gezählt", holzW <= holzV ? "#9fe0a8" : HE)}
-        ${kachel("Wie genau geregelt", abw != null ? `± ${F(abw)}°` : "–", "im Schnitt am Soll")}
-        ${kachel("Fenster offen", `${w.fenster}×`, "Heizung jedes Mal zu")}
+        ${kachel(this._regler().length && !o.testmodus ? "Wie genau geregelt" : "Abstand zum Soll", abw != null ? `± ${F(abw)}°` : "–", "im Schnitt, wenn geheizt werden sollte")}
+        ${kachel("Fenster offen", `${w.fenster}×`, this._regler().length && !o.testmodus ? "Heizung jedes Mal zu" : "so oft wurde gelüftet")}
         ${kachel("Gelernt", `${gelernt} ${gelernt === 1 ? "Ding" : "Dinge"}`, warten ? `${warten} warten auf dich` : "nichts offen", warten ? G : HE)}</div>
       <div class="zwei" style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px">
         <div class="karte" style="padding:20px 22px;gap:12px;border-radius:18px"><div class="cap">Heizstunden pro Raum</div>
@@ -957,7 +964,7 @@ class AresPanel extends HTMLElement {
     const geraete = new Set([...th, ...fu, ...fe].map((e) => h.entities?.[e]?.device_id).filter(Boolean));
     Object.values(h.entities || {}).filter((x) => geraete.has(x.device_id)).forEach((x) => {
       const s = h.states[x.entity_id]; if (!s) return;
-      if (s.attributes.device_class === "battery" && x.entity_id.startsWith("sensor.")) { const b = parseFloat(s.state); if (!isNaN(b) && b <= 25) P.push({ k: "bat|" + x.entity_id, s: b <= 10 ? 2 : 1, ort: `${raumVon(th.concat(fu, fe).find((e) => h.entities?.[e]?.device_id === x.device_id))} · Batterie`, t: `${this._n(x.entity_id)}: ${Math.round(b)} %`, x: "Bald tauschen – danach kann ARES das Gerät nicht mehr nutzen." }); }
+      if (s.attributes.device_class === "battery" && x.entity_id.startsWith("sensor.")) { const b = parseFloat(s.state); if (!isNaN(b) && b > 0 && b <= 25) P.push({ k: "bat|" + x.entity_id, s: b <= 10 ? 2 : 1, ort: `${raumVon(th.concat(fu, fe).find((e) => h.entities?.[e]?.device_id === x.device_id))} · Batterie`, t: `${this._n(x.entity_id)}: ${Math.round(b)} %`, x: "Bald tauschen – danach kann ARES das Gerät nicht mehr nutzen." }); }
       if (s.attributes.device_class === "battery" && x.entity_id.startsWith("binary_sensor.") && s.state === "on") P.push({ k: "bat|" + x.entity_id, s: 1, ort: "Batterie", t: `${this._n(x.entity_id)}: Batterie schwach`, x: "Bald tauschen." });
     });
     if (!d.aktiv) P.push({ k: "pause", s: 1, ort: "ARES", t: "Automatik ist pausiert", x: "ARES schaltet gerade nichts. Unter Einrichten → Räume kannst du sie wieder einschalten." });
