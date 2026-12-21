@@ -27,6 +27,11 @@ WP = re.compile(r"w(ä|ae)rmepumpe|heat.?pump|\bwp\b|_wp_|luftw(ä|ae)rme", re.I
 VORLAUF = re.compile(r"vorlauf|flow|supply", re.I)
 VENTIL = re.compile(r"ventil|valve|position|pi_heating_demand|heating_demand|stellgr", re.I)
 LICHT_SCHALTER = re.compile(r"licht|light|lamp|leuchte", re.I)
+NICHT_KESSEL = re.compile(r"r(ü|ue)cklauf|return|laddomat|abgas|flue|exhaust", re.I)
+# Plattformen, deren Entitäten keine echten Geräte im Haus sind
+IGNORIEREN = {"browser_mod", "ares_smart_home"}
+# „Hüllen“ um echte Thermostate: wenn vorhanden, nicht zusätzlich das innere Thermostat als eigenen Raum anlegen
+HUELLEN = {"better_thermostat", "versatile_thermostat", "ares_thermostat", "generic_thermostat", "dual_smart_thermostat"}
 
 
 def klassifiziere(entity_id: str, device_class: str | None, unit: str | None, name: str = "") -> str | None:
@@ -64,7 +69,9 @@ def klassifiziere(entity_id: str, device_class: str | None, unit: str | None, na
                 return "puffer_unten" if re.search(r"unten|bottom|lower", text, re.I) else "puffer"
             if VORLAUF.search(text):
                 return "vorlauf"
-            if KESSEL.search(text):
+            if domain == "number":
+                return None  # Soll- oder Offset-Werte, keine Messung
+            if KESSEL.search(text) and not NICHT_KESSEL.search(text):
                 return "kessel"
             if AUSSEN.search(text):
                 return "aussen"
@@ -84,8 +91,10 @@ async def async_erkennen(hass: HomeAssistant) -> dict[str, Any]:
         e = ent_reg.async_get(eid)
         if e is not None and (e.disabled_by or e.hidden_by or e.entity_category):
             continue
-        if e is not None and e.platform == "ares_smart_home":
+        if e is not None and e.platform in IGNORIEREN:
             continue
+        if eid.startswith("person.") and not st.attributes.get("device_trackers"):
+            continue  # Systemkonten (z. B. mqtt-user) ohne Handy/Tracker
         area = e.area_id if e else None
         if e and not area and e.device_id and (d := dev_reg.async_get(e.device_id)):
             area = d.area_id
@@ -102,9 +111,28 @@ async def async_erkennen(hass: HomeAssistant) -> dict[str, Any]:
         return [x for x in funde.get(art, []) if area and bereich.get(x) == area
                 and (nicht_geraet is None or geraet.get(x) != nicht_geraet)]
 
+    # Hüllen-Thermostate (Better Thermostat & Co.) ersetzen das echte Gerät, das sie steuern
+    plattform = {x: (ent_reg.async_get(x).platform if ent_reg.async_get(x) else None) for x in funde.get("thermostat", [])}
+    huellen = [x for x, p in plattform.items() if p in HUELLEN]
+    innen: set[str] = set()
+    for h in huellen:
+        st_h = hass.states.get(h)
+        for k in ("real_trvs", "trvs", "heater", "climate_entity", "thermostats", "target_entity"):
+            v = st_h.attributes.get(k) if st_h else None
+            if isinstance(v, str):
+                innen.add(v)
+            elif isinstance(v, (list, tuple)):
+                innen.update(x for x in v if isinstance(x, str))
+            elif isinstance(v, dict):
+                innen.update(x for x in v if isinstance(x, str))
+    # gleicher Bereich wie eine Hülle → das innere Thermostat weglassen
+    bereiche_huellen = {bereich.get(h) for h in huellen if bereich.get(h)}
+    thermostate = [x for x in funde.get("thermostat", []) if x not in innen
+                   and not (x not in huellen and bereich.get(x) in bereiche_huellen)]
+
     raeume: list[dict] = []
     ids: set[str] = set()
-    for cl in sorted(funde.get("thermostat", [])):
+    for cl in sorted(thermostate):
         area = bereich.get(cl)
         a = area_reg.async_get_area(area) if area else None
         name = a.name if a else (hass.states.get(cl).name if hass.states.get(cl) else cl)

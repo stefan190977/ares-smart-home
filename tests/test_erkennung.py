@@ -35,7 +35,8 @@ async def test_erkennen(hass):
         if unit:
             attrs["unit_of_measurement"] = unit
         hass.states.async_set(eid, "20", attrs)
-    hass.states.async_set("person.papa", "home")
+    hass.states.async_set("person.papa", "home", {"device_trackers": ["device_tracker.papa_handy"]})
+    hass.states.async_set("person.mqtt_user", "unknown", {"device_trackers": []})
     hass.states.async_set("light.flur", "off")
     erg = await async_erkennen(hass)
     v = erg["vorschlag"]
@@ -45,3 +46,20 @@ async def test_erkennen(hass):
     assert v["persons"] == ["person.papa"] and v["lights"] == ["light.flur"]
     text = zusammenfassung(erg)
     assert "1 Räume mit Thermostat" in text and "Wohnzimmer" in text
+
+
+async def test_erkennen_aufgeraeumt(hass):
+    """Browser-Mod-Lichter, Soll-Werte (number) und Laddomat-Fühler werden nicht falsch zugeordnet."""
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.ares_smart_home.erkennung import async_erkennen
+
+    reg = er.async_get(hass)
+    reg.async_get_or_create("light", "browser_mod", "tablet", suggested_object_id="browser_mod_tablet")
+    hass.states.async_set("light.browser_mod_tablet", "on")
+    hass.states.async_set("number.bad_soll", "20", {"unit_of_measurement": "°C"})
+    hass.states.async_set("sensor.laddomat_vom_kessel", "60", {"unit_of_measurement": "°C", "device_class": "temperature"})
+    hass.states.async_set("sensor.holzkessel_temperatur", "70", {"unit_of_measurement": "°C", "device_class": "temperature"})
+    v = (await async_erkennen(hass))["vorschlag"]
+    assert "light.browser_mod_tablet" not in v.get("lights", [])
+    assert v.get("boiler_sensor") == "sensor.holzkessel_temperatur"

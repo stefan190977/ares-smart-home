@@ -47,6 +47,7 @@ class AresBrain:
         self.holz_status: dict[str, Any] = {}
         self._unsub: list = []
         self._eigene: set[str] = set()        # Context-IDs unserer eigenen Aktionen
+        self._gestartet_um = dt_util.utcnow()
         self._ankunft: dict[str, datetime] = {}  # person -> Zeitpunkt Heimkunft
         self._basis_soll: dict[str, float] = {}  # Raum -> zuletzt automatisch gesetzter Sollwert
         self._save_pending = False
@@ -85,6 +86,7 @@ class AresBrain:
 
     # ------------------------------------------------------------------ Start/Stopp
     async def async_start(self) -> None:
+        self._gestartet_um = dt_util.utcnow()
         stored = await self.store.async_load() or {}
         self.data = stored
         self.data.setdefault("raeume", {})
@@ -253,6 +255,8 @@ class AresBrain:
         """Änderung durch einen Menschen (App/Dashboard) oder direkt am Gerät?"""
         if ctx.id in self._eigene or (ctx.parent_id and ctx.parent_id in self._eigene):
             return False
+        if timedelta(0) <= dt_util.utcnow() - self._gestartet_um < timedelta(minutes=10):
+            return False  # nach dem Start melden sich alle Geräte – das ist niemand von Hand
         if ctx.user_id:
             return True
         return ctx.parent_id is None  # am Gerät selbst (Schalter, Thermostat-Rad)
@@ -693,8 +697,8 @@ class AresBrain:
         slot = self.data["komfort"].setdefault(rid, {}).setdefault(key, {"offset": 0.0, "log": {}})
         if new.context.id in self._eigene:
             return  # unsere eigene Anpassung
-        if not self._von_hand(new.context):
-            # Plan/Automatik hat gesetzt: gelernten Zuschlag draufrechnen
+        if not self._von_hand(new.context) or neu_t <= 5.5:
+            # Plan/Automatik hat gesetzt (5 °C = aus/Fenster – das ist kein Komfortwunsch): gelernten Zuschlag draufrechnen
             self._basis_soll[rid] = neu_t
             off = slot.get("offset", 0.0)
             if off and new.context.id not in self._eigene:

@@ -491,7 +491,7 @@ class AresPanel extends HTMLElement {
     const wetter = Object.keys(h.states).find((e) => e.startsWith("weather."));
     const WT = { sunny: "sonnig", "clear-night": "klar", cloudy: "bewölkt", partlycloudy: "teils bewölkt", rainy: "Regen", pouring: "starker Regen", snowy: "Schnee", "snowy-rainy": "Schneeregen", fog: "Nebel", windy: "windig", lightning: "Gewitter", "lightning-rainy": "Gewitter" };
     const draussen = o.outdoor_sensor ? this._wert(o.outdoor_sensor) : wetter ? F(h.states[wetter].attributes.temperature) + "°" : "–";
-    const pers = Object.values(d.anwesenheit || {}), da = pers.filter((p) => p.zu_hause);
+    const pers = Object.entries(d.anwesenheit || {}).filter(([pid]) => (h.states[pid]?.attributes.device_trackers || []).length).map(([, p]) => p), da = pers.filter((p) => p.zu_hause);
     const waerme = holz.status ? ({ voll: ["voll", "#9fe0a8"], ok: ["genug", "#9fe0a8"], heizt: ["heizt auf", "#ffd39a"], bald: ["bald leer", "#ffd39a"], nachlegen: ["nachlegen", "#e59a8c"] }[holz.status] || ["–", TX])
       : an.art ? [an.laeuft ? "läuft" : "aus", an.taktet ? "#e59a8c" : TX] : ["–", TX];
     const waermeSub = holz.restzeit_min != null ? `reicht ~${Math.round(holz.restzeit_min / 60)} h` : o.puffer_oben_sensor ? `Puffer ${this._wert(o.puffer_oben_sensor)}` : o.boiler_sensor ? `Kessel ${this._wert(o.boiler_sensor)}` : "";
@@ -533,10 +533,10 @@ class AresPanel extends HTMLElement {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffb08a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"></path></svg>Boost alle</button>` : ""}</div></div>
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
       <div class="vier" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">
-        ${kachel("Draußen", draussen, wetter ? (WT[h.states[wetter].state] || h.states[wetter].state) : "")}
+        ${kachel("Draußen", draussen, wetter && !["unknown", "unavailable"].includes(h.states[wetter].state) ? (WT[h.states[wetter].state] || h.states[wetter].state) : "")}
         ${kachel("Zuhause", pers.length ? `${da.length} ${da.length === 1 ? "Person" : "Personen"}` : "–", pers.length ? (da.length === pers.length ? "alle da" : da.length ? da.map((p) => p.name).join(", ") : "niemand da") + (d.urlaub ? " · Urlaub" : "") : "keine Personen eingerichtet")}
         ${kachel("Wärme", waerme[0], waermeSub, waerme[1])}
-        ${hinweise.length ? kachel("Achtung", `${hinweise.length} Hinweis${hinweise.length > 1 ? "e" : ""}`, hinweise.join(" · "), "#e59a8c", true) : kachel("Alles gut", "keine Hinweise", "ARES passt auf", "#9fe0a8")}</div>
+        ${hinweise.length ? kachel("Achtung", `${hinweise.length} Hinweis${hinweise.length > 1 ? "e" : ""}`, hinweise.join(" · "), "#e59a8c", true) : kachel("Hinweise", "alles gut", "ARES passt auf", "#9fe0a8")}</div>
       <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px">
         <div class="karte" style="padding:20px 22px;gap:4px;border-radius:18px"><div class="cap" style="margin-bottom:6px">Das macht ARES heute</div>
           ${plan.length ? plan.slice(0, 12).map((p, i, l) => `<div style="display:flex;gap:14px;align-items:center;padding:8px 0;${i < l.length - 1 ? "border-bottom:1px solid #2a2530" : ""}">
@@ -575,7 +575,7 @@ class AresPanel extends HTMLElement {
   /* ------------------------------------------------------------------ Licht */
   _lichtSeite(box) {
     const d = this.d, o = d.optionen, h = this._h;
-    const lichter = (o.lights || []).filter((e) => h.states[e]);
+    const lichter = (o.lights || []).filter((e) => h.states[e] && h.entities?.[e]?.platform !== "browser_mod");
     const zeit = (s) => { const t = new Date(s.last_changed); return t.toDateString() === new Date().toDateString() ? t.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : t.toLocaleDateString("de-AT", { day: "2-digit", month: "2-digit" }); };
     const offen = (d.offen || []).filter((v) => ["licht", "zeit"].includes(v.quelle));
     const regeln = (d.regeln || []).filter((r) => r.art !== "vorheizen");
