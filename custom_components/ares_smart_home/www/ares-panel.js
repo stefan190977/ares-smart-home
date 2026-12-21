@@ -11,11 +11,12 @@ const slug = (n) => String(n).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, 
 const farbe = (v) => isNaN(v) ? TX : v >= 45 ? "#ffb08a" : v >= 30 ? "#ffd39a" : v < 15 ? "#9cc4ff" : TX;
 
 const GRUPPEN = [
-  ["heizung", "Heizung", [["heiztabelle", "Heiztabelle"], ["anlage", "Anlage"], ["e1", "Wärmequelle"], ["e2", "Räume & Fühler"], ["e3", "Heizzeiten"], ["test", "Testmodus"]]],
-  ["licht", "Licht", [["licht", "Licht"], ["e4", "Lichter auswählen"]]],
-  ["pv", "PV", [["solar", "Solar"], ["e5", "Sensoren suchen"]]],
+  ["setup", "Einrichten", [["einrichten", "Übersicht"], ["e1", "Wärmequelle"], ["e2", "Räume"], ["e3", "Heizzeiten"], ["e4", "Licht"], ["e5", "Solar"], ["e6", "Benachrichtigungen"]]],
+  ["heizung", "Heizung", [["heiztabelle", "Heiztabelle"], ["anlage", "Anlage"], ["test", "Testmodus"]]],
+  ["licht", "Licht", [["licht", "Licht"]]],
+  ["pv", "PV", [["solar", "Solar"]]],
   ["strom", "Strom", [["strom", "Strompreis"]]],
-  ["ares", "ARES", [["uebersicht", "Heute"], ["gelernt", "Gelernt"], ["lernt", "Lernt noch"], ["woche", "Woche"], ["probleme", "Läuft alles?"], ["ereignisse", "Ereignisse"], ["teilen", "Teilen"], ["einrichten", "Einrichten"], ["e6", "Benachrichtigungen"]]],
+  ["ares", "ARES", [["uebersicht", "Heute"], ["gelernt", "Gelernt"], ["lernt", "Lernt noch"], ["woche", "Woche"], ["probleme", "Läuft alles?"], ["ereignisse", "Ereignisse"], ["teilen", "Teilen"]]],
 ];
 const REITER = GRUPPEN.flatMap(([, , l]) => l);
 const GRUPPE_VON = Object.fromEntries(GRUPPEN.flatMap(([g, , l]) => l.map(([k]) => [k, g])));
@@ -145,7 +146,7 @@ class AresPanel extends HTMLElement {
     <div class="top"><ha-menu-button></ha-menu-button><div class="logo">A</div>
       <div class="name">ARES Smart Home<small>lernt dein Zuhause kennen · fragt immer zuerst</small></div>
       <div class="tabs">${GRUPPEN.map(([g, n, l]) => `<button class="tab ${g === GRUPPE_VON[this.reiter] ? "on" : ""}" data-g="${g}">${n}${g === "ares" && this.d?.offen?.length ? `<span class="zahl">${this.d.offen.length}</span>` : ""}</button>`).join("")}</div></div>
-    <div class="unter">${(GRUPPEN.find(([g]) => g === GRUPPE_VON[this.reiter]) || GRUPPEN[4])[2].map(([k, n]) => `<button class="utab ${k === this.reiter ? "on" : ""}" data-r="${k}">${n}${k === "gelernt" && this.d?.offen?.length ? `<span class="zahl">${this.d.offen.length}</span>` : ""}</button>`).join("")}</div>
+    <div class="unter">${(GRUPPEN.find(([g]) => g === GRUPPE_VON[this.reiter]) || GRUPPEN[0])[2].map(([k, n]) => `<button class="utab ${k === this.reiter ? "on" : ""}" data-r="${k}">${n}${k === "gelernt" && this.d?.offen?.length ? `<span class="zahl">${this.d.offen.length}</span>` : ""}</button>`).join("")}</div>
     <div class="seite" id="seite"></div>`;
     const m = r.querySelector("ha-menu-button"); m.hass = this._h; m.narrow = this._narrow;
     r.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => {
@@ -162,11 +163,10 @@ class AresPanel extends HTMLElement {
       if (this.reiter === "e4") { this._lWahl = null; this._pWahl = null; }
       if (this.reiter === "e5") this._solWahl = null;
     }
-    if (this.reiter === "einrichten") this.schritt = 1;
     history.replaceState(null, "", "#" + this.reiter); this._msg = null;
     if (this.reiter === "woche") this._woche = null;
     this.render();
-    if (["anlage", "gelernt", "uebersicht", "licht", "ereignisse", "solar", "probleme", "test", "strom", "woche", "teilen", "lernt"].includes(this.reiter)) this._laden().then(() => this._seite());
+    if (["einrichten", "anlage", "gelernt", "uebersicht", "licht", "ereignisse", "solar", "probleme", "test", "strom", "woche", "teilen", "lernt"].includes(this.reiter)) this._laden().then(() => this._seite());
   }
   _seite() {
     const box = this.shadowRoot?.getElementById("seite"); if (!box) return;
@@ -201,6 +201,7 @@ class AresPanel extends HTMLElement {
     if (this.reiter === "teilen") return this._teilen(box);
     if (this.reiter === "lernt") return this._lerntNoch(box);
     if (this.reiter === "ereignisse") return this._ereignisse(box);
+    if (this.reiter === "einrichten") return this._einrichtenStart(box);
     if (/^e\d$/.test(this.reiter)) { this.schritt = +this.reiter[1]; }
     return this._einrichten(box);
   }
@@ -260,7 +261,7 @@ class AresPanel extends HTMLElement {
   }
   _fuss(n, weiterText = "Weiter") {
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      ${n > 1 ? `<button class="leise" data-zurueck>Zurück</button>` : `<span style="font-size:13px;color:${MU2}">Danach: Räume · Heizzeiten · Licht · Solar · Benachrichtigungen</span>`}
+      ${n > 1 ? `<button class="leise" data-zurueck>Zurück</button>` : `<button class="leise" data-zurstart>Übersicht</button>`}
       <button class="gold" data-weiter>${weiterText}</button></div>`;
   }
   _zuSchritt(n) {
@@ -271,15 +272,57 @@ class AresPanel extends HTMLElement {
   _schrittEvents(box, speichern) {
     box.querySelectorAll("[data-sprung]").forEach((b) => b.onclick = async () => { if (await speichern()) this._zuSchritt(+b.dataset.sprung); });
     const z = box.querySelector("[data-zurueck]"); if (z) z.onclick = async () => { if (await speichern()) this._zuSchritt(this.schritt - 1); };
+    const zs = box.querySelector("[data-zurstart]"); if (zs) zs.onclick = async () => { if (await speichern()) { this.reiter = "einrichten"; this._wechsel(); } };
     const w = box.querySelector("[data-weiter]"); if (w) w.onclick = async () => {
       w.disabled = true; w.textContent = "Speichert …";
       if (await speichern()) {
         if (this.schritt < SCHRITTE.length) return this._zuSchritt(this.schritt + 1);
-        this._msg = ["ok", "Fertig ✓ – ARES ist eingerichtet. Deine Heiztabelle findest du unter Heizung → Heiztabelle."];
-        this._seite();
+        this._msg = ["ok", "Fertig ✓ – ARES ist eingerichtet."];
+        this.reiter = "einrichten"; this._wechsel(); this._msg = ["ok", "Fertig ✓ – ARES ist eingerichtet."]; this._seite();
       } else { w.disabled = false; w.textContent = "Weiter"; }
     };
     box.querySelectorAll("input,select").forEach((el) => { el.addEventListener("focus", () => this._tippt = true); el.addEventListener("blur", () => this._tippt = false); });
+  }
+
+  /* ------------------------------------------------------------------ Einrichten: Übersicht über alles */
+  _einrichtenStart(box) {
+    const o = this.d.optionen, h = this._h, L = (v) => Array.isArray(v) ? v : v ? [v] : [];
+    const art = this._artVon(o.waermeerzeuger || this.d.erzeuger), rooms = o.rooms || [], geregelt = rooms.filter((r) => r.ares_regelt).length;
+    const fuehler = ["boiler_sensor", "flow_sensor", "puffer_oben_sensor", "puffer_mitte_sensor", "puffer_unten_sensor", "outdoor_sensor"].filter((k) => o[k]).length + L(o.anlage_fuehler).length;
+    const solarN = ["pv_leistung", "akku_soc", "akku_laden", "akku_entladen", "wechselrichter_leistung", "netz_leistung", "wechselrichter_heute", "einspeisung_heute"].reduce((n, k) => n + L(o[k]).length, 0);
+    const ziel = o.benachrichtigung ? o.benachrichtigung.replace(/^mobile_app_/, "Handy: ").replace(/^alexa_media_/, "Alexa: ").replace(/_/g, " ") : "nur in Home Assistant";
+    const K = [
+      ["e1", "Wärmequelle", "M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-4 2-5c0 2 1 3 2 3c0-3 0-5 1-8", "#ffb08a", `${art.name}${fuehler ? ` · ${fuehler} Fühler` : ""}`, !!o.waermeerzeuger || fuehler > 0],
+      ["e2", "Räume & Fühler", "M3 11l9-7 9 7M5 10v10h14V10", G, rooms.length ? `${rooms.length} Räume · ${geregelt ? `${geregelt} von ARES geregelt` : "ARES beobachtet nur"}` : "noch keine Räume", rooms.length > 0],
+      ["e3", "Heizzeiten", "M12 6v6l4 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18", "#ffd39a", geregelt ? `${geregelt} ${geregelt === 1 ? "Raum" : "Räume"} mit Heiztabelle` : "erst bei einem Raum „ARES regelt“ einschalten", geregelt > 0],
+      ["e4", "Licht & Personen", "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3", "#f2c46a", `${L(o.lights).length} Lichter · ${L(o.persons).length} Personen`, L(o.lights).length > 0],
+      ["e5", "Solar & Akku", "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2", "#9fe0a8", solarN ? `${solarN} Sensoren` : "nicht eingerichtet (optional)", solarN > 0],
+      ["e6", "Benachrichtigungen", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4", "#9cc4ff", `${ziel} · Ruhezeit ${String(o.ruhe_von || "22:00").slice(0, 5)}–${String(o.ruhe_bis || "07:00").slice(0, 5)}`, true],
+    ];
+    const fertig = K.filter((k) => k[5]).length;
+    box.innerHTML = `<div style="width:1100px;max-width:100%;display:flex;flex-direction:column;gap:18px">
+      <div class="karte" style="padding:28px 32px;gap:14px;flex-direction:row;align-items:center;flex-wrap:wrap">
+        <div class="logo" style="width:56px;height:56px;font-size:26px;border-radius:14px">A</div>
+        <div style="flex:1;min-width:260px"><h1 style="font-size:30px">ARES Smart Home einrichten</h1>${this._msg ? `<div class="msg ${this._msg[0]}" style="margin-top:8px">${esc(this._msg[1])}</div>` : ""}
+          <div style="font-size:15px;color:${HE};margin-top:4px;line-height:1.5">Heizung, Räume, Licht, Solar und Benachrichtigungen – alles an einer Stelle. ARES sucht deine Geräte selbst, du hakst nur an. ${fertig} von ${K.length} Bereichen sind schon eingerichtet.</div></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="leise g" data-efinden>Geräte automatisch finden</button><button class="gold" data-ealles>Der Reihe nach einrichten</button></div></div>
+      <div class="drei" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">${K.map(([k, n, ic, c, txt, ok], i) => `
+        <button data-eschritt="${k}" style="text-align:left;background:${K1};border:1px solid ${ok ? "#3a4a30" : LI};border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;color:${TX};min-height:150px">
+          <div style="display:flex;align-items:center;gap:12px;width:100%">
+            <div style="width:44px;height:44px;border-radius:12px;background:${K3};display:flex;align-items:center;justify-content:center;color:${c};flex:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ic}"></path></svg></div>
+            <div style="flex:1"><div style="font-size:12px;color:${MU2}">Schritt ${i + 1}</div><div style="font-size:17px;font-weight:700">${n}</div></div>
+            <span style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;background:${ok ? "#18241b" : K3};color:${ok ? "#9fe0a8" : MU2}">${ok ? "✓" : "·"}</span></div>
+          <div style="font-size:14px;color:${HE};line-height:1.45;flex:1">${esc(txt)}</div>
+          <span style="font-size:13px;font-weight:600;color:${G}">${ok ? "Ändern →" : "Einrichten →"}</span></button>`).join("")}</div>
+      <div class="box" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:${HE}">
+        <span style="flex:1;min-width:240px">Erst mal ausprobieren, ohne dass sich an der Heizung etwas ändert? Im <b style="color:${TX}">Testmodus</b> rechnet ARES nur mit.</span>
+        <button class="leise k g" data-etest>Zum Testmodus</button>
+        <button class="leise k" data-eexperte>Experten-Einstellungen</button></div></div>`;
+    box.querySelectorAll("[data-eschritt]").forEach((b) => b.onclick = () => { this.reiter = b.dataset.eschritt; this._wechsel(); });
+    box.querySelector("[data-ealles]").onclick = () => { this.reiter = "e1"; this._wechsel(); };
+    box.querySelector("[data-efinden]").onclick = () => { this.reiter = "e2"; this._wechsel(); this._findenStart(); };
+    box.querySelector("[data-etest]").onclick = () => { this.reiter = "test"; this._wechsel(); };
+    box.querySelector("[data-eexperte]").onclick = () => { history.pushState(null, "", "/config/integrations/integration/ares_smart_home"); window.dispatchEvent(new CustomEvent("location-changed")); };
   }
 
   /* ------------------------------------------------------------------ Seite 1: Einrichten */
