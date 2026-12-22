@@ -98,8 +98,8 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         self.entity_id = async_generate_entity_id("climate.ares_{}", self.rid, hass=self.hass)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{brain.entry.entry_id}_{self.rid}")}, name=f"ARES {name}",
-            manufacturer="ARES Smart Home", model="Raumregelung", sw_version=VERSION,
-            via_device=(DOMAIN, brain.entry.entry_id))
+            manufacturer="ARES Smart Home", model="Raumregelung", sw_version=VERSION)
+        # kein via_device: ab HA 2026.12 bricht das Anlegen neuer Geräte damit ab
         self.trvs = liste(raum.get(CONF_CLIMATE)) + liste(raum.get(CONF_MEHR_THERMOSTATE))
         self.fuehler = liste(raum.get(CONF_TEMP)) + liste(raum.get(CONF_MEHR_FUEHLER))
         self.fenster = liste(raum.get(CONF_WINDOW)) + liste(raum.get(CONF_MEHR_FENSTER))
