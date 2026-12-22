@@ -11,14 +11,14 @@ const T = {
     auto: "Automatik", manuell: "Manuell", boost: "Boost", aus: "Aus", programme: "Wochenprogramme", aktiv: "aktiv",
     neu: "+ Programm", heizzeit: "+ Heizzeit", frei_von: "von 8 frei", tabelle: "Heiztabelle", uebrig: "Übrige Zeit",
     wie_vortag: "wie am Vortag", ferien: "Ferien", nur_heute: "Nur heute", bis: "bis", setzen: "Setzen", beenden: "Beenden",
-    loeschen: "Löschen", fertig: "Fertig", wirklich: "Wirklich löschen?", von: "von", bis: "bis", temperatur: "Temperatur", schaltzeit: "Schaltzeit", kopieren: "Tag kopieren auf:", alle_tage: "alle Tage", kopieren_los: "Kopieren", umschalten: "Gilt", name: "Name", prog_weg: "Programm löschen",
+    loeschen: "Löschen", fertig: "Fertig", wirklich: "Wirklich löschen?", nicht_gespeichert: "Änderungen noch nicht gespeichert", erst_speichern: "Bitte erst speichern oder verwerfen", verwerfen: "Verwerfen", speichern: "Speichern", fehler: "Nicht gespeichert", von: "von", bis: "bis", temperatur: "Temperatur", schaltzeit: "Schaltzeit", kopieren: "Tag kopieren auf:", alle_tage: "alle Tage", kopieren_los: "Kopieren", umschalten: "Gilt", name: "Name", prog_weg: "Programm löschen",
     wann: { immer: "immer", werktags: "werktags (Mo–Fr, ohne Ferien)", frei: "frei (Wochenende, Feiertag, Ferien)", ferien: "in den Ferien", urlaub: "wenn alle weg sind", manuell: "nur von Hand" },
     heizt: "heizt", ruht: "erreicht", fenster: "Fenster offen", gespeichert: "gespeichert", uhr: "Uhr", soll: "Soll" },
   en: { raeume: "Rooms", keine: "No room is controlled by ARES yet. In the integration, switch on “ARES controls this room” for a room.",
     auto: "Auto", manuell: "Manual", boost: "Boost", aus: "Off", programme: "Weekly programs", aktiv: "active",
     neu: "+ Program", heizzeit: "+ Heating time", frei_von: "of 8 free", tabelle: "Heating schedule", uebrig: "Rest of the time",
     wie_vortag: "same as the day before", ferien: "School holidays", nur_heute: "Only today", bis: "until", setzen: "Set", beenden: "End",
-    loeschen: "Delete", fertig: "Done", wirklich: "Really delete?", von: "from", bis: "to", temperatur: "Temperature", schaltzeit: "switching time", kopieren: "Copy day to:", alle_tage: "all days", kopieren_los: "Copy", umschalten: "Applies", name: "Name", prog_weg: "Delete program",
+    loeschen: "Delete", fertig: "Done", wirklich: "Really delete?", nicht_gespeichert: "Changes not saved yet", erst_speichern: "Please save or discard first", verwerfen: "Discard", speichern: "Save", fehler: "Not saved", von: "from", bis: "to", temperatur: "Temperature", schaltzeit: "switching time", kopieren: "Copy day to:", alle_tage: "all days", kopieren_los: "Copy", umschalten: "Applies", name: "Name", prog_weg: "Delete program",
     wann: { immer: "always", werktags: "workdays (Mon–Fri, no holidays)", frei: "days off (weekend, holiday, school holidays)", ferien: "school holidays", urlaub: "when everyone is away", manuell: "manual only" },
     heizt: "heating", ruht: "reached", fenster: "window open", gespeichert: "saved", uhr: "", soll: "Target" },
 };
@@ -39,7 +39,7 @@ class AresHeizplanCard extends HTMLElement {
     const ents = Object.keys(h.states).filter((e) => e.startsWith("climate.ares_") && h.states[e].attributes.heizplan);
     if (!this.sel || !h.states[this.sel]) this.sel = ents[0] || null;
     this.ents = ents;
-    if (!this.entwurf || this.entwurfFuer !== this.sel) this._plan_laden();
+    if (!this.entwurf || (this.entwurfFuer !== this.sel && !this._dirty)) this._plan_laden();
     const key = JSON.stringify(ents.map((e) => [e, h.states[e].last_updated]));
     if (key !== this._key && !this._tippt) { this._key = key; this.render(); }
   }
@@ -67,13 +67,15 @@ class AresHeizplanCard extends HTMLElement {
     let von = 0;
     p.tage[String(d)] = segs.map((x, i) => { const bis = i === segs.length - 1 ? 1440 : m2(x.bis); const r = { von: hm(von), bis: bis >= 1440 ? "24:00" : hm(bis), t: x.t }; von = bis; return r; });
   }
-  _speichern() {
-    clearTimeout(this._tmr);
-    this._tmr = setTimeout(() => {
-      this._h.callService("ares_smart_home", "heizplan_setzen", { entity_id: this.sel, plan: this.entwurf });
-      this._toast = this.t.gespeichert; this.render(); setTimeout(() => { this._toast = null; this.render(); }, 1500);
-    }, 600);
+  _speichern() { this._dirty = true; } // nur merken – gespeichert wird mit dem Knopf „Speichern“
+  async _jetztSpeichern() {
+    try {
+      await this._h.callService("ares_smart_home", "heizplan_setzen", { entity_id: this.sel, plan: this.entwurf });
+      this._dirty = false; this._fehler = null; this._toast = this.t.gespeichert;
+    } catch (e) { this._fehler = (e && e.message) || String(e); }
+    this.render(); setTimeout(() => { this._toast = null; this.render(); }, 2500);
   }
+  _verwerfen() { this._dirty = false; this._hinweis = false; this._plan_laden(); this.render(); }
   _call(svc, data, dom = "climate") { this._h.callService(dom, svc, { entity_id: this.sel, ...data }); }
 
   render() {
@@ -128,6 +130,9 @@ class AresHeizplanCard extends HTMLElement {
           <div class="box">${t.nur_heute}${nh ? ` <b>${F(nh.t)}° ${t.bis} ${nh.bis}</b> <button class="mini" data-act="nh_ende">${t.beenden}</button>` :
             ` <input type="number" step="0.5" min="5" max="30" value="${F((a.temperature || 20) + 1, 1).replace(",", ".")}" data-nh="t"> ${t.bis} <input type="time" value="22:00" data-nh="bis"> <button class="mini" data-act="nh">${t.setzen}</button>`}</div>
         </div>
+        ${this._dirty ? `<div class="speicherleiste ${this._hinweis ? "hinweis" : ""}"><span>${this._hinweis ? t.erst_speichern : t.nicht_gespeichert}</span>
+          <button class="mini" data-verwerfen>${t.verwerfen}</button><button class="gold gross" data-speichern>${t.speichern}</button></div>` : ""}
+        ${this._fehler ? `<div class="speicherleiste hinweis"><span>${t.fehler}: ${esc(this._fehler)}</span></div>` : ""}
         ${this._toast ? `<div class="toast">✓ ${this._toast}</div>` : ""}
       </div></div></ha-card>`;
     this._events();
@@ -167,7 +172,12 @@ class AresHeizplanCard extends HTMLElement {
       const l = segs(); (this.kopie || new Set()).forEach((d) => this._segSetzen(p(), d, JSON.parse(JSON.stringify(l))));
       this._segSetzen(p(), this.tag, l); this.kopie = null; this._speichern(); this.render();
     };
-    r.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => { this.sel = b.dataset.raum; this.edit = null; this._plan_laden(); this.render(); });
+    r.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => {
+      if (this._dirty && b.dataset.raum !== this.sel) { this._hinweis = true; return this.render(); }
+      this.sel = b.dataset.raum; this.edit = null; this._plan_laden(); this.render();
+    });
+    const sp = r.querySelector("[data-speichern]"); if (sp) sp.onclick = () => this._jetztSpeichern();
+    const vw = r.querySelector("[data-verwerfen]"); if (vw) vw.onclick = () => this._verwerfen();
     r.querySelectorAll("[data-modus]").forEach((b) => b.onclick = () => {
       const m = b.dataset.modus;
       if (m === "boost") this._call("set_preset_mode", { preset_mode: this._h.states[this.sel].attributes.preset_mode === "boost" ? "none" : "boost" });
@@ -267,6 +277,10 @@ class AresHeizplanCard extends HTMLElement {
     .pm.k{width:34px;height:34px;font-size:16px}
     .ccu-zeile .tz{display:flex;align-items:center;gap:10px}.ccu-zeile .tz b{font-size:18px;width:56px;text-align:center}
     .x{width:40px;height:40px;border-radius:9px;border:1px solid var(--li);background:transparent;color:#e59a8c;font-size:18px}
+    .speicherleiste{position:sticky;bottom:8px;z-index:3;display:flex;align-items:center;gap:10px;background:#2a2318;border:2px solid var(--g);border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+    .speicherleiste span{flex:1;font-size:14px;font-weight:600}.speicherleiste.hinweis{border-color:#e59a8c;background:#2a1a18}
+    .gold.gross{background:var(--g);color:#1a1408;border:0;border-radius:10px;padding:0 22px;height:44px;font-weight:700;font-size:15px}
+    .toast{position:static !important;align-self:flex-end}
     .kopie{gap:6px;flex-wrap:wrap}.kopie .trenn{width:1px;height:24px;background:var(--li);margin:0 4px}.kopie .mini{min-height:36px}.tag.klein{width:auto;padding:0 12px;height:36px}
     .kopie .gold{background:var(--g);color:#1a1408;border:0;border-radius:9px;padding:0 16px;height:36px;font-weight:700}.kopie .gold[disabled]{opacity:.4}
     .zeit.edit{grid-column:span 2;padding:8px 10px;flex-wrap:wrap;gap:8px;border-color:var(--g)}
