@@ -38,6 +38,9 @@ OPT_FRIGATE_PERSONEN = "frigate_personen"
 OPT_NETZ_TAG = "netzexport_netz_tag"         # kWh heute netto
 OPT_PV_TAG = "netzexport_pv_tag"             # Wh heute (Wechselrichter)
 MAX_ANSAGEN = 40
+MERKEN = ("pv_prognose_heute", "pv_prognose_morgen", "verbrauch_prognose_heute", "verbrauch_prognose_morgen",
+          "heizstunden_prognose_morgen", "wochenbilanz", "prognose_status", "geosphere_vorhersage", "geosphere_regen",
+          "kamera")
 
 
 class AresHaus:
@@ -58,6 +61,10 @@ class AresHaus:
 
     def _setzen(self, key: str, state: Any, attrs: dict) -> None:
         self.werte[key] = (state, attrs)
+        if key in MERKEN:
+            # letzte Werte merken – nach einem Neustart sofort wieder da, nicht erst nach dem Lernen
+            self.daten.setdefault("letzte", {})[key] = [state, attrs]
+            self.store.async_delay_save(lambda: self.daten, 60)
         async_dispatcher_send(self.hass, f"{SIGNAL_UPDATE}_{self.brain.entry.entry_id}")
 
     async def _speichern(self) -> None:
@@ -85,6 +92,9 @@ class AresHaus:
         self.daten = await self.store.async_load() or {}
         self.daten.setdefault("ansagen", [])
         self.daten.setdefault("netz", [])
+        for k, v in (self.daten.get("letzte") or {}).items():
+            if k in MERKEN and isinstance(v, list) and len(v) == 2:
+                self.werte[k] = (v[0], v[1])
         if self.aktiv("ansagen"):
             self._unsub.append(self.hass.bus.async_listen(EVENT_CALL_SERVICE, self._dienst_cb))
             self._ansagen_setzen()

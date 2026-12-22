@@ -150,3 +150,25 @@ async def test_anzeigename_ohne_geraetename(hass):
         await hass.async_block_till_done()
     assert hass.states.get("sensor.ares_smart_home_ansagen").attributes["friendly_name"] == "ARES Ansagen heute"
     assert hass.states.get("sensor.ares_smart_home_komfort").attributes["friendly_name"] == "ARES Komfort-Lernen"
+
+
+async def test_letzte_werte_nach_neustart(hass):
+    from unittest.mock import patch
+
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.ares_smart_home.const import DOMAIN
+    from custom_components.ares_smart_home.haus import AresHaus
+
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={"rooms": []})
+    entry.add_to_hass(hass)
+    with patch("custom_components.ares_smart_home.brain.AresBrain._holz_lernen", return_value=None):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    b = hass.data[DOMAIN][entry.entry_id]
+    b.haus._setzen("pv_prognose_morgen", 2.5, {"stunden": {"12:00": 0.5}})
+    await b.haus._speichern()
+    neu = AresHaus(hass, b)
+    await neu.async_start()
+    assert neu.werte["pv_prognose_morgen"][0] == 2.5
+    neu.stop()
