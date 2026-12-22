@@ -1,7 +1,7 @@
 """Konstanten für ARES Smart Home."""
 DOMAIN = "ares_smart_home"
 NAME = "ARES Smart Home"
-VERSION = "1.1.0b13"
+VERSION = "1.1.0b14"
 STORE_VERSION = 1
 
 # Konfiguration (Optionen)
@@ -63,6 +63,7 @@ OPT_KOMFORT_TAGE = "komfort_tage"
 OPT_KOMFORT_MAX = "komfort_max"
 OPT_KOMFORT_BLOCK = "komfort_block_h"
 OPT_HOLZ_VOLL = "holz_kessel_voll"
+OPT_SCHUTZ_FUEHLER = "kesselschutz_fuehler"  # Fühler für den Kesselschutz (z. B. derselbe wie in der CCU)
 OPT_LICHT_AN = "licht_lernen"
 OPT_LICHT_FENSTER = "licht_heimkommen_min"
 OPT_LICHT_TREFFER = "licht_treffer"

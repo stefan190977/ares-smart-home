@@ -34,7 +34,7 @@ from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_EXT_TEMP, CONF_FLOW, CONF_MEHR_FENSTER, CONF_MEHR_FUEHLER, CONF_MEHR_THERMOSTATE,
     CONF_MISCHUNG, CONF_PUFFER_MITTE, CONF_PUFFER_OBEN, CONF_REGELT, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_TEMP,
     CONF_VENTIL_VORGABE, CONF_WINDOW, DOMAIN, EVENT_HEIZPLAN, OPT_FRUEHER, OPT_HOLZ_VOLL, OPT_REG_PREFIX,
-    OPT_ROOM_PRIORITY, SIGNAL_UPDATE, VERSION,
+    OPT_ROOM_PRIORITY, OPT_SCHUTZ_FUEHLER, SIGNAL_UPDATE, VERSION,
 )
 from .engine import heizplan as HP, heizung, regelung as R
 
@@ -123,6 +123,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         self.fenster_zu_seit: float | None = None
         self.fenster_war = False
         self.schutz_an = False
+        self._schutz_ende = 0.0
         self.zustand: dict = {}
         self._geplant = None
         self._plan_soll: float | None = None
@@ -200,7 +201,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         return self.brain.testmodus or bool(self.raum.get("ares_test"))
 
     async def _dienst(self, domain: str, service: str, data: dict) -> bool:
-        if self.im_test:
+        if self.im_test and not self.schutz_an:  # der Kesselschutz schaltet immer, auch im Testmodus
             # Testmodus: ARES rechnet mit, schaltet aber nichts – nur aufschreiben, was es getan hätte
             self.brain.test_merken(self.rid, self.raum.get(CONF_ROOM_NAME, self.rid), domain, service, data,
                                    getattr(self, "_letzter_grund", ""))
@@ -392,16 +393,27 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         strom_v, self._strom = b.strom_versatz()
         se = round(se + strom_v, 1)
         grenze = R.ventil_grenze(quelle, self.vorrang, o)
-        if b.erzeuger in ("holz", "puffer"):
-            self.schutz_an = R.schutz(kessel, float(o["schutz_ab"]), self.schutz_an)
+        # Kesselschutz: eigener Fühler (z. B. derselbe wie in der CCU), sonst der Kesselfühler
+        s_eid = b.opt.get(OPT_SCHUTZ_FUEHLER) or (b.opt.get(CONF_BOILER) if b.erzeuger in ("holz", "puffer") else None)
+        war = self.schutz_an
+        if s_eid:
+            s_temp = self._f(s_eid)
+            self.schutz_an = R.schutz(s_temp, float(o["schutz_ab"]), self.schutz_an)
         else:
-            self.schutz_an = False
+            s_temp, self.schutz_an = None, False
+        if war and not self.schutz_an:
+            self._schutz_ende = jetzt
+        if self.schutz_an != war:
+            self.brain._log("schutz", self.raum.get(CONF_ROOM_NAME, self.rid),
+                            (f"Kesselschutz: Kessel {s_temp:.0f} °C – alle Heizkörper auf" if self.schutz_an
+                             else "Kesselschutz beendet – ARES regelt wieder") if s_temp is not None else "Kesselschutz")
 
         boost = self.boost_bis > jetzt
         if not boost and self._attr_preset_mode == PRESET_BOOST:
             self._attr_preset_mode = PRESET_NONE
         if self.schutz_an:
-            ventil, grund = 100, f"Überhitzungsschutz: Kessel {kessel:.0f} °C – alle Heizkörper auf"
+            ventil, grund = 100, (f"Kesselschutz: Kessel {s_temp:.0f} °C – alle Heizkörper auf" if s_temp is not None
+                                  else "Kesselschutz: alle Heizkörper auf")
         elif self._attr_hvac_mode == HVACMode.OFF:
             ventil, grund = 0, "Aus"
         elif pause:
@@ -535,7 +547,10 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
                 self._fremd = {"art": "auf", "bis": _hhmm(jetzt + 60 * minuten)}
                 self.async_write_ha_state()
                 return
-            if self.reg("fremd_uebernehmen") and self._attr_hvac_mode == HVACMode.AUTO:
+            if self.schutz_an or jetzt - self._schutz_ende < 900:
+                # während/kurz nach dem Kesselschutz ist ein Zurückdrehen keine Handänderung
+                st.update(ziel=None, ts=jetzt)
+            elif self.reg("fremd_uebernehmen") and self._attr_hvac_mode == HVACMode.AUTO:
                 # wie in der CCU: von Hand verstellt → gilt bis zur nächsten Schaltzeit
                 self.daten["hand"] = {"t": round(trv_soll * 2) / 2, "bis_wechsel": self._wechsel_schluessel()}
                 self.brain._log("heizung", self.raum.get(CONF_ROOM_NAME, self.rid),

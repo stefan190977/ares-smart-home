@@ -23,7 +23,7 @@ REG_DEFAULTS = {
     "ventil_max_schwach": 40,  # % für Räume ohne Vorrang, wenn schwach
     "ventil_max_kalt": 30,     # % wenn kalt (Vorrang +20)
     "minus_schwach": 1.0,      # K weniger für Räume ohne Vorrang, wenn schwach
-    "schutz_ab": 85.0,         # °C Kessel: Überhitzungsschutz, alle Ventile auf
+    "schutz_ab": 85.0,         # °C Kessel: ab hier Überhitzungsschutz, alle Ventile auf (aus 5 K darunter)
     "min_abstand": 4,          # min zwischen Funkbefehlen (außer auf/zu)
 }
 
@@ -103,12 +103,14 @@ def zweipunkt(an: bool | None, ist: float | None, soll: float, soll_eff: float, 
 
 
 def schutz(kessel: float | None, ab: float, war_an: bool) -> bool:
-    """Überhitzungsschutz Holzkessel: an ab (Grenze − 2 K), aus erst unter (Grenze − 7 K)."""
+    """Überhitzungsschutz Kessel (wie die CCU): an ab der Grenze, aus erst 5 K darunter.
+    Fällt der Fühler aus, bleibt der letzte Zustand – ein laufender Schutz wird nie wegen
+    eines Funkausfalls beendet."""
     if kessel is None:
         return war_an
-    if kessel >= ab - 2:
+    if kessel >= ab:
         return True
-    if kessel < ab - 7:
+    if kessel < ab - 5:
         return False
     return war_an
 

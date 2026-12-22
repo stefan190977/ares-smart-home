@@ -490,6 +490,11 @@ class AresPanel extends HTMLElement {
         <button class="add" data-fadd>+ Fühler hinzufügen</button></div>
       ${art.felder.length ? `<div class="box" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:${HE}"><span class="cap" style="margin-right:auto">Für die Rechnung</span>
         ${art.felder.map(([k, n, e]) => `<label style="display:flex;align-items:center;gap:8px">${n} <input type="text" inputmode="decimal" data-af="${k}" value="${esc(this.entwurf[k] ?? (k === "puffer_min" ? 40 : ""))}" style="width:90px"> ${e}</label>`).join("")}</div>` : ""}
+      ${art.id !== "keine" ? `<div class="box" style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="cap">Kesselschutz · alle Heizkörper auf</span>${this._ksAktiv() ? `<span class="badge" style="background:#e59a8c;color:#1a1408">läuft gerade</span>` : ""}</div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:${HE}">Fühler ${this._select("temp", this.entwurf.kesselschutz_fuehler || this.entwurf.boiler_sensor || "", `data-ks aria-label="Fühler für den Kesselschutz"`)}
+          <label style="display:flex;align-items:center;gap:8px">ab <input type="text" inputmode="decimal" data-ksab value="${esc(this.entwurf.reg_schutz_ab ?? 85)}" style="width:70px"> °C</label></div>
+        <div style="font-size:12px;color:${MU2};line-height:1.45">Ab dieser Temperatur dreht ARES in allen Räumen, die es regelt, die Heizkörper voll auf – auch bei offenem Fenster, „Aus“ oder im Testmodus. Schluss erst 5 °C darunter. Nimm am besten denselben Fühler wie die CCU. Das Programm der CCU läuft unabhängig davon weiter; ARES dreht nichts zu, was die CCU aufgemacht hat.</div></div>` : ""}
       ${this._fuss(1)}</div>`;
     box.querySelectorAll("[data-art]").forEach((b) => b.onclick = () => {
       const a = ARTEN.find((x) => x.id === b.dataset.art); this._fRowsSync(); this.entwurf.waermeerzeuger = a.wert; this.entwurf.brennstoff = a.brennstoff || null;
@@ -510,7 +515,13 @@ class AresPanel extends HTMLElement {
     box.querySelector("[data-fadd]").onclick = () => { this._fRowsSync(); this._fRows.push({ rolle: "Weitere", e: "" }); this._seite(); };
     box.querySelectorAll("[data-hilfe]").forEach((b) => b.onclick = () => { this._hilfeArt = this._hilfeArt === b.dataset.hilfe ? null : b.dataset.hilfe; this._fRowsSync(); this._seite(); });
     box.querySelectorAll("[data-af]").forEach((i) => i.onchange = () => { const v = parseFloat(String(i.value).replace(",", ".")); this.entwurf[i.dataset.af] = isNaN(v) ? null : v; this._geaendert = true; });
+    const ks = box.querySelector("[data-ks]"), ksab = box.querySelector("[data-ksab]");
+    if (ks) ks.onchange = () => { this.entwurf.kesselschutz_fuehler = ks.value || null; this._geaendert = true; };
+    if (ksab) ksab.onchange = () => { const v = parseFloat(String(ksab.value).replace(",", ".")); this.entwurf.reg_schutz_ab = isNaN(v) ? null : Math.max(60, Math.min(98, v)); this._geaendert = true; };
     this._schrittEvents(box, () => this._s1speichern());
+  }
+  _ksAktiv() {
+    return Object.values(this._hass?.states || this.hass?.states || {}).some((st) => st.entity_id.startsWith("climate.") && String(st.attributes.grund || st.attributes.letzter_grund || "").startsWith("Kesselschutz"));
   }
   async _s1speichern() {
     this._fRowsSync();
@@ -523,6 +534,8 @@ class AresPanel extends HTMLElement {
       else if (!extra.includes(r.e)) { extra.push(r.e); rollen[r.e] = ROLLE_KEY[r.rolle] ? "Weitere" : r.rolle; }
     });
     teil.anlage_fuehler = extra; teil.anlage_rollen = Object.keys(rollen).length ? rollen : null;
+    teil.kesselschutz_fuehler = art.id === "keine" ? null : (this.entwurf.kesselschutz_fuehler || null);
+    teil.reg_schutz_ab = art.id === "keine" ? null : (this.entwurf.reg_schutz_ab ?? null);
     Object.assign(this.entwurf, teil);
     const vorher = this.d.optionen, gleich = Object.keys(teil).every((k) => JSON.stringify(vorher[k] ?? null) === JSON.stringify(teil[k] ?? null) || (Array.isArray(teil[k]) && !teil[k].length && !vorher[k]));
     if (gleich) return true;

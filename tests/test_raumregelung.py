@@ -117,3 +117,53 @@ async def test_ccu_macht_auf_ares_dreht_nicht_zu(hass):
     await hass.async_block_till_done()
     assert not [c for c in calls if c.data["entity_id"] == "climate.wz_links" and c.data.get("temperature", 99) < 30]
     assert reg.trv_stand["climate.wz_links"]["fremd_art"] == "auf"
+
+
+async def test_kesselschutz_84_alles_auf_auch_im_test(hass):
+    """Kessel ab 84 °C: ARES dreht alle Thermostate voll auf – auch bei warmem Raum, offenem Fenster, Aus und Testmodus."""
+    from homeassistant.helpers.entity_component import DATA_INSTANCES
+
+    hass.states.async_set("sensor.kessel_ccu", "60")
+    entry, calls = await _setup(hass, {"kesselschutz_fuehler": "sensor.kessel_ccu", "reg_schutz_ab": 84,
+                                       "testmodus": True})
+    eid = hass.data[DOMAIN + "_regler"]["wohnzimmer"]
+    reg = hass.data[DATA_INSTANCES]["climate"].get_entity(eid)
+    await hass.services.async_call("climate", "set_hvac_mode", {"entity_id": eid, "hvac_mode": "off"}, blocking=True)
+    hass.states.async_set("binary_sensor.wz_f1", "on")
+    hass.states.async_set("sensor.kessel_ccu", "84.2")
+    calls.clear()
+    await reg._zyklus(sofort=True)
+    await hass.async_block_till_done()
+    ziele = {c.data["entity_id"]: c.data["temperature"] for c in calls}
+    assert ziele.get("climate.wz_links") == 30 and ziele.get("climate.wz_rechts") == 30
+    assert reg.schutz_an
+    # Fühler fällt kurz aus: Schutz bleibt
+    hass.states.async_set("sensor.kessel_ccu", "unavailable")
+    await reg._zyklus(sofort=True)
+    assert reg.schutz_an
+    # erst 5 K unter der Grenze ist Schluss
+    hass.states.async_set("sensor.kessel_ccu", "80")
+    await reg._zyklus(sofort=True)
+    assert reg.schutz_an
+    hass.states.async_set("sensor.kessel_ccu", "78.5")
+    await reg._zyklus(sofort=True)
+    assert not reg.schutz_an
+
+
+async def test_nach_kesselschutz_zurueckdrehen_ist_keine_handaenderung(hass):
+    import time as _t
+    from homeassistant.helpers.entity_component import DATA_INSTANCES
+
+    hass.states.async_set("sensor.kessel_ccu", "60")
+    entry, calls = await _setup(hass, {"kesselschutz_fuehler": "sensor.kessel_ccu", "reg_schutz_ab": 84})
+    await hass.services.async_call(DOMAIN, "heizplan_setzen", {"entity_id": "climate.ares_wohnzimmer", "plan": PLAN},
+                                   blocking=True)
+    eid = hass.data[DOMAIN + "_regler"]["wohnzimmer"]
+    reg = hass.data[DATA_INSTANCES]["climate"].get_entity(eid)
+    reg._schutz_ende = _t.time() - 60   # Schutz gerade vorbei
+    for st in reg.trv_stand.values():
+        st.update(ziel=30.0, ts=_t.time() - 300, pct=100)
+    hass.states.async_set("climate.wz_links", "heat", {"temperature": 12, "current_temperature": 19, "min_temp": 5, "max_temp": 30})
+    await reg._zyklus(sofort=True)
+    await hass.async_block_till_done()
+    assert "hand" not in reg.daten

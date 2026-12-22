@@ -46,9 +46,11 @@ def test_zweipunkt_19_heisst_19():
 
 
 def test_schutz():
-    assert R.schutz(84, 85, False) is True
-    assert R.schutz(80, 85, True) is True
-    assert R.schutz(77, 85, True) is False
+    assert R.schutz(84, 84, False) is True      # ab der Grenze an (wie die CCU)
+    assert R.schutz(83.9, 84, False) is False
+    assert R.schutz(80, 84, True) is True       # bleibt an bis 5 K darunter
+    assert R.schutz(78.9, 84, True) is False
+    assert R.schutz(None, 84, True) is True     # Fühler weg: Schutz läuft weiter
 
 
 def test_trv_ziel():
