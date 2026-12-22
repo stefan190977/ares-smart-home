@@ -186,3 +186,25 @@ async def test_nach_neustart_eigene_oeffnung_ist_nicht_fremd(hass):
     await hass.async_block_till_done()
     assert not reg.trv_stand["climate.wz_links"].get("fremd_bis")
     assert [c for c in calls if c.data["entity_id"] == "climate.wz_links" and c.data["temperature"] == 5]
+
+
+async def test_moduswahl_beendet_offen_halten(hass):
+    import time as _t
+    from homeassistant.helpers.entity_component import DATA_INSTANCES
+
+    entry, calls = await _setup(hass)
+    eid = hass.data[DOMAIN + "_regler"]["wohnzimmer"]
+    reg = hass.data[DATA_INSTANCES]["climate"].get_entity(eid)
+    reg.trv_stand.clear()
+    hass.states.async_set("climate.wz_links", "heat", {"temperature": 30, "current_temperature": 23, "min_temp": 5, "max_temp": 30})
+    hass.states.async_set("sensor.wz_a", "23.0")
+    hass.states.async_set("sensor.wz_b", "23.0")
+    await reg._zyklus(sofort=True)
+    assert reg.trv_stand["climate.wz_links"]["fremd_bis"] > _t.time()   # gilt als „von außen offen“
+    calls.clear()
+    await hass.services.async_call("climate", "set_hvac_mode", {"entity_id": eid, "hvac_mode": "auto"}, blocking=True)
+    await hass.async_block_till_done()
+    await reg._zyklus(sofort=True)
+    await hass.async_block_till_done()
+    assert not reg.trv_stand["climate.wz_links"]["fremd_bis"]
+    assert [c for c in calls if c.data["entity_id"] == "climate.wz_links" and c.data["temperature"] == 5]
