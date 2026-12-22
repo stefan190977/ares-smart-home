@@ -110,7 +110,8 @@ class AresHeizplanCard extends HTMLElement {
         ${letzte ? "<span></span>" : `<button class="x" data-ccu-weg="${i}" aria-label="Zeile ${i + 1} löschen" title="Zeile löschen">${this.wegFrage === i ? "?" : "×"}</button>`}</div>`; }).join("")}
       ${segs.length < MAXS ? `<button class="add" data-ccu-add>+ ${t.schaltzeit} <span>(${MAXS - segs.length} ${t.frei_von.replace("8", MAXS)})</span></button>` : ""}</div>
       <div class="box kopie"><span>${t.kopieren}</span>${this.tage.map((n, i) => i === this.tag ? "" : `<button class="tag klein ${kopie.has(i) ? "on" : ""}" data-kopie-tag="${i}">${n}</button>`).join("")}
-        <button class="mini" data-kopie-alle>${t.alle_tage}</button><button class="gold" data-kopie-los ${kopie.size ? "" : "disabled"}>${t.kopieren_los}</button></div>`;
+        <span class="trenn"></span><button class="mini" data-kopie-gruppe="0,1,2,3,4">Mo–Fr</button><button class="mini" data-kopie-gruppe="5,6">Sa–So</button><button class="mini" data-kopie-gruppe="0,1,2,3,4,5,6">${t.alle_tage}</button>
+        <button class="gold" data-kopie-los ${kopie.size ? "" : "disabled"}>${kopie.size ? `${t.kopieren_los} (${kopie.size})` : t.kopieren_los}</button></div>`;
     const nh = a.nur_heute;
     this.shadowRoot.innerHTML = `${this._css()}<ha-card><div class="wrap ${kompakt ? "k" : ""}">${raeume}
       <div class="rechts">
@@ -161,7 +162,7 @@ class AresHeizplanCard extends HTMLElement {
       if (1440 - v < 30) return; l.splice(l.length - 1, 0, { von: x.von, bis: hm(mitte), t: x.t }); neu(l);
     };
     r.querySelectorAll("[data-kopie-tag]").forEach((b) => b.onclick = () => { this.kopie = this.kopie || new Set(); const d = +b.dataset.kopieTag; this.kopie.has(d) ? this.kopie.delete(d) : this.kopie.add(d); this.render(); });
-    const ka = r.querySelector("[data-kopie-alle]"); if (ka) ka.onclick = () => { this.kopie = new Set([0, 1, 2, 3, 4, 5, 6].filter((d) => d !== this.tag)); this.render(); };
+    r.querySelectorAll("[data-kopie-gruppe]").forEach((b) => b.onclick = () => { this.kopie = new Set(b.dataset.kopieGruppe.split(",").map(Number).filter((d) => d !== this.tag)); this.render(); });
     const kl = r.querySelector("[data-kopie-los]"); if (kl) kl.onclick = () => {
       const l = segs(); (this.kopie || new Set()).forEach((d) => this._segSetzen(p(), d, JSON.parse(JSON.stringify(l))));
       this._segSetzen(p(), this.tag, l); this.kopie = null; this._speichern(); this.render();
@@ -266,7 +267,7 @@ class AresHeizplanCard extends HTMLElement {
     .pm.k{width:34px;height:34px;font-size:16px}
     .ccu-zeile .tz{display:flex;align-items:center;gap:10px}.ccu-zeile .tz b{font-size:18px;width:56px;text-align:center}
     .x{width:40px;height:40px;border-radius:9px;border:1px solid var(--li);background:transparent;color:#e59a8c;font-size:18px}
-    .kopie{gap:6px}.tag.klein{width:auto;padding:0 12px;height:36px}
+    .kopie{gap:6px;flex-wrap:wrap}.kopie .trenn{width:1px;height:24px;background:var(--li);margin:0 4px}.kopie .mini{min-height:36px}.tag.klein{width:auto;padding:0 12px;height:36px}
     .kopie .gold{background:var(--g);color:#1a1408;border:0;border-radius:9px;padding:0 16px;height:36px;font-weight:700}.kopie .gold[disabled]{opacity:.4}
     .zeit.edit{grid-column:span 2;padding:8px 10px;flex-wrap:wrap;gap:8px;border-color:var(--g)}
     .zeit.edit .lbl{font-size:12px;color:var(--mu)}
