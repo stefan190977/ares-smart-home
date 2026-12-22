@@ -206,3 +206,43 @@ def kamera(ev: list[dict], jetzt: dt.datetime, namen: dict, personen: list[str])
     n = sum(v["person"] for v in heute.values())
     return n, {"unit_of_measurement": "Personen", "heute": heute, "personen": pers, "letzte": letzte or "keine",
                "ereignisse": liste or "keine", "stand": jetzt.strftime("%H:%M")}
+
+
+RICHTUNG = ["Norden", "Nordosten", "Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten"]
+
+
+def _km(lat0, lon0, lat, lon) -> float:
+    dy = (lat - lat0) * 111.2
+    dx = (lon - lon0) * 111.2 * math.cos(math.radians(lat0))
+    return math.hypot(dx, dy)
+
+
+def _richtung(lat0, lon0, lat, lon) -> str:
+    dy = lat - lat0
+    dx = (lon - lon0) * math.cos(math.radians(lat0))
+    w = (math.degrees(math.atan2(dx, dy)) + 360) % 360
+    return RICHTUNG[int((w + 22.5) // 45) % 8]
+
+
+def starkregen(zeiten, daten, punkte, jetzt, ab_mmh: float = 10.0, km_max: float = 11.0) -> tuple[str, dict]:
+    """Starkregen in der nächsten Stunde im Umkreis? (ja/nein + wo, wie stark, ab wann)."""
+    lat0, lon0 = punkte[0]
+    ab = jetzt - dt.timedelta(minutes=8)
+    ks = [k for k, z in enumerate(zeiten) if z >= ab][:4]  # 4 × 15 min = nächste Stunde
+    best = None
+    for n, d in enumerate(daten):
+        la, lo = punkte[n]
+        km = _km(lat0, lon0, la, lo)
+        if km > km_max:
+            continue
+        for k in ks:
+            mmh = (d["rr"][k] or 0) * 4
+            if mmh >= ab_mmh and (best is None or mmh > best["mmh"]):
+                best = {"mmh": round(mmh, 1), "km": round(km), "lat": la, "lon": lo,
+                        "ab": zeiten[k].strftime("%H:%M"),
+                        "richtung": "direkt über uns" if km < 1 else _richtung(lat0, lon0, la, lo)}
+    haus = daten[0]
+    nass = next((zeiten[k].strftime("%H:%M") for k in ks if (haus["rr"][k] or 0) >= 0.05), None)
+    if not best:
+        return "nein", {"mmh": 0, "km": None, "richtung": None, "ort": None, "ab": None, "bei_dir": nass or "nein"}
+    return "ja", {**best, "ort": None, "bei_dir": nass or "nein"}

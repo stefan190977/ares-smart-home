@@ -66,6 +66,7 @@ HAUS_PROGNOSE = (
 HAUS_WETTER = (
     ("geosphere_vorhersage", "GeoSphere Vorhersage", "mdi:weather-partly-cloudy"),
     ("geosphere_regen", "GeoSphere Regen nächste 3 h", "mdi:weather-pouring"),
+    ("starkregen", "Starkregen in der Nähe", "mdi:weather-lightning-rainy"),
 )
 
 

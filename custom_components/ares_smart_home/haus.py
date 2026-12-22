@@ -40,7 +40,7 @@ OPT_PV_TAG = "netzexport_pv_tag"             # Wh heute (Wechselrichter)
 MAX_ANSAGEN = 40
 MERKEN = ("pv_prognose_heute", "pv_prognose_morgen", "verbrauch_prognose_heute", "verbrauch_prognose_morgen",
           "heizstunden_prognose_morgen", "wochenbilanz", "prognose_status", "geosphere_vorhersage", "geosphere_regen",
-          "kamera")
+          "kamera", "starkregen")
 
 
 class AresHaus:
@@ -270,10 +270,31 @@ class AresHaus:
             zeiten, daten = GEO.lesen(js, dt_util.get_default_time_zone())
             state, attrs = GEO.regen(zeiten, daten, dt_util.now())
             self._setzen("geosphere_regen", state, attrs)
+            sr, sa = GEO.starkregen(zeiten, daten, GEO.raster(lat, lon), dt_util.now())
+            if sr == "ja":
+                sa["ort"] = await self._ort(sa.pop("lat"), sa.pop("lon")) or f"Richtung {sa['richtung']}"
+            self._setzen("starkregen", sr, sa)
         except Exception as err:  # noqa: BLE001
             _LOG.warning("GeoSphere-Nowcast nicht abrufbar: %s", err)
         finally:
             self._laeuft.discard("regen")
+
+    async def _ort(self, lat: float, lon: float) -> str | None:
+        """Ortsname für einen Rasterpunkt (OpenStreetMap, einmal pro Punkt, dann gemerkt)."""
+        key = f"{lat:.3f},{lon:.3f}"
+        orte = self.daten.setdefault("orte", {})
+        if key in orte:
+            return orte[key]
+        try:
+            js = await self._json("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=de"
+                                  f"&lat={lat:.4f}&lon={lon:.4f}", 10)
+            a = js.get("address") or {}
+            name = a.get("village") or a.get("town") or a.get("city") or a.get("hamlet") or a.get("municipality")
+        except Exception:  # noqa: BLE001
+            return None
+        orte[key] = name
+        await self._speichern()
+        return name
 
     # ------------------------------------------------------------------ Kamera (Frigate)
     async def _kamera(self, *_: Any) -> None:

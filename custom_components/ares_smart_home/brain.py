@@ -1075,7 +1075,12 @@ class AresBrain:
         hd["gelernt"] = neu
         hd["letztes_lernen"] = dt_util.now().strftime("%d.%m.%Y %H:%M")
         aktiv = hd.get("aktiv")
-        anders = aktiv is None or abs(neu["k_grenze"] - aktiv["k_grenze"]) >= 1 or abs(neu["v_grenze"] - aktiv["v_grenze"]) >= 1
+        ab_k = float(self.opt.get("holz_vorschlag_ab_k") or 1.0)
+        ab_h = float(self.opt.get("holz_vorschlag_ab_h") or 99.0)
+        bd_neu, bd_alt = neu.get("brenndauer_median_h"), (aktiv or {}).get("brenndauer_median_h")
+        anders = (aktiv is None or abs(neu["k_grenze"] - aktiv["k_grenze"]) >= ab_k
+                  or abs(neu["v_grenze"] - aktiv["v_grenze"]) >= ab_k
+                  or (bd_neu is not None and bd_alt is not None and abs(bd_neu - bd_alt) >= ab_h))
         if neu["n_gelernt_k"] >= 3 and anders:
             self._vorschlag(Vorschlag(
                 id="holz|grenzen", quelle="holz",

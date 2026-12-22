@@ -172,3 +172,16 @@ async def test_letzte_werte_nach_neustart(hass):
     await neu.async_start()
     assert neu.werte["pv_prognose_morgen"][0] == 2.5
     neu.stop()
+
+
+def test_starkregen_erkennung():
+    jetzt = dt.datetime(2026, 12, 22, 8, 0, tzinfo=TZ)
+    zeiten = [jetzt + dt.timedelta(minutes=15 * k) for k in range(12)]
+    pkt = GEO.raster(48.2, 16.4)
+    daten = [{"rr": [0.0] * 12, "t2m": [5.0] * 12} for _ in pkt]
+    st, a = GEO.starkregen(zeiten, daten, pkt, jetzt)
+    assert st == "nein" and a["bei_dir"] == "nein"
+    daten[7]["rr"][2] = 3.0   # Punkt westlich, in 30 min 12 mm/h
+    st, a = GEO.starkregen(zeiten, daten, pkt, jetzt)
+    assert st == "ja" and a["mmh"] == 12.0 and a["ab"] == "08:30" and a["km"] <= 11
+    assert a["richtung"] in GEO.RICHTUNG
