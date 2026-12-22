@@ -455,6 +455,16 @@
           "description": "How long one load of wood lasts"
         }
       }
+    },
+    "einstellung": {
+      "name": "Change setting",
+      "description": "Change control settings (reg_…), boiler protection, buffer etc. – without reloading.",
+      "fields": {
+        "werte": {
+          "name": "Values",
+          "description": "e.g. {\"reg_vorlauf_voll\": 55}"
+        }
+      }
     }
   },
   "selector": {

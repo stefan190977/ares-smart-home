@@ -86,3 +86,24 @@ async def test_brain_rechnet_puffer_und_nachlegen(hass):
     await hass.services.async_call(DOMAIN, "holz_grenzen", {"manuell": False}, blocking=True)
     assert b.holz_status["k_grenze"] == 53.2 and b.holz_status["v_grenze"] == 55.8
     assert b.holz_status["brenndauer_h"] == 12.2 and b.holz_status["grenzen_manuell"] is False
+
+
+async def test_einstellung_ohne_neuladen(hass):
+    from unittest.mock import patch
+
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.ares_smart_home.const import DOMAIN
+
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={"rooms": []})
+    entry.add_to_hass(hass)
+    with patch("custom_components.ares_smart_home.brain.AresBrain._holz_lernen", return_value=None):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    b = hass.data[DOMAIN][entry.entry_id]
+    with patch.object(hass.config_entries, "async_reload") as neu_laden:
+        await hass.services.async_call(DOMAIN, "einstellung", {"werte": {"reg_vorlauf_voll": 55, "rooms": []}}, blocking=True)
+        await hass.async_block_till_done()
+        assert not neu_laden.called
+    assert entry.options["reg_vorlauf_voll"] == 55
+    assert hass.data[DOMAIN][entry.entry_id] is b      # dieselbe Instanz, nichts neu geladen

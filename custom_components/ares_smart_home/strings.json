@@ -455,6 +455,16 @@
           "description": "Wie lange eine Ladung Holz reicht"
         }
       }
+    },
+    "einstellung": {
+      "name": "Einstellung ändern",
+      "description": "Regel-Einstellungen (reg_…), Kesselschutz, Puffer usw. ändern – ohne Neuladen.",
+      "fields": {
+        "werte": {
+          "name": "Werte",
+          "description": "z. B. {\"reg_vorlauf_voll\": 55}"
+        }
+      }
     }
   },
   "selector": {

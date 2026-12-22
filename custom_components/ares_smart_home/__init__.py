@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 import homeassistant.helpers.config_validation as cv
 
 from .brain import AresBrain
-from .const import DOMAIN, VERSION
+from .const import DOMAIN, SIGNAL_UPDATE, VERSION
 
 CARD_BASIS = "/ares_smart_home"
 KARTEN = ("ares-card.js", "ares-energy-card.js", "ares-heizplan-card.js")
@@ -79,6 +79,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await brain.async_start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = brain
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    hass.data.setdefault(DOMAIN + "_optionen", {})[entry.entry_id] = dict(entry.options)
     entry.async_on_unload(entry.add_update_listener(_reload))
 
     if not hass.services.has_service(DOMAIN, "freigabe"):
@@ -100,6 +101,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             vol.Required("manuell"): cv.boolean, vol.Optional("kessel"): vol.Coerce(float),
             vol.Optional("vorlauf"): vol.Coerce(float), vol.Optional("kessel_voll"): vol.Coerce(float),
             vol.Optional("als_gelernt", default=False): cv.boolean, vol.Optional("brenndauer_h"): vol.Coerce(float)}))
+        async def _einstellung(call: ServiceCall) -> None:
+            werte = {k: v for k, v in call.data["werte"].items() if _live(k)}
+            if not werte:
+                return
+            for b in hass.data.get(DOMAIN, {}).values():
+                if all(b.entry.options.get(k) == v for k, v in werte.items()):
+                    continue
+                hass.config_entries.async_update_entry(b.entry, options={**b.entry.options, **werte})
+
+        hass.services.async_register(DOMAIN, "einstellung", _einstellung,
+                                     schema=vol.Schema({vol.Required("werte"): dict}))
         hass.services.async_register(DOMAIN, "freigabe", _freigabe, schema=SCHEMA_FREIGABE)
         hass.services.async_register(DOMAIN, "regel_entfernen", _regel_entfernen, schema=SCHEMA_REGEL)
     return True
@@ -123,5 +135,24 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         async_remove_panel(hass, PANEL_PFAD)
 
 
+# Einstellungen, die ARES bei jedem Durchlauf frisch liest – dafür muss nichts neu geladen werden
+LIVE_PREFIX = ("reg_",)
+LIVE_KEYS = {"kesselschutz_fuehler", "puffer_min", "puffer_voll", "puffer_liter", "holz_kessel_voll", "testmodus",
+             "strom_plus", "strom_minus", "batterie_warnung_ab", "benachrichtigung"}
+
+
+def _live(key: str) -> bool:
+    return key in LIVE_KEYS or key.startswith(LIVE_PREFIX)
+
+
 async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    alt = hass.data.setdefault(DOMAIN + "_optionen", {}).get(entry.entry_id)
+    neu = dict(entry.options)
+    hass.data[DOMAIN + "_optionen"][entry.entry_id] = neu
+    if alt is not None:
+        geaendert = {k for k in set(alt) | set(neu) if alt.get(k) != neu.get(k)}
+        if geaendert and all(_live(k) for k in geaendert):
+            from homeassistant.helpers.dispatcher import async_dispatcher_send
+            async_dispatcher_send(hass, f"{SIGNAL_UPDATE}_{entry.entry_id}")
+            return
     await hass.config_entries.async_reload(entry.entry_id)
