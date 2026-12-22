@@ -374,6 +374,7 @@ class AresHausWert(_Base):
 
     def __init__(self, brain: AresBrain, key: str, name: str, icon: str) -> None:
         super().__init__(brain, key)
+        self._attr_device_info = None  # ohne Gerät: Name bleibt genau wie früher (ohne „ARES Smart Home“ davor)
         self.key = key
         self._attr_name = f"ARES {name}" if not key.startswith("geosphere") else name
         self._attr_icon = icon
@@ -405,6 +406,7 @@ class AresKomfort(_Base):
 
     def __init__(self, brain: AresBrain) -> None:
         super().__init__(brain, "komfort")
+        self._attr_device_info = None
 
     @property
     def native_value(self) -> int:
@@ -424,6 +426,7 @@ class AresAufheizzeit(_Base):
 
     def __init__(self, brain: AresBrain, rid: str, name: str) -> None:
         super().__init__(brain, f"aufheizzeit_{rid}")
+        self._attr_device_info = None
         self.rid = rid
         self._attr_name = f"ARES Aufheizzeit {name}"
 

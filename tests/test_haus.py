@@ -134,3 +134,19 @@ async def test_freigabe_knopf_vom_tablet(hass):
         hass.bus.async_fire("ares_freigabe", {"id": "alle", "ok": "true"})
         await hass.async_block_till_done()
         f.assert_called_once_with("alle", True)
+
+
+async def test_anzeigename_ohne_geraetename(hass):
+    from unittest.mock import patch
+
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.ares_smart_home.const import DOMAIN
+
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={"rooms": []})
+    entry.add_to_hass(hass)
+    with patch("custom_components.ares_smart_home.brain.AresBrain._holz_lernen", return_value=None):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert hass.states.get("sensor.ares_smart_home_ansagen").attributes["friendly_name"] == "ARES Ansagen heute"
+    assert hass.states.get("sensor.ares_smart_home_komfort").attributes["friendly_name"] == "ARES Komfort-Lernen"
