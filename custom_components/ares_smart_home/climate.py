@@ -80,6 +80,26 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
     _attr_min_temp = 5.0
     _attr_max_temp = 30.0
     _attr_target_temperature_step = 0.5
+    # Ab HA 2026.11 heißen die Temperatur-Attribute native_* (alte Namen erzeugen Warnungen).
+    _NEU_IST = hasattr(ClimateEntity, "native_current_temperature")
+    _NEU_SOLL = hasattr(ClimateEntity, "native_target_temperature")
+
+    @property
+    def _ist(self):
+        return getattr(self, "_attr_native_current_temperature" if self._NEU_IST else "_attr_current_temperature", None)
+
+    @_ist.setter
+    def _ist(self, wert):
+        setattr(self, "_attr_native_current_temperature" if self._NEU_IST else "_attr_current_temperature", wert)
+
+    @property
+    def _soll(self):
+        return getattr(self, "_attr_native_target_temperature" if self._NEU_SOLL else "_attr_target_temperature", None)
+
+    @_soll.setter
+    def _soll(self, wert):
+        setattr(self, "_attr_native_target_temperature" if self._NEU_SOLL else "_attr_target_temperature", wert)
+
     _attr_supported_features = (ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.PRESET_MODE
                                 | ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF)
     _attr_icon = "mdi:radiator"
@@ -110,8 +130,8 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         self.vorrang = bool(raum.get(OPT_ROOM_PRIORITY))
         self._attr_hvac_mode = HVACMode.AUTO
         self._attr_preset_mode = PRESET_NONE
-        self._attr_target_temperature = 20.0
-        self._attr_current_temperature = None
+        self._soll = 20.0
+        self._ist = None
         self._attr_hvac_action = HVACAction.IDLE
         self.store = Store(self.hass, 1, f"{DOMAIN}.raum.{brain.entry.entry_id}.{self.rid}")
         self.daten: dict = {}
@@ -162,13 +182,13 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         alt = await self.async_get_last_state()
         if alt is not None:
             if alt.attributes.get(ATTR_TEMPERATURE) is not None:
-                self._attr_target_temperature = float(alt.attributes[ATTR_TEMPERATURE])
+                self._soll = float(alt.attributes[ATTR_TEMPERATURE])
             if alt.state in (HVACMode.AUTO, HVACMode.HEAT, HVACMode.OFF):
                 self._attr_hvac_mode = HVACMode(alt.state)
         elif self.trvs and (s := self.hass.states.get(self.trvs[0])) and s.attributes.get(ATTR_TEMPERATURE):
             t = float(s.attributes[ATTR_TEMPERATURE])
             if 5 <= t <= 25:
-                self._attr_target_temperature = t
+                self._soll = t
                 if "plan" not in self.daten:
                     self.daten["plan"] = HP.standard_plan(max(t, 19.0), 17.0)
         self.hass.data.setdefault(f"{DOMAIN}_regler", {})[self.rid] = self.entity_id
@@ -194,7 +214,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             await self._dienst("number", "set_value", {"entity_id": eid, "value": 100})
         for trv in self.trvs:
             await self._dienst("climate", "set_temperature",
-                               {"entity_id": trv, "temperature": self._attr_target_temperature or 18})
+                               {"entity_id": trv, "temperature": self._soll or 18})
 
     @property
     def im_test(self) -> bool:
@@ -221,10 +241,10 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
     # ------------------------------------------------------------------ Bedienung
     async def async_set_temperature(self, **kwargs: Any) -> None:
         if (t := kwargs.get(ATTR_TEMPERATURE)) is not None:
-            self._attr_target_temperature = max(5.0, min(30.0, float(t)))
+            self._soll = max(5.0, min(30.0, float(t)))
             if self._attr_hvac_mode == HVACMode.AUTO and abs(float(t) - (self._plan_soll or 0)) > 0.01:
                 # in Automatik von Hand verstellt: gilt bis zur nächsten Heizzeit-Grenze
-                self.daten["hand"] = {"t": self._attr_target_temperature, "bis_wechsel": self._wechsel_schluessel()}
+                self.daten["hand"] = {"t": self._soll, "bis_wechsel": self._wechsel_schluessel()}
         if (m := kwargs.get("hvac_mode")) is not None:
             self._attr_hvac_mode = HVACMode(m)
         await self._zyklus(sofort=True)
@@ -374,7 +394,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             if nxt and nxt[1] > t:
                 rd = self.brain.data.get("raeume", {}).get(self.rid, {})
                 w = heizung.RaumWissen.from_dict(rd.get("aktiv") or rd.get("lernen"))
-                ist = self._attr_current_temperature
+                ist = self._ist
                 vorlauf = self._f(self.brain.opt.get(CONF_FLOW))
                 aussen = self._f(self.brain.opt.get("outdoor_sensor"))
                 minuten = heizung.minuten_bis_warm(w, nxt[1], ist, vorlauf, aussen)
@@ -392,7 +412,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         if not self.fuehler:
             werte = [self._f(t, "current_temperature") for t in self.trvs]
         ist = R.mische(werte, self.mischung)
-        self._attr_current_temperature = ist
+        self._ist = ist
         self._attr_current_humidity = self._f(self.raum.get(CONF_FEUCHTE)) if self.raum.get(CONF_FEUCHTE) else None
         if ist is not None and (not self.verlauf or self.verlauf[-1][1] != ist or jetzt - self.verlauf[-1][0] > 600):
             self.verlauf.append((jetzt, ist))
@@ -403,10 +423,10 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         if self._attr_hvac_mode == HVACMode.AUTO:
             soll, plan_grund = self._plan_soll_berechnen()
             self._plan_soll = soll
-            self._attr_target_temperature = soll
+            self._soll = soll
         else:
             plan_grund = "Manuell"
-        soll = self._attr_target_temperature
+        soll = self._soll
 
         # Fenster (irgendeines offen = zu), danach kurze Pause
         offen = any((s := self.hass.states.get(e)) is not None and s.state == STATE_ON for e in self.fenster)

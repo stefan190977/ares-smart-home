@@ -418,8 +418,13 @@ class AresHaus:
             fc = await self._wetter(None, None, past_days=1, days=3)
             erg = await self.hass.async_add_executor_job(self.modelle.vorhersagen, fc, dt_util.now())
         except Exception as err:  # noqa: BLE001
-            _LOG.warning("ARES-Prognose: Vorhersage nicht möglich: %s", err)
+            # Der Wetterdienst ist ab und zu kurz nicht erreichbar (z. B. 503). Das alte Ergebnis bleibt
+            # stehen; erst wenn es dreimal hintereinander scheitert, wird gewarnt.
+            self._vh_fehler = getattr(self, "_vh_fehler", 0) + 1
+            (_LOG.warning if self._vh_fehler == 3 else _LOG.debug)(
+                "ARES-Prognose: Vorhersage nicht möglich (%s. Versuch): %s", self._vh_fehler, err)
             return
+        self._vh_fehler = 0
         m = self.modelle.metrik
         for key in ("pv_heute", "pv_morgen", "verbrauch_heute", "verbrauch_morgen"):
             e = erg.get(key)
