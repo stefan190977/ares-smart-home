@@ -398,14 +398,17 @@ class AresPanel extends HTMLElement {
         ctl = `<label class="sw"><input type="checkbox" data-htgl="${z.e}" ${s.state === "on" ? "checked" : ""}></label>`;
       }
       if (z.typ === "chips") {
-        const ch = (z.items || []).map(([e, n, zu]) => `<button class="utab ${st(e) === "on" ? "on" : ""}" style="padding:7px 12px" data-htgl2="${e}">${esc(n)}${zu && st(zu) === "on" ? ` <em style="color:#9cc4ff;font-style:normal">· offen</em>` : ""}</button>`).join("");
+        const ch = (z.items || []).map(([e, n, zu]) => `<button style="padding:7px 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer;border:1px solid ${st(e) === "on" ? G : LI};background:${st(e) === "on" ? "rgba(227,201,143,.16)" : "transparent"};color:${st(e) === "on" ? TX : MU2}" data-htgl2="${e}">${st(e) === "on" ? "🔔 " : "🔕 "}${esc(n)}${zu && st(zu) === "on" ? ` <em style="color:#9cc4ff;font-style:normal">· offen</em>` : ""}</button>`).join("");
         return `<div style="padding:8px 0;border-top:1px solid ${LI}"><div style="display:flex;justify-content:space-between"><div style="font-size:15px">${esc(z.n || "")}${sub}</div>${weg}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${ch}</div></div>`;
       }
       return `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid ${LI}"><div style="min-width:0"><div style="font-size:15px">${nm}</div>${sub}</div><div style="display:flex;align-items:center">${ctl}${weg}</div></div>`;
     };
     const zeilen = rub ? (rub.zeilen || []) : [];
     const mitte = Math.ceil(zeilen.length / 2);
-    let teil = zeilen.findIndex((z, i) => i >= mitte && z.typ === "kopf"); if (teil < 1) teil = zeilen.length > 8 ? mitte : zeilen.length;
+    const gew = (z) => z.typ === "chips" ? 1 + Math.ceil((z.items || []).length / 4) : 1, summe = zeilen.reduce((a, z) => a + gew(z), 0);
+    let teil = -1, best = 1e9, lauf = 0;
+    zeilen.forEach((z, i) => { if (i > 0 && z.typ === "kopf" && Math.abs(lauf - summe / 2) < best) { best = Math.abs(lauf - summe / 2); teil = i; } lauf += gew(z); });
+    if (teil < 1) teil = zeilen.length > 8 ? mitte : zeilen.length;
     const spalte = (von, bis) => `<div class="karte" style="padding:18px 20px;border-radius:16px;gap:0">${zeilen.slice(von, bis).map((z, j) => zeile(z, von + j)).join("") || `<div style="color:${MU2};font-size:14px">Noch leer.</div>`}</div>`;
     const kandidaten = Object.keys(h.states).filter((e) => /^(automation|input_boolean|input_number|input_datetime|input_select|script|switch|number|select)\./.test(e)).sort();
     box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:16px">
