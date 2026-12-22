@@ -16,6 +16,7 @@ const GRUPPEN = [
   ["licht", "Licht", [["licht", "Licht"]]],
   ["pv", "PV", [["solar", "Solar"]]],
   ["strom", "Strom", [["strom", "Strompreis"]]],
+  ["haus", "Haus", [["haus", "Einstellungen"], ["ansagen", "Ansagen"]]],
   ["ares", "ARES", [["uebersicht", "Heute"], ["gelernt", "Gelernt"], ["lernt", "Lernt noch"], ["woche", "Woche"], ["probleme", "Läuft alles?"], ["ereignisse", "Ereignisse"], ["teilen", "Teilen"]]],
 ];
 const REITER = GRUPPEN.flatMap(([, , l]) => l);
@@ -110,6 +111,9 @@ const HILFE = {
   probleme: ["Läuft alles?", "ARES prüft rund um die Uhr Thermostate, Fühler, Fenster, Heizraum und alle Batterien im Haus.",
     ["Bei einem Hinweis „Erledigt“ oder „Erinnern in 1 Woche“.", "Batterien: ab wann ARES warnt, ab wann es wichtig ist, und wohin die Nachricht geht."],
     "Hausakkus (Solar) und Handys zählen nicht als Batterie."],
+  haus: ["Haus – Einstellungen", "Deine Haus-Einstellungen an einem Ort: Ansagezeiten, Lüften, Warnungen, Kamera und mehr. Es sind dieselben Schalter und Werte wie auf deinem Tablet – änderst du hier etwas, gilt es dort sofort auch.",
+    ["Oben die Rubrik wählen.", "Schalter: an/aus · Zahlen: mit − und + · Uhrzeiten: antippen und Zeit wählen.", "„Anpassen“: Rubriken und Einstellungen hinzufügen, umbenennen oder entfernen."], "Jede Home-Assistant-Automation, jeder Helfer (Zahl, Schalter, Uhrzeit, Auswahl) und jedes Skript lässt sich hier einhängen."],
+  ansagen: ["Ansagen", "Alles, was im Haus angesagt wurde (Tablet, Lautsprecher) – mit Uhrzeit, nach Tagen sortiert.", ["Die Liste merkt sich die letzten 40 Ansagen, auch nach einem Neustart."], "ARES schreibt jede Sprachausgabe (TTS) mit, egal, welche Automation sie ausgelöst hat."],
   ereignisse: ["Ereignisse", "Alles, was ARES bemerkt und getan hat – die letzten 150 Einträge.", ["Links nach Art filtern."], "Hilfreich, wenn du wissen willst, warum etwas passiert ist."],
   teilen: ["Teilen", "Ein Wochenprogramm als Code weitergeben oder eines übernehmen.",
     ["Programm wählen, „Code kopieren“ und weitergeben.", "Code einfügen, Raum wählen, „Als neues Programm übernehmen“."], "Raumnamen und Geräte werden nicht mitgeschickt."],
@@ -153,6 +157,10 @@ class AresPanel extends HTMLElement {
     if (this.reiter === "solar" && this.d && !this._tippt && !this._sSetup) {
       const f = h.states["sensor.ares_smart_home_energiefluss"]; const sig = f ? f.last_updated : "";
       if (sig !== this._fsig) { this._fsig = sig; this._seite(); }
+    }
+    if (["haus", "ansagen"].includes(this.reiter) && this.d && !this._tippt && !this._hsEdit) {
+      const sig = this.reiter === "ansagen" ? h.states["sensor.ares_ansagen"]?.last_updated : (this.d.optionen.einstellungen_seiten || []).flatMap((r) => (r.zeilen || []).flatMap((z) => [z.e, ...(z.items || []).flatMap((x) => [x[0], x[2]])])).map((e) => e && (h.states[e]?.state + (h.states[e]?.attributes.friendly_name || ""))).join();
+      if (sig !== this._hsig) { this._hsig = sig; this._seite(); }
     }
     if (this.reiter === "licht" && this.d && !this._tippt) {
       const sig = (this.d.optionen.lights || []).map((e) => h.states[e]?.state + (h.states[e]?.attributes.brightness ?? "")).join();
@@ -317,6 +325,8 @@ class AresPanel extends HTMLElement {
     if (this.reiter === "teilen") return this._teilen(box);
     if (this.reiter === "lernt") return this._lerntNoch(box);
     if (this.reiter === "ereignisse") return this._ereignisse(box);
+    if (this.reiter === "haus") return this._hausSeite(box);
+    if (this.reiter === "ansagen") return this._ansagenSeite(box);
     if (this.reiter === "einrichten") return this._einrichtenStart(box);
     if (/^e\d$/.test(this.reiter)) { this.schritt = +this.reiter[1]; }
     return this._einrichten(box);
@@ -358,6 +368,104 @@ class AresPanel extends HTMLElement {
     const l = this._liste(art); if (wert && !l.includes(wert)) l.unshift(wert);
     return `<select ${attrs} style="flex:1;min-width:0"><option value="">${art === "fenster" ? "Fensterkontakt wählen …" : art === "klima" ? "Thermostat wählen …" : "Sensor wählen …"}</option>
       ${l.map((e) => `<option value="${e}" ${e === wert ? "selected" : ""}>${esc(this._n(e))}</option>`).join("")}</select>`;
+  }
+  _hausSeite(box) {
+    const h = this._h, o = this.d.optionen, seiten = Array.isArray(o.einstellungen_seiten) ? o.einstellungen_seiten : [];
+    if (this._hsWahl == null || this._hsWahl >= seiten.length) this._hsWahl = 0;
+    const rub = seiten[this._hsWahl], ed = !!this._hsEdit;
+    const st = (e) => h.states[e]?.state;
+    const zeile = (z, i) => {
+      const s = h.states[z.e], dom = (z.e || "").split(".")[0], fehlt = !s && z.typ !== "kopf";
+      const nm = esc(z.n || s?.attributes.friendly_name || z.e), sub = z.s ? `<div style="font-size:12px;color:${MU2};margin-top:2px">${esc(z.s)}</div>` : "";
+      const weg = ed ? `<button class="x" style="width:30px;height:30px;margin-left:8px" data-hdel="${i}" title="Entfernen">×</button>` : "";
+      if (z.typ === "kopf") return `<div style="display:flex;align-items:center;justify-content:space-between;margin-top:${i ? 10 : 0}px"><span class="cap">${esc(z.n)}</span>${weg}</div>`;
+      let ctl = "";
+      if (fehlt) ctl = `<span style="font-size:12px;color:#f08a7a">nicht gefunden</span>`;
+      else if (z.typ === "chips") ctl = "";
+      else if (dom === "input_number" || dom === "number") {
+        const a = s.attributes, step = +a.step || 1, d = step < 1 ? (String(step).split(".")[1] || "").length : 0;
+        ctl = `<div style="display:flex;align-items:center;gap:6px"><button class="x" style="width:36px;height:36px" data-hnum="${z.e}|-1">−</button><b style="min-width:84px;text-align:center;font-size:16px">${F(+s.state, d)}${a.unit_of_measurement ? " " + esc(a.unit_of_measurement) : ""}</b><button class="x" style="width:36px;height:36px" data-hnum="${z.e}|1">+</button></div>`;
+      } else if (dom === "input_datetime") {
+        const v = (s.attributes.has_time === false ? "" : String(s.state).slice(-8, -3));
+        ctl = `<input type="time" value="${esc(v)}" data-hzeit="${z.e}" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:10px;padding:7px 10px;font-size:16px;font-family:inherit">`;
+      } else if (dom === "input_select" || dom === "select") {
+        ctl = `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${(s.attributes.options || []).map((op) => `<button class="utab ${op === s.state ? "on" : ""}" style="padding:6px 12px" data-hsel="${z.e}|${esc(op)}">${esc(op)}</button>`).join("")}</div>`;
+      } else if (dom === "script" || dom === "button" || dom === "input_button") {
+        ctl = `<button class="utab ${s.state === "on" ? "on" : ""}" style="padding:7px 14px" data-hrun="${z.e}">${s.state === "on" ? "⏹ Stoppen" : "▶ Starten"}</button>`;
+      } else if (["sensor", "binary_sensor", "input_text"].includes(dom)) {
+        ctl = `<span style="font-size:14px;color:${HE};text-align:right;max-width:340px">${esc(s.state)}${s.attributes.unit_of_measurement ? " " + esc(s.attributes.unit_of_measurement) : ""}</span>`;
+      } else {
+        ctl = `<label class="sw"><input type="checkbox" data-htgl="${z.e}" ${s.state === "on" ? "checked" : ""}></label>`;
+      }
+      if (z.typ === "chips") {
+        const ch = (z.items || []).map(([e, n, zu]) => `<button class="utab ${st(e) === "on" ? "on" : ""}" style="padding:7px 12px" data-htgl2="${e}">${esc(n)}${zu && st(zu) === "on" ? ` <em style="color:#9cc4ff;font-style:normal">· offen</em>` : ""}</button>`).join("");
+        return `<div style="padding:8px 0;border-top:1px solid ${LI}"><div style="display:flex;justify-content:space-between"><div style="font-size:15px">${esc(z.n || "")}${sub}</div>${weg}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${ch}</div></div>`;
+      }
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid ${LI}"><div style="min-width:0"><div style="font-size:15px">${nm}</div>${sub}</div><div style="display:flex;align-items:center">${ctl}${weg}</div></div>`;
+    };
+    const zeilen = rub ? (rub.zeilen || []) : [];
+    const mitte = Math.ceil(zeilen.length / 2);
+    let teil = zeilen.findIndex((z, i) => i >= mitte && z.typ === "kopf"); if (teil < 1) teil = zeilen.length > 8 ? mitte : zeilen.length;
+    const spalte = (von, bis) => `<div class="karte" style="padding:18px 20px;border-radius:16px;gap:0">${zeilen.slice(von, bis).map((z, j) => zeile(z, von + j)).join("") || `<div style="color:${MU2};font-size:14px">Noch leer.</div>`}</div>`;
+    const kandidaten = Object.keys(h.states).filter((e) => /^(automation|input_boolean|input_number|input_datetime|input_select|script|switch|number|select)\./.test(e)).sort();
+    box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:16px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+        <div><h1 style="font-size:32px">Haus-Einstellungen</h1><div style="font-size:14px;color:${MU};margin-top:4px">Dieselben Schalter und Werte wie am Tablet – eine Änderung gilt überall.</div></div>
+        <button class="utab ${ed ? "on" : ""}" data-hedit="1">${ed ? "✓ Fertig" : "✎ Anpassen"}</button></div>
+      ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${seiten.map((r, i) => `<button class="utab ${i === this._hsWahl ? "on" : ""}" data-hrub="${i}">${esc(r.name)}</button>`).join("")}${ed ? `<button class="utab" data-hneu="1">+ Rubrik</button>` : ""}</div>
+      ${!seiten.length ? `<div class="box" style="color:${HE};font-size:14px">Noch keine Rubriken. Tippe „Anpassen“ und dann „+ Rubrik“.</div>` : `
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start">${spalte(0, teil)}${spalte(teil, zeilen.length)}</div>`}
+      ${ed && rub ? `<div class="box" style="display:flex;flex-direction:column;gap:10px;font-size:14px;color:${HE}">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Rubrik</span><input id="hrn" value="${esc(rub.name)}" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:10px;padding:7px 10px;font-size:14px">
+          <button class="utab" data-hren="1">Umbenennen</button><button class="utab" data-hmov="-1">◀</button><button class="utab" data-hmov="1">▶</button><button class="utab" data-hrdel="1" style="color:#f08a7a">Rubrik entfernen</button></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Neue Einstellung</span>
+          <select id="hne" style="max-width:340px"><option value="">Entität wählen …</option>${kandidaten.map((e) => `<option value="${e}">${esc(h.states[e].attributes.friendly_name || e)} · ${e}</option>`).join("")}</select>
+          <input id="hnn" placeholder="Name (optional)" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:10px;padding:7px 10px;font-size:14px">
+          <input id="hns" placeholder="Hinweis (optional)" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:10px;padding:7px 10px;font-size:14px">
+          <button class="utab" data-hadd="1">+ Hinzufügen</button></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Neue Überschrift</span><input id="hnk" placeholder="z. B. MORGENS" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:10px;padding:7px 10px;font-size:14px"><button class="utab" data-hkopf="1">+ Überschrift</button></div></div>` : ""}
+    </div>`;
+    const sv = async (neu) => { await this._speichern({ einstellungen_seiten: neu }); this._seite(); };
+    const kp = () => kopie(seiten);
+    const call = (d, sv_, data) => h.callService(d, sv_, data).catch((e) => { this._msg = ["err", e.message || String(e)]; this._seite(); });
+    box.querySelectorAll("[data-hrub]").forEach((b) => b.onclick = () => { this._hsWahl = +b.dataset.hrub; this._seite(); });
+    box.querySelector("[data-hedit]").onclick = () => { this._hsEdit = !ed; this._msg = null; this._seite(); };
+    box.querySelectorAll("[data-htgl],[data-htgl2]").forEach((c) => {
+      const e = c.dataset.htgl || c.dataset.htgl2, dom = e.split(".")[0];
+      const fn = () => call(dom === "automation" ? "automation" : "homeassistant", c.dataset.htgl2 || dom !== "automation" ? "toggle" : (c.checked ? "turn_on" : "turn_off"), { entity_id: e });
+      if (c.dataset.htgl2) c.onclick = fn; else c.onchange = fn;
+    });
+    box.querySelectorAll("[data-hnum]").forEach((b) => b.onclick = () => {
+      const [e, r] = b.dataset.hnum.split("|"), s = h.states[e], a = s.attributes, step = +a.step || 1;
+      const mn = isNaN(+a.min) ? -1e9 : +a.min, mx = isNaN(+a.max) ? 1e9 : +a.max; const v = Math.max(mn, Math.min(mx, Math.round((+s.state + step * +r) / step) * step));
+      call(e.split(".")[0], "set_value", { entity_id: e, value: +v.toFixed(4) });
+    });
+    box.querySelectorAll("input,select").forEach((el) => { el.addEventListener("focus", () => this._tippt = true); el.addEventListener("blur", () => this._tippt = false); });
+    box.querySelectorAll("[data-hzeit]").forEach((c) => c.onchange = () => c.value && call("input_datetime", "set_datetime", { entity_id: c.dataset.hzeit, time: c.value + ":00" }));
+    box.querySelectorAll("[data-hsel]").forEach((b) => b.onclick = () => { const [e, op] = b.dataset.hsel.split("|"); call(e.split(".")[0], "select_option", { entity_id: e, option: op }); });
+    box.querySelectorAll("[data-hrun]").forEach((b) => b.onclick = () => { const e = b.dataset.hrun, dom = e.split(".")[0]; call(dom, dom === "script" ? "toggle" : "press", { entity_id: e }); });
+    if (!ed) return;
+    box.querySelector("[data-hneu]")?.addEventListener("click", () => { const n = kp(); n.push({ name: "Neue Rubrik", zeilen: [] }); this._hsWahl = n.length - 1; sv(n); });
+    box.querySelectorAll("[data-hdel]").forEach((b) => b.onclick = () => { const n = kp(); n[this._hsWahl].zeilen.splice(+b.dataset.hdel, 1); sv(n); });
+    if (!rub) return;
+    box.querySelector("[data-hren]").onclick = () => { const n = kp(); n[this._hsWahl].name = box.querySelector("#hrn").value.trim() || rub.name; sv(n); };
+    box.querySelectorAll("[data-hmov]").forEach((b) => b.onclick = () => { const n = kp(), i = this._hsWahl, j = i + +b.dataset.hmov; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; this._hsWahl = j; sv(n); });
+    box.querySelector("[data-hrdel]").onclick = () => { const n = kp(); n.splice(this._hsWahl, 1); this._hsWahl = 0; sv(n); };
+    box.querySelector("[data-hadd]").onclick = () => { const e = box.querySelector("#hne").value; if (!e) return; const n = kp(), z = { e }; const nn = box.querySelector("#hnn").value.trim(), ss = box.querySelector("#hns").value.trim(); if (nn) z.n = nn; if (ss) z.s = ss; n[this._hsWahl].zeilen.push(z); sv(n); };
+    box.querySelector("[data-hkopf]").onclick = () => { const t = box.querySelector("#hnk").value.trim(); if (!t) return; const n = kp(); n[this._hsWahl].zeilen.push({ typ: "kopf", n: t.toUpperCase() }); sv(n); };
+  }
+  _ansagenSeite(box) {
+    const s = this._h.states["sensor.ares_ansagen"] || Object.values(this._h.states).find((x) => x.entity_id.startsWith("sensor.") && Array.isArray(x.attributes.liste) && /ansage/i.test(x.entity_id));
+    let L = s?.attributes.liste || []; if (typeof L === "string") { try { L = JSON.parse(L); } catch (e) { L = []; } }
+    const iso = (d) => d.toISOString().slice(0, 10), heute = iso(new Date(Date.now() - new Date().getTimezoneOffset() * 6e4)), gestern = iso(new Date(Date.now() - 864e5 - new Date().getTimezoneOffset() * 6e4));
+    const lab = (d) => d === heute ? "Heute" : d === gestern ? "Gestern" : (d || "").slice(8, 10) + "." + (d || "").slice(5, 7) + ".";
+    let tag = "", html = "";
+    L.forEach((e) => { if (e.d !== tag) { tag = e.d; html += `<div class="cap" style="margin-top:12px">${lab(e.d)}</div>`; } html += `<div style="display:flex;gap:16px;padding:9px 0;border-top:1px solid ${LI};font-size:15px"><b style="font-family:'Space Grotesk';color:${G};min-width:50px">${esc((e.z || "").slice(-5))}</b><span style="color:${TX}">${esc(e.t).replace(/\n/g, " ")}</span></div>`; });
+    const nh = L.filter((e) => e.d === heute).length;
+    box.innerHTML = `<div style="width:1000px;max-width:100%;display:flex;flex-direction:column;gap:16px">
+      <div><h1 style="font-size:32px">Was angesagt wurde</h1><div style="font-size:14px;color:${MU};margin-top:4px">Heute ${nh} Ansage${nh === 1 ? "" : "n"} · gespeichert werden die letzten ${L.length}</div></div>
+      <div class="karte" style="padding:16px 20px;border-radius:16px;gap:0">${html || `<div style="color:${MU2};font-size:14px">Noch keine Ansagen.</div>`}</div></div>`;
   }
   _selectFrei(art, wert, attrs, leer) {
     const l = this._liste(art); if (wert && !l.includes(wert)) l.unshift(wert);
