@@ -360,7 +360,7 @@ class AresBrain:
 
     def test_merken(self, rid: str, name: str, domain: str, service: str, data: dict, grund: str) -> None:
         """Was ARES im Testmodus geschaltet hätte – mit dem, was wirklich eingestellt ist."""
-        t = self.data.setdefault("test", {"seit": self.opt.get("testmodus_seit"), "anzahl": 0, "log": [], "zuletzt": {}})
+        t = self.data.setdefault("test", {"seit": self.opt.get("testmodus_seit") or dt_util.now().date().isoformat(), "anzahl": 0, "log": [], "zuletzt": {}})
         eid = data.get("entity_id")
         wert = data.get("temperature", data.get("value", data.get("hvac_mode")))
         key = f"{eid}|{service}"

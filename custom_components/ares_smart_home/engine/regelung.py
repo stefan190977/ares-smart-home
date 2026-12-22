@@ -12,6 +12,8 @@ from statistics import mean
 DEF_LAG_H = 0.5  # Trägheit Heizkörper -> Raumfühler (Stunden)
 
 REG_DEFAULTS = {
+    "fremd_auf_min": 60,        # CCU/anderes System macht auf → so lange nicht zudrehen
+    "fremd_uebernehmen": True,  # von außen verstellt → gilt bis zur nächsten Schaltzeit
     "hysterese": 0.3,          # K Schaltabstand
     "fenster_verzoegerung": 60,  # s nach dem Schließen noch Pause
     "boost_minuten": 15,

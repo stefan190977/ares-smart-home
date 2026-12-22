@@ -97,3 +97,23 @@ async def test_testmodus_schaltet_nichts(hass):
     assert b.data["test"]["anzahl"] >= 2
     assert {x["entity"] for x in log} >= {"climate.wz_links", "climate.wz_rechts"}
     assert log[-1]["wirklich"] == 20 and log[-1]["wert"] == 30
+
+
+async def test_ccu_macht_auf_ares_dreht_nicht_zu(hass):
+    """Stellt jemand anderes (CCU) das Thermostat auf 30 °C, dreht ARES es nicht wieder zu."""
+    import time as _t
+
+    entry, calls = await _setup(hass)
+    from homeassistant.helpers.entity_component import DATA_INSTANCES
+
+    eid = hass.data[DOMAIN + "_regler"]["wohnzimmer"]
+    reg = hass.data[DATA_INSTANCES]["climate"].get_entity(eid)
+    # ARES hat zuletzt 30 gesendet – jetzt so tun, als sei der Raum warm und ARES wollte zu
+    for st in reg.trv_stand.values():
+        st.update(ziel=12.0, ts=_t.time() - 300, pct=0)
+    hass.states.async_set("climate.wz_links", "heat", {"temperature": 30, "current_temperature": 22, "min_temp": 5, "max_temp": 30})
+    calls.clear()
+    await reg._zyklus(sofort=True)
+    await hass.async_block_till_done()
+    assert not [c for c in calls if c.data["entity_id"] == "climate.wz_links" and c.data.get("temperature", 99) < 30]
+    assert reg.trv_stand["climate.wz_links"]["fremd_art"] == "auf"

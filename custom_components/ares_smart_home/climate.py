@@ -117,6 +117,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         self.verlauf: list[tuple[float, float]] = []
         self.an: bool | None = None
         self.trv_stand: dict[str, dict] = {}
+        self._fremd: dict | None = None
         self.ext_stand: dict[str, tuple[float, float]] = {}
         self.boost_bis = 0.0
         self.fenster_zu_seit: float | None = None
@@ -127,6 +128,14 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         self._plan_soll: float | None = None
 
     # ------------------------------------------------------------------ Einstellungen
+    def _fremd_jetzt(self) -> dict | None:
+        """Hat gerade jemand anderes (z. B. die CCU) ein Thermostat aufgemacht? Dann wartet ARES."""
+        jetzt = time.time()
+        for trv, st in self.trv_stand.items():
+            if st.get("fremd_art") == "auf" and st.get("fremd_bis", 0) > jetzt:
+                return {"thermostat": trv, "bis": _hhmm(st["fremd_bis"])}
+        return None
+
     def reg(self, key: str) -> Any:
         v = self.brain.opt.get(OPT_REG_PREFIX + key)
         return R.REG_DEFAULTS[key] if v is None else v
@@ -185,8 +194,13 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             await self._dienst("climate", "set_temperature",
                                {"entity_id": trv, "temperature": self._attr_target_temperature or 18})
 
+    @property
+    def im_test(self) -> bool:
+        """Testmodus für alle Räume oder nur für diesen Raum."""
+        return self.brain.testmodus or bool(self.raum.get("ares_test"))
+
     async def _dienst(self, domain: str, service: str, data: dict) -> bool:
-        if self.brain.testmodus:
+        if self.im_test:
             # Testmodus: ARES rechnet mit, schaltet aber nichts – nur aufschreiben, was es getan hätte
             self.brain.test_merken(self.rid, self.raum.get(CONF_ROOM_NAME, self.rid), domain, service, data,
                                    getattr(self, "_letzter_grund", ""))
@@ -433,7 +447,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             "ventil": ventil, "grund": grund, "plan": plan_grund, "programm": info.get("programm"),
             "programm_id": info.get("programm_id"), "heizzeit": info.get("heizzeit"), "naechster_wechsel": info.get("bis"),
             "nur_heute": None if not heute else {"t": heute["t"], "bis": _hhmm(heute["bis"])},
-            "soll_wirksam": round(se, 1), "waermequelle": quelle, "fenster": pause, "vorrang": self.vorrang,
+            "soll_wirksam": round(se, 1), "fremd_offen": self._fremd_jetzt(), "waermequelle": quelle, "fenster": pause, "vorrang": self.vorrang,
             "trend_k_h": trend, "fuehler": {e: self._f(e) for e in self.fuehler}, "mischung": self.mischung,
             "thermostate": self.trvs, "heizplan": self.plan, "ferien": bool(b.data.get("ferien")),
             "aktualisiert": dt_util.now().strftime("%H:%M:%S"),
@@ -504,6 +518,32 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             tmin, tmax = 5.0, 30.0
         hat_vorgabe = bool(self.ventile)
         ziel = R.trv_ziel(pct, hat_vorgabe, trv_ist, ist, tmin, tmax)
+        # Jemand anderes hat das Thermostat verstellt (CCU, Hand am Gerät, anderes System)?
+        if st.get("fremd_bis", 0) > jetzt:
+            if st.get("fremd_art") == "auf" and trv_soll is not None and trv_soll >= st.get("fremd_wert", tmax) - 0.5:
+                return  # CCU hat aufgemacht – ARES lässt es offen
+            if st.get("fremd_art") == "auf":
+                st["fremd_bis"] = 0  # wurde von außen wieder zugemacht → ARES regelt wieder
+        elif trv_soll is not None and not self.im_test and (
+                (st["ziel"] is not None and jetzt - st["ts"] > 90 and abs(trv_soll - st["ziel"]) > 0.4)
+                or (st["ziel"] is None and trv_soll >= min(tmax, 28.0) - 0.01)):
+            if trv_soll >= min(tmax, 28.0) - 0.01:
+                minuten = float(self.reg("fremd_auf_min"))
+                st.update(fremd_bis=jetzt + 60 * minuten, fremd_art="auf", fremd_wert=trv_soll)
+                self.brain._log("heizung", self.raum.get(CONF_ROOM_NAME, self.rid),
+                                f"Thermostat wurde von außen aufgemacht ({trv_soll:.0f} °C) – ARES lässt es {minuten:.0f} min offen")
+                self._fremd = {"art": "auf", "bis": _hhmm(jetzt + 60 * minuten)}
+                self.async_write_ha_state()
+                return
+            if self.reg("fremd_uebernehmen") and self._attr_hvac_mode == HVACMode.AUTO:
+                # wie in der CCU: von Hand verstellt → gilt bis zur nächsten Schaltzeit
+                self.daten["hand"] = {"t": round(trv_soll * 2) / 2, "bis_wechsel": self._wechsel_schluessel()}
+                self.brain._log("heizung", self.raum.get(CONF_ROOM_NAME, self.rid),
+                                f"Thermostat von außen auf {trv_soll:.1f} °C gestellt – gilt bis zur nächsten Schaltzeit")
+                st.update(ziel=trv_soll, ts=jetzt, fremd_bis=0)
+                self.hass.async_create_task(self._speichern())
+                self.hass.async_create_task(self._zyklus(sofort=True))
+                return
         modus_falsch = s.state != "heat"
         neu = st["pct"] != pct
         abweichung = trv_soll is None or abs(trv_soll - (st["ziel"] if st["ziel"] is not None else ziel)) > 0.4

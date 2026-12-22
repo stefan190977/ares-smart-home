@@ -534,7 +534,7 @@ class AresPanel extends HTMLElement {
     if (this._finden) return this._findenSeite(box);
     const rs = this.entwurf.rooms; if (this.raumIdx >= rs.length) this.raumIdx = Math.max(0, rs.length - 1);
     const r = rs[this.raumIdx], z = this.zusatz;
-    const chips = rs.map((x, i) => `<button data-raum="${i}" style="min-height:44px;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;background:${i === this.raumIdx ? "#2a2318" : K3};color:${i === this.raumIdx ? TX : HE};border:${i === this.raumIdx ? `2px solid ${G}` : `1px solid ${LI}`}">${esc(x.name)}${x.ares_regelt ? ` <span style="color:${G}">●</span>` : ""}</button>`).join("");
+    const chips = rs.map((x, i) => `<button data-raum="${i}" style="min-height:44px;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;background:${i === this.raumIdx ? "#2a2318" : K3};color:${i === this.raumIdx ? TX : HE};border:${i === this.raumIdx ? `2px solid ${G}` : `1px solid ${LI}`}">${esc(x.name)}${x.ares_regelt ? ` <span style="color:${x.ares_test ? "#b8b0ff" : G}">●</span>` : ""}</button>`).join("");
     const neuRaum = z.neuRaum ? `<input type="text" data-neuname placeholder="Name, z. B. Bad" style="width:180px"><button class="gold k" data-neuok>Anlegen</button><button class="leise k" data-neuab>×</button>`
       : `<button data-neu style="min-height:44px;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;background:transparent;color:${G};border:1px dashed #5a4e3c">+ Raum</button>`;
     let inhalt = `<div class="leer">Noch kein Raum. Tippe auf „+ Raum“.</div>`;
@@ -548,9 +548,9 @@ class AresPanel extends HTMLElement {
         ${z.umbenennen ? `<div style="display:flex;gap:8px"><input type="text" data-umname value="${esc(r.name)}" style="font-size:20px;width:260px"><button class="gold k" data-umok>OK</button></div>`
           : `<h1 style="font-size:28px;cursor:pointer" data-um title="Antippen zum Umbenennen">${esc(r.name)} <span style="font-size:14px;color:${MU2};font-family:Inter;font-weight:400">✎</span></h1>`}
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button class="pill ${r.ares_regelt ? "on" : ""}" data-regelt style="min-height:44px">${r.ares_regelt ? "✓ ARES regelt diesen Raum" : "ARES regelt diesen Raum"}</button>
+          <div role="radiogroup" aria-label="Was ARES in diesem Raum macht" style="display:flex;border:1px solid ${LI};border-radius:12px;overflow:hidden">${[["aus", "Beobachten"], ["test", "Testen"], ["an", "ARES regelt"]].map(([k, n]) => { const akt = !r.ares_regelt ? "aus" : r.ares_test ? "test" : "an"; return `<button role="radio" aria-checked="${akt === k}" data-modusraum="${k}" style="min-height:44px;padding:8px 14px;border:0;font-size:13px;font-weight:600;background:${akt === k ? (k === "test" ? "#b8b0ff" : G) : K3};color:${akt === k ? "#1a1408" : HE}">${n}</button>`; }).join("")}</div>
           ${z.loeschen ? `<button class="leise k" data-weg style="color:#e59a8c;border-color:#6a3a2e">Wirklich löschen?</button>` : `<button class="leise k" data-weg>Raum löschen</button>`}</div></div>
-      <div style="font-size:13px;color:${MU};margin-top:-6px">${r.ares_regelt ? "ARES stellt die Thermostate selbst nach der Heiztabelle." : "ARES beobachtet und lernt nur – geregelt wird wie bisher (z. B. von der CCU)."}</div>
+      <div style="font-size:13px;color:${MU};margin-top:-6px">${!r.ares_regelt ? "Beobachten: ARES lernt nur – geregelt wird wie bisher (z. B. von der CCU)." : r.ares_test ? "Testen: ARES rechnet mit der Heiztabelle mit, schaltet aber nichts. Unter Heizung → Testmodus siehst du, was es gemacht hätte." : "ARES regelt: ARES stellt die Thermostate selbst nach der Heiztabelle. Macht die CCU ein Thermostat auf, lässt ARES es offen."}</div>
       <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px">
         <div class="box" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Thermostate (${th.length})</span><span style="font-size:12px;color:${MU2}">regeln gemeinsam</span></div>
@@ -585,7 +585,7 @@ class AresPanel extends HTMLElement {
     if (r) {
       if (q("[data-um]")) q("[data-um]").onclick = () => { this.zusatz = { umbenennen: 1 }; this._seite(); };
       if (q("[data-umok]")) { const ok = () => { const v = q("[data-umname]").value.trim(); if (v) r.name = v; this.zusatz = {}; this._tippt = false; aendern(); }; q("[data-umok]").onclick = ok; q("[data-umname]").onkeydown = (e) => { if (e.key === "Enter") ok(); }; }
-      q("[data-regelt]").onclick = () => { r.ares_regelt = !r.ares_regelt; aendern(); };
+      box.querySelectorAll("[data-modusraum]").forEach((b) => b.onclick = () => { const k = b.dataset.modusraum; r.ares_regelt = k !== "aus"; r.ares_test = k === "test"; if (k !== "test") delete r.ares_test; aendern(); });
       q("[data-weg]").onclick = () => { if (!this.zusatz.loeschen) { this.zusatz = { loeschen: 1 }; return this._seite(); } rs.splice(this.raumIdx, 1); this.zusatz = {}; aendern(); };
       box.querySelectorAll("[data-thx]").forEach((b) => b.onclick = () => {
         const th = [r.climate, ...(r.weitere_thermostate || [])].filter(Boolean); th.splice(+b.dataset.thx, 1);
@@ -1159,7 +1159,8 @@ class AresPanel extends HTMLElement {
 
   /* ------------------------------------------------------------------ Testmodus */
   _test(box) {
-    const d = this.d, o = d.optionen, t = d.test || {}, an = !!o.testmodus, h = this._h;
+    const d = this.d, o = d.optionen, t = d.test || {}, h = this._h;
+    const testRaeume = (o.rooms || []).filter((r) => r.ares_regelt && (o.testmodus || r.ares_test)), an = !!o.testmodus || testRaeume.length > 0;
     const tag = an && o.testmodus_seit ? Math.floor((Date.now() - new Date(o.testmodus_seit + "T00:00:00")) / 864e5) + 1 : 0;
     const regler = this._regler();
     const LILA = "#b8b0ff";
@@ -1183,14 +1184,14 @@ class AresPanel extends HTMLElement {
     box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:18px">
       <div style="display:flex;align-items:center;gap:16px;background:#1d1a2a;border:1px solid #4a4370;border-radius:16px;padding:16px 20px;flex-wrap:wrap">
         <div style="width:48px;height:48px;border-radius:12px;background:#2a2640;display:flex;align-items:center;justify-content:center;flex:none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${LILA}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><path d="M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6"></path></svg></div>
-        <div style="flex:1;min-width:220px"><div style="font-family:'Space Grotesk';font-size:22px;font-weight:700">Testmodus · Tag ${Math.min(tag, 99)} ${tag <= 7 ? "von 7" : "– Test abgeschlossen"}</div><div style="font-size:14px;color:#c9c3e8;margin-top:2px">ARES denkt nur mit und schaltet nichts. Du siehst, was es gemacht hätte.</div></div>
+        <div style="flex:1;min-width:220px"><div style="font-family:'Space Grotesk';font-size:22px;font-weight:700">Testmodus${o.testmodus ? ` · Tag ${Math.min(tag, 99)} ${tag <= 7 ? "von 7" : "– Test abgeschlossen"}` : ` · ${testRaeume.map((r) => r.name).join(", ")}`}</div><div style="font-size:14px;color:#c9c3e8;margin-top:2px">ARES denkt nur mit und schaltet nichts. Du siehst, was es gemacht hätte.</div></div>
         <div style="width:220px;height:8px;border-radius:4px;background:#2a2640;overflow:hidden"><div style="width:${Math.min(100, Math.round(tag / 7 * 100))}%;height:100%;background:${LILA}"></div></div>
         <button data-tscharf style="background:${LILA};color:#16132a;border:0;border-radius:12px;padding:12px 20px;font-size:15px;font-weight:700;min-height:48px">${this._tSicher ? "Sicher? ARES schaltet dann wirklich" : "Jetzt scharf schalten"}</button></div>
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
       <div class="drei" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
         ${kachel("ARES hätte geschaltet", `${t.anzahl || 0}×`, `seit ${o.testmodus_seit ? new Date(o.testmodus_seit).toLocaleDateString("de-AT", { day: "numeric", month: "long" }) : "–"}`)}
         ${kachel("Heute anders als wirklich", `${anders}×`, "mindestens 0,5° Unterschied", anders ? "#ffd39a" : "#9fe0a8")}
-        ${kachel("Räume im Test", String(regler.length), regler.length ? regler.map((e) => (h.states[e].attributes.friendly_name || "").replace(/^ARES /, "")).join(", ") : "keiner – „ARES regelt“ einschalten")}</div>
+        ${kachel("Räume im Test", String(testRaeume.length), testRaeume.length ? testRaeume.map((r) => r.name).join(", ") : "keiner")}</div>
       <div class="karte" style="padding:20px 22px;gap:6px;border-radius:18px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:10px;flex-wrap:wrap"><span class="cap">Heute: so war es – so hätte ARES gemacht</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap">${raeume.map((n) => `<button data-tf="${esc(n)}" style="min-height:36px;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;background:${n === this.tFilter ? G : K3};color:${n === this.tFilter ? "#1a1408" : HE};border:1px solid ${n === this.tFilter ? G : LI}">${esc(n)}</button>`).join("")}</div></div>
@@ -1203,7 +1204,7 @@ class AresPanel extends HTMLElement {
           : `<div class="leer">Heute noch nichts – ARES schreibt hier auf, sobald es etwas anders gemacht hätte.</div>`}</div></div>`;
     box.querySelector("[data-tscharf]").onclick = async () => {
       if (!this._tSicher) { this._tSicher = true; return this._seite(); }
-      this._tSicher = false; if (await this._speichern({ testmodus: false })) this._msg = ["ok", "ARES regelt jetzt wirklich. Den Testmodus kannst du hier jederzeit wieder starten."];
+      this._tSicher = false; if (await this._speichern({ testmodus: false, rooms: (o.rooms || []).map((r) => { const { ares_test, ...x } = r; return x; }) })) this._msg = ["ok", "ARES regelt jetzt wirklich. Den Testmodus kannst du hier jederzeit wieder starten."];
       setTimeout(() => this._laden().then(() => this._seite()), 2500); this._seite();
     };
     box.querySelectorAll("[data-tf]").forEach((b) => b.onclick = () => { this.tFilter = b.dataset.tf; this._seite(); });
