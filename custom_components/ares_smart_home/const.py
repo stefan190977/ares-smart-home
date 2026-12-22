@@ -1,7 +1,7 @@
 """Konstanten für ARES Smart Home."""
 DOMAIN = "ares_smart_home"
 NAME = "ARES Smart Home"
-VERSION = "1.1.0b23"
+VERSION = "1.1.0b24"
 STORE_VERSION = 1
 
 # Konfiguration (Optionen)
@@ -10,6 +10,7 @@ CONF_ROOM_ID = "id"
 CONF_ROOM_NAME = "name"
 CONF_CLIMATE = "climate"
 CONF_TEMP = "temperature_sensor"
+CONF_FEUCHTE = "feuchte_sensor"        # Luftfeuchte im Raum (für Anzeigen und Lüften-Ansagen)
 CONF_VALVE = "valve_sensor"
 CONF_WINDOW = "window_sensor"
 

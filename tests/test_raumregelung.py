@@ -228,3 +228,12 @@ async def test_testmodus_pro_raum(hass):
     await hass.services.async_call(DOMAIN, "testmodus", {"entity_id": eid, "an": False}, blocking=True)
     await hass.async_block_till_done()
     assert hass.states.get(eid).attributes["testmodus"] is False
+
+
+async def test_luftfeuchte_im_regler(hass):
+    hass.states.async_set("sensor.wz_feuchte", "63.5")
+    entry, calls = await _setup(hass, {"rooms": [{**OPTS["rooms"][0], "feuchte_sensor": "sensor.wz_feuchte"}]})
+    await hass.services.async_call(DOMAIN, "heizplan_setzen", {"entity_id": "climate.ares_wohnzimmer", "plan": PLAN},
+                                   blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get("climate.ares_wohnzimmer").attributes["current_humidity"] == 63.5

@@ -104,6 +104,10 @@ class AresHaus:
                     self._ansagen_setzen()
             if self.aktiv("netz") and not self.daten["netz"]:
                 self.hass.async_create_task(self._netz_uebernehmen())
+                # ein älteres System (z. B. AppDaemon) setzt seinen Sensor oft erst später
+                self._unsub.append(async_call_later(self.hass, 300, self._netz_uebernehmen))
+            if self.aktiv("ansagen"):
+                self._unsub.append(async_call_later(self.hass, 300, self._ansagen_uebernehmen))
             if self.aktiv("wetter"):
                 self.hass.async_create_task(self._vorhersage())
                 self._unsub.append(async_call_later(self.hass, 20, self._regen))
@@ -165,12 +169,26 @@ class AresHaus:
         except (TypeError, ValueError):
             return None
 
-    async def _netz_uebernehmen(self) -> None:
+    async def _ansagen_uebernehmen(self, *_: Any) -> None:
+        if self.daten["ansagen"]:
+            return
+        alt = self.hass.states.get("sensor.ares_ansagen")
+        liste = alt.attributes.get("liste") if alt else None
+        if isinstance(liste, list) and liste:
+            self.daten["ansagen"] = [dict(x) for x in liste if isinstance(x, dict)][:MAX_ANSAGEN]
+            await self._speichern()
+            self._ansagen_setzen()
+
+    async def _netz_uebernehmen(self, *_: Any) -> None:
         """Einmalig: bisherige Tageszeilen aus dem alten Sensor übernehmen."""
+        if self.daten["netz"]:
+            return
         alt = self.hass.states.get("sensor.netzbezug_ertrag_verlauf")
         rows = alt.attributes.get("rows") if alt else None
         if isinstance(rows, list) and rows:
-            self.daten["netz"] = [dict(r) for r in rows if isinstance(r, dict) and r.get("datum")]
+            # ältere Systeme lassen Nullwerte weg → auffüllen
+            self.daten["netz"] = [{"netzbezug": 0.0, "pv_ertrag": 0.0, "gesamt": 0.0, **r}
+                                  for r in rows if isinstance(r, dict) and r.get("datum")]
             await self._speichern()
             self._netz_setzen()
 
@@ -200,7 +218,7 @@ class AresHaus:
             with open(pfad, "w", encoding="utf-8") as f:
                 f.write("Datum;Netzbezug_kWh;PV_Ertrag_kWh;Gesamtertrag_kWh\n")
                 for r in rows:
-                    f.write(f"{r['datum']};{r['netzbezug']};{r['pv_ertrag']};{r['gesamt']}\n")
+                    f.write(f"{r.get('datum')};{r.get('netzbezug', 0)};{r.get('pv_ertrag', 0)};{r.get('gesamt', 0)}\n")
         except OSError as err:
             _LOG.debug("CSV nicht geschrieben: %s", err)
 

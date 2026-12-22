@@ -84,3 +84,10 @@ async def test_erkennen_zusammenlegen(hass):
     assert len(v["rooms"]) == 1
     r = v["rooms"][0]
     assert r["name"] == "Badezimmer" and r["climate"] == "climate.bad_trv" and r["weitere_thermostate"] == ["climate.bad_wand"]
+
+
+def test_taupunkt_ist_kein_raumfuehler_und_feuchte_erkannt():
+    from custom_components.ares_smart_home.erkennung import klassifiziere
+    assert klassifiziere("sensor.bad_taupunkt", "temperature", "°C", "Bad Taupunkt") is None
+    assert klassifiziere("sensor.bad_luftfeuchtigkeit", "humidity", "%", "Bad Luftfeuchtigkeit") == "feuchte"
+    assert klassifiziere("sensor.bad_temperatur", "temperature", "°C", "Bad Temperatur") == "temperatur"

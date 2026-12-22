@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS, CONF_ROOM_ID, CONF_ROOM_NAME,
-    CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, OPT_TTS,
+    CONF_FEUCHTE, CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, OPT_TTS,
     CONF_ERZEUGER_LAEUFT, CONF_PUFFER_UNTEN, OPT_ERZEUGER, CONF_MEHR_THERMOSTATE, CONF_MEHR_FENSTER,
 )
 
@@ -65,7 +65,11 @@ def klassifiziere(entity_id: str, device_class: str | None, unit: str | None, na
             return "ventil"
         if unit in ("W", "kW") and WP.search(text):
             return "wp_leistung"
+        if unit == "%" and (device_class == "humidity" or re.search(r"feucht|humid", text, re.I)):
+            return "feuchte"
         if device_class == "temperature" or unit in ("°C", "°F"):
+            if re.search(r"taupunkt|dew.?point|_ema|temperatur.?(ä|ae)nderung|trend", text, re.I):
+                return None  # Taupunkt, Mittelwerte, Trends sind keine Raumtemperatur
             if PUFFER.search(text) and re.search(r"_dt\b|delta|differenz|spreizung|_zu_puffer", text, re.I):
                 return "temperatur"
             if PUFFER.search(text):
@@ -179,6 +183,12 @@ async def async_erkennen(hass: HomeAssistant) -> dict[str, Any]:
             raum[CONF_WINDOW] = fenster[0]
             if len(fenster) > 1:
                 raum[CONF_MEHR_FENSTER] = fenster[1:]
+        # Luftfeuchte: am liebsten vom selben Gerät wie der Raumfühler, sonst irgendeine im Raum
+        fe = im_bereich("feuchte", area)
+        tg = geraet.get(raum.get(CONF_TEMP)) if raum.get(CONF_TEMP) else None
+        fe = [x for x in fe if tg and geraet.get(x) == tg] or [x for x in fe if geraet.get(x) in geraete] or fe
+        if fe:
+            raum[CONF_FEUCHTE] = fe[0]
         ventile = [x for x in funde.get("ventil", []) if geraet.get(x) and geraet.get(x) == geraet.get(cl)] or im_bereich("ventil", area)
         if ventile:
             raum[CONF_VALVE] = ventile[0]

@@ -31,7 +31,7 @@ from homeassistant.util import dt as dt_util
 
 from .brain import AresBrain
 from .const import (
-    CONF_BOILER, CONF_CLIMATE, CONF_EXT_TEMP, CONF_FLOW, CONF_MEHR_FENSTER, CONF_MEHR_FUEHLER, CONF_MEHR_THERMOSTATE,
+    CONF_BOILER, CONF_CLIMATE, CONF_EXT_TEMP, CONF_FEUCHTE, CONF_FLOW, CONF_MEHR_FENSTER, CONF_MEHR_FUEHLER, CONF_MEHR_THERMOSTATE,
     CONF_MISCHUNG, CONF_PUFFER_MITTE, CONF_PUFFER_OBEN, CONF_REGELT, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_TEMP,
     CONF_VENTIL_VORGABE, CONF_WINDOW, DOMAIN, EVENT_HEIZPLAN, OPT_FRUEHER, OPT_HOLZ_VOLL, OPT_REG_PREFIX,
     OPT_ROOM_PRIORITY, OPT_SCHUTZ_FUEHLER, SIGNAL_UPDATE, VERSION,
@@ -386,6 +386,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             werte = [self._f(t, "current_temperature") for t in self.trvs]
         ist = R.mische(werte, self.mischung)
         self._attr_current_temperature = ist
+        self._attr_current_humidity = self._f(self.raum.get(CONF_FEUCHTE)) if self.raum.get(CONF_FEUCHTE) else None
         if ist is not None and (not self.verlauf or self.verlauf[-1][1] != ist or jetzt - self.verlauf[-1][0] > 600):
             self.verlauf.append((jetzt, ist))
         self.verlauf = [p for p in self.verlauf if jetzt - p[0] <= 3 * 3600]
