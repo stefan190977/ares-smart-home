@@ -65,6 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     plattform.async_register_entity_service("nur_heute", {vol.Required("temperatur"): vol.Coerce(float),
                                                           vol.Required("bis"): cv.string}, "async_nur_heute")
     plattform.async_register_entity_service("nur_heute_beenden", {}, "async_nur_heute_beenden")
+    plattform.async_register_entity_service("testmodus", {vol.Required("an"): cv.boolean}, "async_testmodus")
 
 
 class AresRaumThermostat(ClimateEntity, RestoreEntity):
@@ -198,7 +199,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
     @property
     def im_test(self) -> bool:
         """Testmodus für alle Räume oder nur für diesen Raum."""
-        return self.brain.testmodus or bool(self.raum.get("ares_test"))
+        return self.brain.testmodus or bool(self.raum.get("ares_test")) or bool(self.daten.get("test"))
 
     async def _dienst(self, domain: str, service: str, data: dict) -> bool:
         if self.im_test and not self.schutz_an:  # der Kesselschutz schaltet immer, auch im Testmodus
@@ -286,6 +287,25 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
     async def async_nur_heute_beenden(self) -> None:
         self.daten.pop("heute", None)
         await self._speichern()
+        await self._zyklus(sofort=True)
+
+    async def async_testmodus(self, an: bool) -> None:
+        """Testmodus nur für diesen Raum: ARES rechnet mit, schaltet aber nichts (Kesselschutz schon)."""
+        if an:
+            self.daten["test"] = True
+        else:
+            self.daten.pop("test", None)
+        await self._speichern()
+        name = self.raum.get(CONF_ROOM_NAME, self.rid)
+        self.brain._log("heizung", name, "Testmodus an – ARES schaltet hier nichts" if an else "Testmodus aus – ARES regelt wieder")
+        if not an and self.raum.get("ares_test"):
+            # war in der Einrichtung auf „Testen“ gestellt → dort auch zurück auf „ARES regelt“
+            rooms = [dict(r, ares_test=False) if r.get(CONF_ROOM_ID) == self.rid else r for r in self.brain.opt.get("rooms", [])]
+            for r in rooms:
+                if r.get("ares_test") is False:
+                    r.pop("ares_test")
+            self.hass.config_entries.async_update_entry(self.brain.entry, options={**self.brain.entry.options, "rooms": rooms})
+            return
         await self._zyklus(sofort=True)
 
     # ------------------------------------------------------------------ Ereignisse
@@ -464,7 +484,8 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             "ventil": ventil, "grund": grund, "plan": plan_grund, "programm": info.get("programm"),
             "programm_id": info.get("programm_id"), "heizzeit": info.get("heizzeit"), "naechster_wechsel": info.get("bis"),
             "nur_heute": None if not heute else {"t": heute["t"], "bis": _hhmm(heute["bis"])},
-            "soll_wirksam": round(se, 1), "fremd_offen": self._fremd_jetzt(), "waermequelle": quelle, "fenster": pause, "vorrang": self.vorrang,
+            "soll_wirksam": round(se, 1), "fremd_offen": self._fremd_jetzt(), "testmodus": self.im_test,
+            "testmodus_alle": self.brain.testmodus, "waermequelle": quelle, "fenster": pause, "vorrang": self.vorrang,
             "trend_k_h": trend, "fuehler": {e: self._f(e) for e in self.fuehler}, "mischung": self.mischung,
             "thermostate": self.trvs, "heizplan": self.plan, "ferien": bool(b.data.get("ferien")),
             "aktualisiert": dt_util.now().strftime("%H:%M:%S"),

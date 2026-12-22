@@ -415,6 +415,16 @@
       "name": "End only today",
       "description": "Back to the schedule.",
       "fields": {}
+    },
+    "testmodus": {
+      "name": "Test mode (room)",
+      "description": "ARES calculates for this room but does not switch anything.",
+      "fields": {
+        "an": {
+          "name": "On",
+          "description": "On or off"
+        }
+      }
     }
   },
   "selector": {

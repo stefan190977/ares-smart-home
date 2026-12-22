@@ -209,3 +209,22 @@ async def test_moduswahl_beendet_offen_halten(hass):
     await hass.async_block_till_done()
     assert not reg.trv_stand["climate.wz_links"]["fremd_bis"]
     assert [c for c in calls if c.data["entity_id"] == "climate.wz_links" and c.data["temperature"] == 5]
+
+
+async def test_testmodus_pro_raum(hass):
+    from homeassistant.helpers.entity_component import DATA_INSTANCES
+
+    entry, calls = await _setup(hass)
+    eid = hass.data[DOMAIN + "_regler"]["wohnzimmer"]
+    reg = hass.data[DATA_INSTANCES]["climate"].get_entity(eid)
+    await hass.services.async_call(DOMAIN, "testmodus", {"entity_id": eid, "an": True}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(eid).attributes["testmodus"] is True
+    calls.clear()
+    reg.trv_stand.clear()
+    await reg._zyklus(sofort=True)
+    await hass.async_block_till_done()
+    assert not calls  # im Test wird nichts geschaltet
+    await hass.services.async_call(DOMAIN, "testmodus", {"entity_id": eid, "an": False}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(eid).attributes["testmodus"] is False

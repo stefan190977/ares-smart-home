@@ -65,3 +65,13 @@ nur_heute_beenden:
     entity:
       integration: ares_smart_home
       domain: climate
+testmodus:
+  target:
+    entity:
+      integration: ares_smart_home
+      domain: climate
+  fields:
+    an:
+      required: true
+      selector:
+        boolean:

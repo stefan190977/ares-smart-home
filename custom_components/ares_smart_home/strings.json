@@ -415,6 +415,16 @@
       "name": "Nur heute beenden",
       "description": "Zurück zur Heiztabelle.",
       "fields": {}
+    },
+    "testmodus": {
+      "name": "Testmodus (Raum)",
+      "description": "ARES rechnet in diesem Raum mit, schaltet aber nichts.",
+      "fields": {
+        "an": {
+          "name": "An",
+          "description": "An oder aus"
+        }
+      }
     }
   },
   "selector": {

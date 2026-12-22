@@ -13,14 +13,20 @@ const T = {
     wie_vortag: "wie am Vortag", ferien: "Ferien", nur_heute: "Nur heute", bis: "bis", setzen: "Setzen", beenden: "Beenden",
     loeschen: "Löschen", fertig: "Fertig", wirklich: "Wirklich löschen?", nicht_gespeichert: "Änderungen noch nicht gespeichert", erst_speichern: "Bitte erst speichern oder verwerfen", verwerfen: "Verwerfen", speichern: "Speichern", fehler: "Nicht gespeichert", von: "von", bis: "bis", temperatur: "Temperatur", schaltzeit: "Schaltzeit", kopieren: "Tag kopieren auf:", alle_tage: "alle Tage", kopieren_los: "Kopieren", umschalten: "Gilt", name: "Name", prog_weg: "Programm löschen",
     wann: { immer: "immer", werktags: "werktags (Mo–Fr, ohne Ferien)", frei: "frei (Wochenende, Feiertag, Ferien)", ferien: "in den Ferien", urlaub: "wenn alle weg sind", manuell: "nur von Hand" },
-    heizt: "heizt", ruht: "erreicht", fenster: "Fenster offen", gespeichert: "gespeichert", uhr: "Uhr", soll: "Soll" },
+    heizt: "heizt", ruht: "erreicht", fenster: "Fenster offen", gespeichert: "gespeichert", uhr: "Uhr", soll: "Soll",
+    test: "Test", test_was: "Was macht der Testmodus?", test_alle: "Der Testmodus ist für alle Räume an (Heizung → Testmodus).",
+    test_hilfe: "Im Testmodus rechnet ARES in diesem Raum ganz normal mit der Heiztabelle mit, schaltet aber nichts: Das Thermostat bleibt, wie es ist. Unter Heizung → Testmodus siehst du, was ARES gemacht hätte. Nur der Kesselschutz (alle Heizkörper auf) schaltet trotzdem. Zum Beenden „Test“ noch einmal antippen.",
+    test_an: "Testmodus an: ARES rechnet nur mit und schaltet in diesem Raum nichts." },
   en: { raeume: "Rooms", keine: "No room is controlled by ARES yet. In the integration, switch on “ARES controls this room” for a room.",
     auto: "Auto", manuell: "Manual", boost: "Boost", aus: "Off", programme: "Weekly programs", aktiv: "active",
     neu: "+ Program", heizzeit: "+ Heating time", frei_von: "of 8 free", tabelle: "Heating schedule", uebrig: "Rest of the time",
     wie_vortag: "same as the day before", ferien: "School holidays", nur_heute: "Only today", bis: "until", setzen: "Set", beenden: "End",
     loeschen: "Delete", fertig: "Done", wirklich: "Really delete?", nicht_gespeichert: "Changes not saved yet", erst_speichern: "Please save or discard first", verwerfen: "Discard", speichern: "Save", fehler: "Not saved", von: "from", bis: "to", temperatur: "Temperature", schaltzeit: "switching time", kopieren: "Copy day to:", alle_tage: "all days", kopieren_los: "Copy", umschalten: "Applies", name: "Name", prog_weg: "Delete program",
     wann: { immer: "always", werktags: "workdays (Mon–Fri, no holidays)", frei: "days off (weekend, holiday, school holidays)", ferien: "school holidays", urlaub: "when everyone is away", manuell: "manual only" },
-    heizt: "heating", ruht: "reached", fenster: "window open", gespeichert: "saved", uhr: "", soll: "Target" },
+    heizt: "heating", ruht: "reached", fenster: "window open", gespeichert: "saved", uhr: "", soll: "Target",
+    test: "Test", test_was: "What does test mode do?", test_alle: "Test mode is on for all rooms (Heating → Test mode).",
+    test_hilfe: "In test mode ARES calculates this room with the schedule as usual but switches nothing: the thermostat stays as it is. Heating → Test mode shows what ARES would have done. Only boiler protection (all radiators open) still switches. Tap “Test” again to end it.",
+    test_an: "Test mode on: ARES only calculates and switches nothing in this room." },
 };
 const m2 = (s) => { const [h, m] = String(s).split(":").map(Number); return h * 60 + (m || 0); };
 const hm = (x) => `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
@@ -89,7 +95,9 @@ class AresHeizplanCard extends HTMLElement {
       return `<button class="raum ${e === this.sel ? "sel" : ""}" data-raum="${e}"><div class="r1"><span>${esc(x.friendly_name.replace(/^ARES /, ""))}</span><b>${F(x.current_temperature)}°</b></div>
         <div class="r2"><span>${t.soll} ${F(x.temperature)}° · ${esc(x.programm || "")}</span><span style="color:${x.fenster ? "#9cc4ff" : an ? "#ffb08a" : "#9fe0a8"}">${x.fenster ? t.fenster : an ? t.heizt : t.ruht}</span></div></button>`;
     }).join("")}</div>`;
-    const modi = [["auto", t.auto], ["heat", t.manuell], ["boost", t.boost], ["off", t.aus]].map(([m, l]) => {
+    const testChip = `<button class="chip test ${a.testmodus ? "on" : ""}" data-test ${a.testmodus_alle ? `disabled title="${esc(t.test_alle)}"` : ""} aria-pressed="${!!a.testmodus}"><ha-icon icon="mdi:flask-outline"></ha-icon>${t.test}</button>
+      <button class="frage ${this._testHilfe ? "on" : ""}" data-testhilfe aria-label="${esc(t.test_was)}" title="${esc(t.test_was)}">?</button><span class="trenn"></span>`;
+    const modi = testChip + [["auto", t.auto], ["heat", t.manuell], ["boost", t.boost], ["off", t.aus]].map(([m, l]) => {
       const on = m === "boost" ? a.preset_mode === "boost" : st.state === m && !(m !== "off" && a.preset_mode === "boost");
       return `<button class="chip ${on ? "on" : ""}" data-modus="${m}">${l}</button>`;
     }).join("");
@@ -118,6 +126,8 @@ class AresHeizplanCard extends HTMLElement {
     this.shadowRoot.innerHTML = `${this._css()}<ha-card><div class="wrap ${kompakt ? "k" : ""}">${raeume}
       <div class="rechts">
         <div class="kopf"><div><div class="titel">${esc(a.friendly_name)}</div><div class="sub">${esc(a.grund || "")}</div></div><div class="chips">${modi}</div></div>
+        ${this._testHilfe ? `<div class="testhilfe" role="region" aria-label="${esc(t.test_was)}"><b>${t.test_was}</b><span>${t.test_hilfe}</span>${a.testmodus_alle ? `<span>${t.test_alle}</span>` : ""}<button class="zu" data-testhilfe aria-label="Schließen">×</button></div>` : ""}
+        ${a.testmodus ? `<div class="testband"><ha-icon icon="mdi:flask-outline"></ha-icon>${a.testmodus_alle ? t.test_alle : t.test_an}</div>` : ""}
         <div class="zeile2"><div class="cap">${t.programme}</div><label class="fer"><input type="checkbox" data-act="ferien" ${a.ferien ? "checked" : ""}> ${t.ferien}</label></div>
         <div class="chips wrapc">${progs}</div>
         <div class="box"><span>${t.umschalten}:</span><select data-act="wann">${wann}</select><input class="pname" data-act="pname" value="${esc(p.name)}" maxlength="30" aria-label="${t.name}">
@@ -178,6 +188,9 @@ class AresHeizplanCard extends HTMLElement {
     });
     const sp = r.querySelector("[data-speichern]"); if (sp) sp.onclick = () => this._jetztSpeichern();
     const vw = r.querySelector("[data-verwerfen]"); if (vw) vw.onclick = () => this._verwerfen();
+    const tb = r.querySelector("[data-test]");
+    if (tb) tb.onclick = () => { if (!this._h.states[this.sel].attributes.testmodus_alle) this._call("testmodus", { an: !this._h.states[this.sel].attributes.testmodus }, "ares_smart_home"); };
+    r.querySelectorAll("[data-testhilfe]").forEach((b) => b.onclick = () => { this._testHilfe = !this._testHilfe; this.render(); });
     r.querySelectorAll("[data-modus]").forEach((b) => b.onclick = () => {
       const m = b.dataset.modus;
       if (m === "boost") this._call("set_preset_mode", { preset_mode: this._h.states[this.sel].attributes.preset_mode === "boost" ? "none" : "boost" });
@@ -252,7 +265,14 @@ class AresHeizplanCard extends HTMLElement {
     .titel{font-size:22px;font-weight:700}.sub{font-size:12px;color:var(--mu);margin-top:2px}
     .chips{display:flex;gap:6px}.wrapc{flex-wrap:wrap}
     .chip{min-height:40px;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;background:#1f1b23;border:1px solid var(--li);display:flex;align-items:center;gap:8px}
-    .chip.on{background:#2a2318;border:2px solid var(--g)}.chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+    .chip.on{background:#2a2318;border:2px solid var(--g)}
+    .chip.test ha-icon{--mdc-icon-size:18px;color:#b8b0ff}.chip.test.on{background:#2a2540;border:2px solid #b8b0ff;color:#e6e2ff}.chip.test[disabled]{opacity:.7}
+    .frage{width:32px;height:32px;min-width:32px;border-radius:50%;border:1px solid var(--g);background:#2a2318;color:var(--g);font-weight:700;font-size:15px;align-self:center;padding:0}
+    .frage.on{background:var(--g);color:#1a1408}.chips .trenn{width:1px;align-self:stretch;background:var(--li);margin:4px 4px}
+    .testhilfe{position:relative;background:#f3ead8;color:#1a1408;border-radius:14px;padding:14px 44px 14px 16px;font-size:14px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
+    .testhilfe .zu{position:absolute;top:6px;right:8px;background:none;border:0;font-size:22px;color:#6a5a3a;min-height:32px}
+    .testband{display:flex;align-items:center;gap:10px;background:#2a2540;border:1px solid #b8b0ff;color:#e6e2ff;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600}
+    .testband ha-icon{--mdc-icon-size:20px;color:#b8b0ff}.chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
     .chip.neu{background:transparent;border:1px dashed #5a4e3c;color:var(--g)}
     .zeile2{display:flex;justify-content:space-between;align-items:center}
     .fer{font-size:13px;color:var(--mu);display:flex;gap:6px;align-items:center}
