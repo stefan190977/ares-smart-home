@@ -1125,7 +1125,15 @@ class AresBrain:
             kt = self.trends.setdefault("_kessel", heizung.Trend()).k_pro_h(now)
             brennt = kt is not None and kt >= 0.5
         else:
-            brennt = PF.abbrand(abgas, at, war)
+            mangel = o.get("abgas_mangel")
+            if mangel is not None and abgas is not None:
+                if abgas < float(mangel):
+                    hd.setdefault("abgas_unter_seit", now)
+                else:
+                    hd.pop("abgas_unter_seit", None)
+            unter = (now - hd["abgas_unter_seit"]) / 60 if hd.get("abgas_unter_seit") else None
+            brennt = PF.abbrand(abgas, at, war, None if mangel is None else float(mangel), unter,
+                                float(o.get("abgas_mangel_min") or 30))
         if brennt and not war:
             hd["abbrand_seit"] = now
             self._log("holz", "Abbrand läuft" if not self.en else "Burning", f"Abgas {abgas or 0:.0f} °C")
@@ -1134,6 +1142,10 @@ class AresBrain:
             self._log("holz", "Abbrand vorbei" if not self.en else "Burn finished", f"{hd['letzter_abbrand_h']} h")
             hd.pop("abbrand_seit", None)
         hd["abbrand_an"] = brennt
+        k_jetzt = self._f(o.get(CONF_BOILER))
+        pumpe = PF.ladepumpe(k_jetzt, float(o.get("ladepumpe_ab") or 30), float(o.get("ladepumpe_hysterese") or 2),
+                             bool(hd.get("ladepumpe")))
+        hd["ladepumpe"] = pumpe
         mitte = PF.mittel([po, pm, pu])
         t_leer = float(self.p(OPT_PUFFER_MIN))
         t_voll = float(o.get("puffer_voll") or 75.0)
@@ -1154,7 +1166,9 @@ class AresBrain:
         return {
             "puffer_oben": po, "puffer_mitte": pm, "puffer_unten": pu, "puffer_mittel": mitte,
             "puffer_ladung": PF.ladung(mitte, t_leer, t_voll), "puffer_kwh": PF.energie_kwh(o.get("puffer_liter"), mitte, t_leer),
-            "abgas": abgas, "abgas_trend": at, "abbrand": brennt,
+            "abgas": abgas, "abgas_trend": at, "abbrand": brennt, "ladepumpe": pumpe,
+            "abgas_mangel": o.get("abgas_mangel"),
+            "abgas_unter_mangel_min": None if not hd.get("abgas_unter_seit") else int((now - hd["abgas_unter_seit"]) / 60),
             "abbrand_seit": dt_util.as_local(dt_util.utc_from_timestamp(seit)).strftime("%H:%M") if seit else None,
             "letzter_abbrand_h": hd.get("letzter_abbrand_h"),
             "puffer_trend": ot, "abkuehlung_k_h": None if rate is None else round(rate, 2),

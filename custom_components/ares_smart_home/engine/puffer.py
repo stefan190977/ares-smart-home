@@ -40,14 +40,35 @@ def energie_kwh(liter: float | None, mitte: float | None, t_leer: float) -> floa
     return round(max(0.0, liter * WH_PRO_L_K * (mitte - t_leer) / 1000), 1)
 
 
-def abbrand(abgas: float | None, trend: float | None, war: bool) -> bool:
-    """Brennt der Kessel? Mit Schaltabstand, damit es nicht hin- und herspringt."""
+def abbrand(abgas: float | None, trend: float | None, war: bool, mangel: float | None = None,
+            unter_seit_min: float | None = None, mangel_min: float = 30.0) -> bool:
+    """Brennt der Kessel? Mit Schaltabstand, damit es nicht hin- und herspringt.
+
+    Mit den Werten aus dem Kesselregler (Abgas bei Brennstoffmangel, z. B. 90 °C, und Messdauer,
+    z. B. 30 min) gilt wie im Regler: aus erst, wenn das Abgas so lange unter dieser Grenze bleibt."""
     if abgas is None:
         return war
     t = trend or 0.0
+    if mangel is not None:
+        if abgas >= mangel + 5 or (abgas >= ABGAS_AN_STEIGEND and t >= ABGAS_STEIGT):
+            return True
+        if abgas < mangel and (unter_seit_min or 0) >= mangel_min:
+            return False
+        return war
     if abgas >= ABGAS_AN or (abgas >= ABGAS_AN_STEIGEND and t >= ABGAS_STEIGT):
         return True
     if abgas < ABGAS_AUS and t <= 0:
+        return False
+    return war
+
+
+def ladepumpe(kessel: float | None, ein_ab: float, hysterese: float, war: bool) -> bool:
+    """Läuft die Ladepumpe (Kreislaufpumpe Kessel → Puffer)? Wie im Kesselregler: ein ab, aus darunter."""
+    if kessel is None:
+        return war
+    if kessel >= ein_ab:
+        return True
+    if kessel < ein_ab - hysterese:
         return False
     return war
 

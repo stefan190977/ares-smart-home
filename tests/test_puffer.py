@@ -130,3 +130,14 @@ async def test_abgas_fuehler_weg_haengt_nicht(hass):
     b.data["holz"]["abgas_weg_seit"] = 0          # Fühler schon lange weg
     b._holz_bewerten()
     assert b.holz_status["abbrand"] is False      # Kessel steigt nicht → kein Abbrand
+
+
+def test_abbrand_wie_kesselregler_und_ladepumpe():
+    # Brennstoffmangel wie im Regler: Abgas 30 min unter 90 °C
+    assert PF.abbrand(150, 0, False, mangel=90) is True
+    assert PF.abbrand(85, -20, True, mangel=90, unter_seit_min=10) is True    # erst 10 min drunter
+    assert PF.abbrand(85, -20, True, mangel=90, unter_seit_min=31) is False   # jetzt aus
+    assert PF.abbrand(92, 0, False, mangel=90) is False                      # knapp drüber zündet nicht
+    assert PF.ladepumpe(30, 30, 2, False) is True
+    assert PF.ladepumpe(29, 30, 2, True) is True
+    assert PF.ladepumpe(27.9, 30, 2, True) is False

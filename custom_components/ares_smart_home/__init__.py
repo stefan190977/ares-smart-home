@@ -164,7 +164,8 @@ LIVE_PREFIX = ("reg_",)
 LIVE_KEYS = {"kesselschutz_fuehler", "puffer_min", "puffer_voll", "puffer_liter", "holz_kessel_voll", "testmodus",
              "strom_plus", "strom_minus", "batterie_warnung_ab", "benachrichtigung", "prognose_k", "prognose_gewichte",
              "strompreis", "netz_ab_watt", "akku_min_soc", "akku_kapazitaet", "akku_max_watt",
-             "holz_vorschlag_ab_k", "holz_vorschlag_ab_h", "ruhe_von", "ruhe_bis"}
+             "holz_vorschlag_ab_k", "holz_vorschlag_ab_h", "ruhe_von", "ruhe_bis",
+             "abgas_mangel", "abgas_mangel_min", "ladepumpe_ab", "ladepumpe_hysterese"}
 
 
 def _live(key: str) -> bool:

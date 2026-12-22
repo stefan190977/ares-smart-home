@@ -24,10 +24,12 @@ const ARTEN = [
   { id: "holz", wert: "holz", name: "Holzvergaser + Puffer", kurz: "Holz", text: "Kessel, Puffer, Abgas. ARES rechnet aus, wie voll der Puffer ist und wann du nachlegen musst.",
     rollen: ["Kessel", "Vorlauf", "Puffer oben", "Puffer Mitte", "Puffer unten", "Außen"],
     extra: ["Puffer (weitere Schicht)", "Abgas", "Kessel-Rücklauf", "Laddomat", "Heizkreis-Rücklauf", "Warmwasser", "Weitere"],
-    felder: [["puffer_liter", "Puffergröße", "Liter"], ["puffer_min", "Puffer reicht nicht mehr unter", "°C"]],
+    felder: [["puffer_liter", "Puffergröße", "Liter"], ["puffer_min", "Puffer reicht nicht mehr unter", "°C"],
+      ["ladepumpe_ab", "Ladepumpe ein ab Kessel", "°C"], ["ladepumpe_hysterese", "Ladepumpe aus darunter", "°C"],
+      ["abgas_mangel", "Holz aus, wenn Abgas unter", "°C"], ["abgas_mangel_min", "… länger als", "min"]],
     hilfe: { fuehler: "Kessel, Vorlauf, Puffer oben/Mitte/unten (beliebig viele Schichten), Abgas, Kessel-Rücklauf, Laddomat, Heizkreis-Rücklauf, Warmwasser, Außen – und alles Weitere.",
       lernt: ["Wie voll der Puffer ist (in % oder kWh) und wie lange die Wärme reicht", "Wann du nachlegen musst – als Uhrzeit", "Wie lange ein Abbrand dauert und wie viel er in den Puffer bringt (Abgas zeigt Anfang und Ende)", "Wie viel Wärme das Haus bei welcher Außentemperatur braucht", "Ob der Laddomat richtig lädt (Rücklauf zu kalt?)", "Überhitzungsschutz: zu heißer Kessel → alle Heizkörper auf"],
-      einstellung: "Puffergröße in Litern und ab welcher Temperatur es für die Heizkörper nicht mehr reicht. Ohne Literangabe rechnet ARES in Prozent." } },
+      einstellung: "Puffergröße in Litern und ab welcher Temperatur es für die Heizkörper nicht mehr reicht. Ohne Literangabe rechnet ARES in Prozent. Aus dem Servicemenü deines Kesselreglers: Einschalttemperatur der Kreislauf-/Ladepumpe (z. B. P 30) und ihre Hysterese (Ph 2), Abgastemperatur bei Brennstoffmangel (z. B. c 90) und die Messdauer (Fb 30) – dann erkennt ARES Abbrand-Ende und Ladepumpe genau wie dein Regler." } },
   { id: "wp", wert: "waermepumpe", name: "Wärmepumpe", kurz: "Wärmepumpe", text: "Vorlauf, Außen, Strom. ARES heizt bevorzugt bei Sonnenstrom oder günstigem Strom.",
     rollen: ["Vorlauf", "Außen", "Läuft / Leistung"],
     extra: ["Rücklauf", "Strom heute", "Wärmemenge heute", "Abtauen", "Warmwasser", "Puffer (weitere Schicht)", "Weitere"],
@@ -489,7 +491,7 @@ class AresPanel extends HTMLElement {
             <button class="x" data-fx="${i}" aria-label="entfernen">×</button></div>`).join("")}</div>
         <button class="add" data-fadd>+ Fühler hinzufügen</button></div>
       ${art.felder.length ? `<div class="box" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:${HE}"><span class="cap" style="margin-right:auto">Für die Rechnung</span>
-        ${art.felder.map(([k, n, e]) => `<label style="display:flex;align-items:center;gap:8px">${n} <input type="text" inputmode="decimal" data-af="${k}" value="${esc(this.entwurf[k] ?? (k === "puffer_min" ? 40 : ""))}" style="width:90px"> ${e}</label>`).join("")}</div>` : ""}
+        ${art.felder.map(([k, n, e]) => `<label style="display:flex;align-items:center;gap:8px">${n} <input type="text" inputmode="decimal" data-af="${k}" value="${esc(this.entwurf[k] ?? ({ puffer_min: 40, ladepumpe_ab: 30, ladepumpe_hysterese: 2, abgas_mangel: 90, abgas_mangel_min: 30 })[k] ?? "")}" style="width:90px"> ${e}</label>`).join("")}</div>` : ""}
       ${art.id !== "keine" ? `<div class="box" style="display:flex;flex-direction:column;gap:8px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="cap">Kesselschutz · alle Heizkörper auf</span>${this._ksAktiv() ? `<span class="badge" style="background:#e59a8c;color:#1a1408">läuft gerade</span>` : ""}</div>
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:${HE}">Fühler ${this._select("temp", this.entwurf.kesselschutz_fuehler || this.entwurf.boiler_sensor || "", `data-ks aria-label="Fühler für den Kesselschutz"`)}
@@ -526,7 +528,7 @@ class AresPanel extends HTMLElement {
   async _s1speichern() {
     this._fRowsSync();
     const art = this._art(), teil = { waermeerzeuger: art.wert, brennstoff: art.brennstoff || null };
-    art.felder.forEach(([k]) => { teil[k] = this.entwurf[k] ?? (k === "puffer_min" ? 40 : null); });
+    art.felder.forEach(([k]) => { teil[k] = this.entwurf[k] ?? ({ puffer_min: 40 })[k] ?? null; });
     Object.values(ROLLE_KEY).forEach((k) => teil[k] = null);
     const extra = [], rollen = {};
     this._fRows.filter((r) => r.e).forEach((r) => {
