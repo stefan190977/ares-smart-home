@@ -105,7 +105,7 @@ class AresHeizplanCard extends HTMLElement {
     const zeilen = `<div class="ccu"><div class="ccu-kopf"><span>Nr.</span><span>${t.von}</span><span>${t.bis}</span><span>${t.temperatur}</span><span></span></div>
       ${segs.map((x, i) => { const letzte = i === segs.length - 1; return `<div class="ccu-zeile">
         <span class="nr">${i + 1}</span><span class="von">${x.von}</span>
-        ${letzte ? `<span class="von">24:00</span>` : `<input type="time" step="900" data-ccu-bis="${i}" value="${x.bis}" aria-label="${t.bis}">`}
+        ${letzte ? `<span class="von">24:00</span>` : `<span class="bisfeld"><button class="pm k" data-ccu-schieb="${i}|-10" aria-label="10 Minuten früher">−</button><input type="text" inputmode="numeric" maxlength="5" data-ccu-bis="${i}" value="${x.bis}" aria-label="${t.bis} Uhrzeit, z. B. 13:01" placeholder="hh:mm"><button class="pm k" data-ccu-schieb="${i}|10" aria-label="10 Minuten später">+</button></span>`}
         <span class="tz"><button class="pm" data-ccu-t="${i}|-0.5" aria-label="kälter">−</button><b style="color:${farbe(x.t)}">${F(x.t)}°</b><button class="pm" data-ccu-t="${i}|0.5" aria-label="wärmer">+</button></span>
         ${letzte ? "<span></span>" : `<button class="x" data-ccu-weg="${i}" aria-label="Zeile ${i + 1} löschen" title="Zeile löschen">${this.wegFrage === i ? "?" : "×"}</button>`}</div>`; }).join("")}
       ${segs.length < MAXS ? `<button class="add" data-ccu-add>+ ${t.schaltzeit} <span>(${MAXS - segs.length} ${t.frei_von.replace("8", MAXS)})</span></button>` : ""}</div>
@@ -136,11 +136,22 @@ class AresHeizplanCard extends HTMLElement {
     const r = this.shadowRoot, p = () => this._p();
     const segs = () => this._seg(p(), this.tag), neu = (l) => { this._segSetzen(p(), this.tag, l); this.wegFrage = null; this._speichern(); this.render(); };
     r.querySelectorAll("[data-ccu-t]").forEach((b) => b.onclick = () => { const [i, d] = b.dataset.ccuT.split("|"); const l = segs(); l[+i].t = Math.max(5, Math.min(30, l[+i].t + +d)); neu(l); });
-    r.querySelectorAll("[data-ccu-bis]").forEach((el) => { el.onfocus = () => this._tippt = true; el.onchange = () => {
-      const l = segs(), i = +el.dataset.ccuBis; if (!el.value) return;
-      const min = m2(l[i].von) + 15, max = (i + 2 < l.length ? m2(l[i + 1].bis) : 1440) - 15;
-      l[i].bis = hm(Math.max(min, Math.min(max, m2(el.value)))); this._tippt = false; neu(l);
-    }; });
+    const bisSetzen = (i, minute) => {
+      const l = segs(), min = m2(l[i].von) + 1, max = (i + 2 < l.length ? m2(l[i + 1].bis) : 1440) - 1;
+      l[i].bis = hm(Math.max(min, Math.min(max, minute))); neu(l);
+    };
+    const lesen = (txt) => { // „13:01“, „13.01“, „1301“, „13“ → Minuten
+      const z = String(txt).replace(/[^0-9]/g, ""); if (!z) return null;
+      let h, m; if (z.length <= 2) { h = +z; m = 0; } else { h = +z.slice(0, z.length - 2); m = +z.slice(-2); }
+      return h > 24 || m > 59 || (h === 24 && m > 0) ? null : h * 60 + m;
+    };
+    r.querySelectorAll("[data-ccu-bis]").forEach((el) => {
+      const i = +el.dataset.ccuBis, alt = el.value;
+      el.onfocus = () => { this._tippt = true; el.select(); };
+      const fertig = () => { this._tippt = false; const m = lesen(el.value); if (m == null) { el.value = alt; el.style.borderColor = "#e59a8c"; return; } if (hm(m) !== alt) bisSetzen(i, m); };
+      el.onchange = fertig; el.onkeydown = (e) => { if (e.key === "Enter") { el.blur(); } };
+    });
+    r.querySelectorAll("[data-ccu-schieb]").forEach((b) => b.onclick = () => { const [i, d] = b.dataset.ccuSchieb.split("|"); bisSetzen(+i, m2(segs()[+i].bis) + +d); });
     r.querySelectorAll("[data-ccu-weg]").forEach((b) => b.onclick = () => {
       const i = +b.dataset.ccuWeg; if (this.wegFrage !== i) { this.wegFrage = i; return this.render(); }
       const l = segs(); l.splice(i, 1); neu(l);
@@ -246,11 +257,13 @@ class AresHeizplanCard extends HTMLElement {
     .zeiten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .zeit{display:flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--li);border-radius:10px;padding:4px 6px}
     .ccu{display:flex;flex-direction:column;gap:6px}
-    .ccu-kopf,.ccu-zeile{display:grid;grid-template-columns:40px 80px 130px 1fr 44px;gap:10px;align-items:center}
+    .ccu-kopf,.ccu-zeile{display:grid;grid-template-columns:40px 70px 170px 1fr 44px;gap:10px;align-items:center}
     .ccu-kopf{font-size:12px;color:var(--mu);padding:0 12px}
     .ccu-zeile{background:var(--bg2);border:1px solid var(--li);border-radius:10px;padding:6px 12px;min-height:52px}
     .ccu-zeile .von{font-size:16px;font-weight:600}
-    .ccu-zeile input[type=time]{height:40px;font-size:16px;width:120px}
+    .ccu-zeile .bisfeld{display:flex;align-items:center;gap:6px}
+    .ccu-zeile .bisfeld input{height:40px;font-size:17px;font-weight:600;width:74px;text-align:center;padding:0 4px}
+    .pm.k{width:34px;height:34px;font-size:16px}
     .ccu-zeile .tz{display:flex;align-items:center;gap:10px}.ccu-zeile .tz b{font-size:18px;width:56px;text-align:center}
     .x{width:40px;height:40px;border-radius:9px;border:1px solid var(--li);background:transparent;color:#e59a8c;font-size:18px}
     .kopie{gap:6px}.tag.klein{width:auto;padding:0 12px;height:36px}
