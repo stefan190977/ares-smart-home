@@ -1111,7 +1111,16 @@ class AresBrain:
         to.add(now, po)
         at, ot = ta.k_pro_h(now), to.k_pro_h(now)
         war = bool(hd.get("abbrand_an"))
-        brennt = PF.abbrand(abgas, at, war)
+        if abgas is None:
+            hd.setdefault("abgas_weg_seit", now)
+        else:
+            hd.pop("abgas_weg_seit", None)
+        if abgas is None and now - hd.get("abgas_weg_seit", now) > 1800:
+            # Abgasfühler länger weg: am Kessel erkennen (steigt = brennt)
+            kt = self.trends.setdefault("_kessel", heizung.Trend()).k_pro_h(now)
+            brennt = kt is not None and kt >= 0.5
+        else:
+            brennt = PF.abbrand(abgas, at, war)
         if brennt and not war:
             hd["abbrand_seit"] = now
             self._log("holz", "Abbrand läuft" if not self.en else "Burning", f"Abgas {abgas or 0:.0f} °C")

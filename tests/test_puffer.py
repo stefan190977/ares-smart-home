@@ -107,3 +107,26 @@ async def test_einstellung_ohne_neuladen(hass):
         assert not neu_laden.called
     assert entry.options["reg_vorlauf_voll"] == 55
     assert hass.data[DOMAIN][entry.entry_id] is b      # dieselbe Instanz, nichts neu geladen
+
+
+async def test_abgas_fuehler_weg_haengt_nicht(hass):
+    from unittest.mock import patch
+
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.ares_smart_home.const import DOMAIN
+
+    for e, v in {"sensor.kessel": "50", "sensor.vl": "60", "sensor.po": "62", "sensor.aussen": "5", "sensor.abgas": "unknown"}.items():
+        hass.states.async_set(e, v)
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={
+        "waermeerzeuger": "holz", "boiler_sensor": "sensor.kessel", "flow_sensor": "sensor.vl", "outdoor_sensor": "sensor.aussen",
+        "puffer_oben_sensor": "sensor.po", "anlage_fuehler": ["sensor.abgas"], "anlage_rollen": {"sensor.abgas": "Abgas"}, "rooms": []})
+    entry.add_to_hass(hass)
+    with patch("custom_components.ares_smart_home.brain.AresBrain._holz_lernen", return_value=None):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    b = hass.data[DOMAIN][entry.entry_id]
+    b.data["holz"]["abbrand_an"] = True
+    b.data["holz"]["abgas_weg_seit"] = 0          # Fühler schon lange weg
+    b._holz_bewerten()
+    assert b.holz_status["abbrand"] is False      # Kessel steigt nicht → kein Abbrand
