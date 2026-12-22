@@ -91,3 +91,11 @@ def test_taupunkt_ist_kein_raumfuehler_und_feuchte_erkannt():
     assert klassifiziere("sensor.bad_taupunkt", "temperature", "°C", "Bad Taupunkt") is None
     assert klassifiziere("sensor.bad_luftfeuchtigkeit", "humidity", "%", "Bad Luftfeuchtigkeit") == "feuchte"
     assert klassifiziere("sensor.bad_temperatur", "temperature", "°C", "Bad Temperatur") == "temperatur"
+
+
+def test_relais_als_licht():
+    from custom_components.ares_smart_home.erkennung import klassifiziere
+    assert klassifiziere("switch.shelly1pm_abc", None, None, "Garten Shelly Shelly 1PM Gen4") == "licht"
+    assert klassifiziere("switch.keller", None, None, "Kellerlich eingang SONOFF one-channel wall switch") == "licht"
+    assert klassifiziere("switch.steckdose", None, None, "Wohnzimmer Steckdose Tuya Smart plug") is None
+    assert klassifiziere("switch.l1", None, None, "Heizungsventilator HOBEIAN 2 gang switch") is None

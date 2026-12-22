@@ -26,7 +26,10 @@ PUFFER = re.compile(r"puffer|buffer", re.I)
 WP = re.compile(r"w(ä|ae)rmepumpe|heat.?pump|\bwp\b|_wp_|luftw(ä|ae)rme", re.I)
 VORLAUF = re.compile(r"vorlauf|flow|supply", re.I)
 VENTIL = re.compile(r"ventil|valve|position|pi_heating_demand|heating_demand|stellgr", re.I)
-LICHT_SCHALTER = re.compile(r"licht|light|lamp|leuchte", re.I)
+LICHT_SCHALTER = re.compile(r"licht|lich\b|light|lamp|leuchte|beleuchtung|strahler|spot|lichterkette", re.I)
+# Relais/Wandschalter (Shelly 1/1PM/Plus/Pro, Sonoff Mini/Basic, Zigbee-Wandschalter …) schalten fast immer Licht
+RELAIS = re.compile(r"\b1pm\b|plus 1|pro ?[1-4]|\bmini\b|dimmer|wall switch|wandschalter|relay|relais|\bbasic\b|zbmini|gang switch|one-channel|unterputzschalter", re.I)
+KEIN_LICHT = re.compile(r"plug|steckdose|stecker|socket|outlet|ventilator|pumpe|heiz|boiler|\btv\b|\bpc\b|child lock|indicator|internet", re.I)
 NICHT_KESSEL = re.compile(r"r(ü|ue)cklauf|return|laddomat|abgas|flue|exhaust|_dt\b|delta|differenz|diff\b|spreizung", re.I)
 # Plattformen, deren Entitäten keine echten Geräte im Haus sind
 IGNORIEREN = {"browser_mod", "ares_smart_home"}
@@ -48,6 +51,8 @@ def klassifiziere(entity_id: str, device_class: str | None, unit: str | None, na
     if domain == "light":
         return "licht"
     if domain == "switch" and LICHT_SCHALTER.search(text):
+        return "licht"
+    if domain == "switch" and RELAIS.search(text) and not KEIN_LICHT.search(text):
         return "licht"
     if domain == "binary_sensor":
         if device_class in ("window",):
@@ -110,7 +115,10 @@ async def async_erkennen(hass: HomeAssistant) -> dict[str, Any]:
         if e and e.platform == "workday" and eid.startswith("binary_sensor."):
             funde["feiertag"].append(eid)
             continue
-        art = klassifiziere(eid, st.attributes.get("device_class"), st.attributes.get("unit_of_measurement"), st.name)
+        name = st.name
+        if eid.startswith("switch.") and e and e.device_id and (d := dev_reg.async_get(e.device_id)):
+            name = f"{name} {d.manufacturer or ''} {d.model or ''}"  # Gerätetyp hilft, Relais als Licht zu erkennen
+        art = klassifiziere(eid, st.attributes.get("device_class"), st.attributes.get("unit_of_measurement"), name)
         if art:
             funde[art].append(eid)
 

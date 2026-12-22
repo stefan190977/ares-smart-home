@@ -768,12 +768,16 @@ class AresPanel extends HTMLElement {
     const bereich = (e) => { const en = h.entities?.[e]; const a = en?.area_id || (en?.device_id && h.devices?.[en.device_id]?.area_id); return a ? (h.areas?.[a]?.name || a) : "Ohne Raum"; };
     const raus = (e) => { const en = h.entities?.[e]; return en && (["browser_mod", "ares_smart_home"].includes(en.platform) || en.hidden || en.entity_category); };
     const alle = Object.keys(h.states).filter((e) => (e.startsWith("light.") || e.startsWith("switch.")) && !raus(e));
-    const lichter = alle.filter((e) => e.startsWith("light.") || LICHT.test(e + " " + (h.states[e].attributes.friendly_name || "")));
+    const RELAIS = /\b1pm\b|plus 1|pro ?[1-4]|\bmini\b|dimmer|wall switch|wandschalter|relay|relais|\bbasic\b|zbmini|gang switch|one-channel|unterputzschalter/i;
+    const KEIN = /plug|steckdose|stecker|socket|outlet|ventilator|pumpe|heiz|boiler|\btv\b|\bpc\b|child lock|indicator|internet/i;
+    const geraet = (e) => { const d = h.devices?.[h.entities?.[e]?.device_id]; return d ? `${d.manufacturer || ""} ${d.model || ""}` : ""; };
+    const txt = (e) => e + " " + (h.states[e].attributes.friendly_name || "");
+    const lichter = alle.filter((e) => e.startsWith("light.") || LICHT.test(txt(e)) || (RELAIS.test(txt(e) + " " + geraet(e)) && !KEIN.test(txt(e) + " " + geraet(e))));
     const andere = alle.filter((e) => !lichter.includes(e));
-    return { lichter, andere, bereich };
+    return { lichter, andere, bereich, geraet };
   }
   _sLicht(box) {
-    const o = this.entwurf, h = this._h, { lichter, andere, bereich } = this._lichtKandidaten();
+    const o = this.entwurf, h = this._h, { lichter, andere, bereich, geraet } = this._lichtKandidaten();
     const bm = (e) => ["browser_mod"].includes(h.entities?.[e]?.platform) || !h.states[e];
     if (!this._lWahl) { this._lWahl = new Set((o.lights || []).filter((e) => !bm(e))); if (this._lWahl.size !== (o.lights || []).length) this._geaendert = true; }
     if (!this._pWahl) this._pWahl = new Set(o.persons || []);
@@ -796,7 +800,7 @@ class AresPanel extends HTMLElement {
           <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">${esc(g)}</span><button data-lgruppe="${esc(g)}" style="background:none;border:0;color:${G};font-size:12px;font-weight:600">${gruppen[g].every((e) => wahl.has(e)) ? "keine" : "alle"}</button></div>
           <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${gruppen[g].map((e) => `<label style="display:flex;align-items:center;gap:10px;background:${K3};border:1px solid ${wahl.has(e) ? "#5a4e3c" : LI};border-radius:10px;padding:8px 10px;cursor:pointer;min-height:44px">
             <input type="checkbox" data-l="${e}" ${wahl.has(e) ? "checked" : ""} style="width:22px;height:22px;accent-color:${G};flex:none">
-            <span style="flex:1;min-width:0"><span style="display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(this._n(e))}</span><span style="font-size:11px;color:${MU2}">${e.startsWith("switch.") ? "Schalter" : "Licht"}</span></span>
+            <span style="flex:1;min-width:0"><span style="display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(this._n(e))}</span><span style="font-size:11px;color:${MU2}">${e.startsWith("switch.") ? "Schalter" : "Licht"}${geraet(e).trim() ? " · " + esc(geraet(e).trim()) : ""}</span></span>
             <span style="font-size:12px;color:${an(e) ? "#f2c46a" : MU2}">${an(e) ? "an" : "aus"}</span></label>`).join("")}</div></div>`).join("")
           : `<div class="leer">Nichts gefunden.</div>`}</div>
       <label class="sw" style="font-size:13px;color:${HE}">Auch andere Schalter zeigen (${andere.length}) – z. B. Steckdosen, an denen eine Lampe hängt<input type="checkbox" data-landere ${this._lAndere ? "checked" : ""}></label>
