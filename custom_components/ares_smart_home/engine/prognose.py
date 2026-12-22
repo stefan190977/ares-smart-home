@@ -19,8 +19,8 @@ HEAT_AN = 45.0  # °C – ab hier gilt der Kessel als „läuft“
 UTC = dt.timezone.utc
 
 # Gewichte der Merkmale (nach dem Normieren)
-W_PV = (3.0, 2.0, 1.0, 1.0, 0.5, 2.0, 1.0, 1.0, 0.7, 0.7)
-W_LOAD = (1.5, 1.5, 1.0, 2.0, 0.7, 0.7, 1.0, 0.4)
+W_PV = (3.0, 2.0, 1.0, 2.0, 0.5, 2.0, 1.0, 1.0, 0.7, 0.7)
+W_LOAD = (1.5, 1.5, 0.3, 2.0, 5.0, 5.0, 0.5, 0.0)
 W_HEAT = (2.5, 1.0, 1.0, 1.0)
 
 
@@ -150,6 +150,46 @@ def lernen_und_pruefen(X, y, tage, gewichte, k=12, einheit="kwh_tag"):
     return Nachbarn(gewichte, k).fit(X, y), metrik
 
 
+W_PV_VERH = (1.0, 1.0, 0.3, 2.0, 1.0, 1.0, 1.0, 1.0)
+SW_MIN = 20.0  # W/m²: darunter kein nennenswerter Ertrag
+
+
+def pv_verh_merkmale(ts, wx, lat, lon, tz):
+    """Merkmale für „Ertrag je Einstrahlung“ – ohne die Einstrahlung selbst."""
+    lt = ts.astimezone(tz)
+    s, c = _saison(lt)
+    sw = wx["shortwave_radiation"] or 0
+    return [(wx["diffuse_radiation"] or 0) / sw if sw > 0 else 1.0, wx["cloud_cover"] or 0, wx["temperature_2m"] or 0,
+            sonnenhoehe(ts, lat, lon), math.sin(2 * math.pi * lt.hour / 24), math.cos(2 * math.pi * lt.hour / 24), s, c]
+
+
+class PvVerhaeltnis:
+    """PV = (gelernter Ertrag je kW/m² Einstrahlung) × vorhergesagte Einstrahlung."""
+
+    def __init__(self, gewichte, k, lat, lon, tz):
+        self.m = Nachbarn(gewichte, k)
+        self.lat, self.lon, self.tz = lat, lon, tz
+
+    def fit(self, ts_list, wx_list, y):
+        X, r = [], []
+        for ts, w, v in zip(ts_list, wx_list, y):
+            sw = w["shortwave_radiation"] or 0
+            if sw > SW_MIN:
+                X.append(pv_verh_merkmale(ts, w, self.lat, self.lon, self.tz))
+                r.append(max(0.0, v) / (sw / 1000.0))
+        self.m.fit(X, r)
+        return self
+
+    def predict_ts(self, ts_list, wx_list):
+        idx = [i for i, w in enumerate(wx_list) if (w["shortwave_radiation"] or 0) > SW_MIN]
+        out = [0.0] * len(ts_list)
+        if idx:
+            p = self.m.predict([pv_verh_merkmale(ts_list[i], wx_list[i], self.lat, self.lon, self.tz) for i in idx])
+            for j, i in enumerate(idx):
+                out[i] = float(p[j]) * (wx_list[i]["shortwave_radiation"] or 0) / 1000.0
+        return out
+
+
 def heizstunden_je_tag(kessel: dict, tz) -> dict:
     """{datum: Stunden mit Kessel ≥ 45 °C} – nur Tage mit mindestens 20 Stundenwerten."""
     tage: dict = {}
@@ -190,7 +230,7 @@ def wochenbilanz(netz_w: dict, pv_kwh: dict, kessel: dict, heute: dt.date, tz) -
             "veraenderung_kessel_prozent": pct(diese["kessel_stunden"], vor["kessel_stunden"])}
 
 
-K_STANDARD = {"pv": 12, "load": 12, "heat": 8}
+K_STANDARD = {"pv": 12, "load": 40, "heat": 12, "pv_verh": 15}
 
 
 class Modelle:
@@ -206,15 +246,22 @@ class Modelle:
 
     def trainieren(self, pv_kwh: dict, netz_w: dict, kessel: dict, wx: dict) -> dict:
         metrik = {}
-        X, y, g = [], [], []
+        X, y, g, T = [], [], [], []
         for ts, kwh in pv_kwh.items():
             if ts in wx:
                 X.append(pv_merkmale(ts, wx[ts], self.lat, self.lon, self.tz))
                 y.append(max(kwh, 0.0))
                 g.append(ts.astimezone(self.tz).date())
+                T.append(ts)
         if len(y) > 24 * 20:
             self.pv, m = lernen_und_pruefen(X, y, g, self.gw["pv"], k=self.k["pv"])
             m["trainingsstunden"] = len(y)
+            m["verfahren"] = "aehnliche_stunden"
+            m2 = self._pv_verh_pruefen(T, y, g, wx)
+            if m2 and m.get("fehler_kwh_tag") is not None and m2["fehler_kwh_tag"] < m["fehler_kwh_tag"]:
+                self.pv = PvVerhaeltnis(self.gw.get("pv_verh", W_PV_VERH), self.k.get("pv_verh", 15),
+                                        self.lat, self.lon, self.tz).fit(T, [wx[t] for t in T], y)
+                m = {**m2, "trainingsstunden": len(y), "verfahren": "ertrag_je_einstrahlung"}
             metrik["pv"] = m
         X, y, g = [], [], []
         for ts, w in netz_w.items():
@@ -245,6 +292,24 @@ class Modelle:
         self.metrik = metrik
         return metrik
 
+    def _pv_verh_pruefen(self, T, y, g, wx) -> dict | None:
+        tl = sorted(set(g))
+        if len(tl) < 10:
+            return None
+        schnitt = tl[int(len(tl) * 0.8)]
+        tr = [i for i, d in enumerate(g) if d < schnitt]
+        te = [i for i, d in enumerate(g) if d >= schnitt]
+        m = PvVerhaeltnis(self.gw.get("pv_verh", W_PV_VERH), self.k.get("pv_verh", 15), self.lat, self.lon, self.tz)
+        m.fit([T[i] for i in tr], [wx[T[i]] for i in tr], [y[i] for i in tr])
+        p = m.predict_ts([T[i] for i in te], [wx[T[i]] for i in te])
+        wahr, prog = {}, {}
+        for j, i in enumerate(te):
+            wahr[g[i]] = wahr.get(g[i], 0.0) + y[i]
+            prog[g[i]] = prog.get(g[i], 0.0) + p[j]
+        f = sum(abs(prog[d] - wahr[d]) for d in wahr) / len(wahr)
+        mittel = (sum(wahr.values()) / len(wahr)) or 1.0
+        return {"testtage": len(wahr), "fehler_kwh_tag": round(f, 2), "fehler_prozent": round(f / mittel * 100, 1)}
+
     def vorhersagen(self, fc: dict, jetzt: dt.datetime) -> dict:
         """Prognosen für heute und morgen aus der Wettervorhersage."""
         out = {}
@@ -259,7 +324,10 @@ class Modelle:
                 hs = sorted(ts for ts in fc if ts.astimezone(self.tz).date() == tag)
                 if not hs:
                     continue
-                pred = [float(p) for p in model.predict([feat(ts, fc[ts]) for ts in hs])]
+                if isinstance(model, PvVerhaeltnis):
+                    pred = model.predict_ts(hs, [fc[ts] for ts in hs])
+                else:
+                    pred = [float(p) for p in model.predict([feat(ts, fc[ts]) for ts in hs])]
                 if key == "pv":
                     pred = [p if sonnenhoehe(ts, self.lat, self.lon) > -2 else 0.0 for ts, p in zip(hs, pred)]
                 stunden = {ts.astimezone(self.tz).strftime("%H:%M"): round(p, 2) for ts, p in zip(hs, pred)}

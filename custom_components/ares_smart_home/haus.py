@@ -364,6 +364,7 @@ class AresHaus:
             return {"fehler": "noch kein Training gelaufen"}
         m = PR.Modelle(self.hass.config.latitude, self.hass.config.longitude, str(dt_util.get_default_time_zone()),
                        k=k, gewichte={x: tuple(v) for x, v in (gewichte or {}).items()})
+
         return await self.hass.async_add_executor_job(m.trainieren, *self._lern_daten)
 
     def _annehmen(self, neu: PR.Modelle, metrik: dict) -> None:
