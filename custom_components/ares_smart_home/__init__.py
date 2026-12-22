@@ -119,6 +119,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     return await b.haus.async_probieren(call.data.get("k"), call.data.get("gewichte"))
             return {}
 
+        async def _komfort_setzen(call: ServiceCall) -> None:
+            for b in hass.data.get(DOMAIN, {}).values():
+                await b.async_komfort_setzen(call.data["raum"], call.data["frei"], call.data["von"], call.data["bis"],
+                                             call.data["zuschlag"])
+
+        hass.services.async_register(DOMAIN, "komfort_setzen", _komfort_setzen, schema=vol.Schema({
+            vol.Required("raum"): cv.string, vol.Required("frei"): cv.boolean, vol.Required("von"): vol.All(int, vol.Range(0, 23)),
+            vol.Required("bis"): vol.All(int, vol.Range(1, 24)), vol.Required("zuschlag"): vol.Coerce(float)}))
+
         from homeassistant.core import SupportsResponse
         hass.services.async_register(DOMAIN, "prognose_probieren", _prognose_probieren,
                                      schema=vol.Schema({vol.Optional("k"): dict, vol.Optional("gewichte"): dict}),

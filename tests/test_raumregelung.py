@@ -237,3 +237,19 @@ async def test_luftfeuchte_im_regler(hass):
                                    blocking=True)
     await hass.async_block_till_done()
     assert hass.states.get("climate.ares_wohnzimmer").attributes["current_humidity"] == 63.5
+
+
+async def test_komfort_zuschlag_auf_heiztabelle(hass):
+    entry, calls = await _setup(hass)
+    await hass.services.async_call(DOMAIN, "heizplan_setzen", {"entity_id": "climate.ares_wohnzimmer", "plan": PLAN},
+                                   blocking=True)
+    b = hass.data[DOMAIN][entry.entry_id]
+    from homeassistant.util import dt as dt_util
+    frei = b._frei(dt_util.now())
+    await hass.services.async_call(DOMAIN, "komfort_setzen", {"raum": "wohnzimmer", "frei": frei, "von": 0, "bis": 24,
+                                                              "zuschlag": -1}, blocking=True)
+    await hass.services.async_call("climate", "set_preset_mode", {"entity_id": "climate.ares_wohnzimmer", "preset_mode": "none"},
+                                   blocking=True)
+    await hass.async_block_till_done()
+    st = hass.states.get("climate.ares_wohnzimmer")
+    assert st.attributes["temperature"] == 20 and "Komfort -1,0" in st.attributes["plan"]

@@ -127,3 +127,33 @@ prognose_probieren:
     gewichte:
       selector:
         object:
+komfort_setzen:
+  fields:
+    raum:
+      required: true
+      example: wohnzimmer
+      selector:
+        text:
+    frei:
+      required: true
+      selector:
+        boolean:
+    von:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 23
+    bis:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 24
+    zuschlag:
+      required: true
+      selector:
+        number:
+          min: -3
+          max: 3
+          step: 0.5

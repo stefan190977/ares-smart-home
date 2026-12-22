@@ -482,6 +482,32 @@
           "description": "Merkmal-Gewichte je Modell"
         }
       }
+    },
+    "komfort_setzen": {
+      "name": "Komfort-Zuschlag setzen",
+      "description": "Zuschlag auf die Heiztabelle für ein Zeitfenster (z. B. übernommen).",
+      "fields": {
+        "raum": {
+          "name": "Raum",
+          "description": "Raum-ID"
+        },
+        "frei": {
+          "name": "Freie Tage",
+          "description": "Wochenende/Feiertag statt Werktag"
+        },
+        "von": {
+          "name": "Von (Uhr)",
+          "description": ""
+        },
+        "bis": {
+          "name": "Bis (Uhr)",
+          "description": ""
+        },
+        "zuschlag": {
+          "name": "Zuschlag",
+          "description": "°C"
+        }
+      }
     }
   },
   "selector": {

@@ -841,6 +841,8 @@ class AresBrain:
         if new.context.id in self._eigene:
             return  # unsere eigene Anpassung
         if not self._von_hand(new.context) or neu_t <= 5.5:
+            if r.get(CONF_REGELT):
+                return  # regelt ARES selbst: der Zuschlag kommt im ARES-Regler auf die Heiztabelle
             # Plan/Automatik hat gesetzt (5 °C = aus/Fenster – das ist kein Komfortwunsch): gelernten Zuschlag draufrechnen
             self._basis_soll[rid] = neu_t
             off = slot.get("offset", 0.0)
@@ -1145,6 +1147,23 @@ class AresBrain:
             "abkuehlung_gelernt": gelernt, "stunden": None if std is None else round(std, 2),
             "nachlegen_in_min": None if std is None else int(round(std * 60)), "nachlegen_um": um,
         }
+
+    def komfort_jetzt(self, rid: str, jetzt=None) -> float:
+        """Gelernter Komfort-Zuschlag für diesen Raum jetzt (°C)."""
+        jetzt = jetzt or dt_util.now()
+        key = komfort.slot_key(self._frei(jetzt), jetzt.hour, int(self.p(OPT_KOMFORT_BLOCK)))
+        return float(((self.data.get("komfort") or {}).get(rid, {}).get(key) or {}).get("offset") or 0.0)
+
+    async def async_komfort_setzen(self, rid: str, frei: bool, von: int, bis: int, offset: float) -> None:
+        """Zuschlag für ein Zeitfenster setzen (z. B. aus einem älteren System übernommen)."""
+        block = int(self.p(OPT_KOMFORT_BLOCK))
+        for h in range(von, bis, block):
+            key = komfort.slot_key(frei, h, block)
+            slot = self.data["komfort"].setdefault(rid, {}).setdefault(key, {"offset": 0.0, "log": {}})
+            slot["offset"] = round(float(offset) * 2) / 2
+            slot["seit"] = dt_util.now().strftime("%d.%m.%Y %H:%M")
+        await self._save()
+        self._dirty()
 
     async def async_holz_grenzen(self, an: bool, k_grenze=None, v_grenze=None, k_voll=None,
                                  als_gelernt: bool = False, brenndauer_h=None) -> None:

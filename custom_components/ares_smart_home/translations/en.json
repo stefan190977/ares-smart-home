@@ -479,6 +479,32 @@
           "description": "Feature weights per model"
         }
       }
+    },
+    "komfort_setzen": {
+      "name": "Set comfort offset",
+      "description": "Offset on the schedule for a time window.",
+      "fields": {
+        "raum": {
+          "name": "Room",
+          "description": "Room id"
+        },
+        "frei": {
+          "name": "Days off",
+          "description": "Weekend/holiday instead of workday"
+        },
+        "von": {
+          "name": "From (hour)",
+          "description": ""
+        },
+        "bis": {
+          "name": "Until (hour)",
+          "description": ""
+        },
+        "zuschlag": {
+          "name": "Offset",
+          "description": "°C"
+        }
+      }
     }
   },
   "selector": {

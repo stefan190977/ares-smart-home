@@ -360,6 +360,13 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         t = info["t"]
         grund = (f"{info['programm']}: Heizzeit bis {info['bis']}" if info["heizzeit"]
                  else f"{info['programm']}: übrige Zeit" + (f", nächste Heizzeit {info['bis']}" if info["bis"] else ""))
+        try:
+            off = self.brain.komfort_jetzt(self.rid, jetzt)
+        except Exception:  # noqa: BLE001
+            off = 0.0
+        if off:
+            t = max(5.0, min(30.0, t + off))
+            grund += f" · Komfort {off:+.1f} °C".replace(".", ",")
         # früher starten: so früh, dass es zu Beginn der Heizzeit warm ist
         if not info["heizzeit"] and self.brain.p(OPT_FRUEHER):
             nxt = HP.naechste_heizzeit(self.plan, jetzt, self._werktag, bool(self.brain.data.get("ferien")),
