@@ -445,6 +445,14 @@
         "kessel_voll": {
           "name": "Boiler full",
           "description": "Boiler counts as full from here"
+        },
+        "als_gelernt": {
+          "name": "Take over as learned",
+          "description": "Store as learned knowledge instead of manual"
+        },
+        "brenndauer_h": {
+          "name": "Burn time",
+          "description": "How long one load of wood lasts"
         }
       }
     }

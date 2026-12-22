@@ -445,6 +445,14 @@
         "kessel_voll": {
           "name": "Kessel voll",
           "description": "Ab hier gilt der Kessel als voll"
+        },
+        "als_gelernt": {
+          "name": "Als gelernt übernehmen",
+          "description": "Werte als ARES-Wissen übernehmen statt als Handeinstellung"
+        },
+        "brenndauer_h": {
+          "name": "Brenndauer",
+          "description": "Wie lange eine Ladung Holz reicht"
         }
       }
     }

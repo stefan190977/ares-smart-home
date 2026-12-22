@@ -67,7 +67,7 @@ async def test_brain_rechnet_puffer_und_nachlegen(hass):
     h = b.holz_status
     assert h["puffer_mittel"] == 50.7 and h["puffer_ladung"] == 31 and h["puffer_kwh"] == 12.4
     assert h["abbrand"] is False and h["status"] == "ok"
-    assert h["nachlegen_in_min"] == 252          # (60 − 55,8) K / 1 K/h
+    assert h["nachlegen_in_min"] == 372          # (62 − 55,8) K / 1 K/h (Puffer oben)
     assert h["text"].startswith("Nachlegen um ca.")
     # Abgas hoch → Abbrand
     hass.states.async_set("sensor.abgas", "140")
@@ -79,4 +79,10 @@ async def test_brain_rechnet_puffer_und_nachlegen(hass):
     b.data["holz"]["abbrand_an"] = False
     await hass.services.async_call(DOMAIN, "holz_grenzen", {"manuell": True, "kessel": 50, "vorlauf": 45}, blocking=True)
     assert b.holz_status["v_grenze"] == 45 and b.holz_status["grenzen_manuell"] is True
-    assert b.holz_status["nachlegen_in_min"] == 300
+    assert b.holz_status["nachlegen_in_min"] == 1020   # (62 − 45) K / 1 K/h
+    # Wissen aus einem älteren System übernehmen
+    await hass.services.async_call(DOMAIN, "holz_grenzen", {"manuell": False, "kessel": 53.2, "vorlauf": 55.8,
+                                                             "als_gelernt": True, "brenndauer_h": 12.2}, blocking=True)
+    await hass.services.async_call(DOMAIN, "holz_grenzen", {"manuell": False}, blocking=True)
+    assert b.holz_status["k_grenze"] == 53.2 and b.holz_status["v_grenze"] == 55.8
+    assert b.holz_status["brenndauer_h"] == 12.2 and b.holz_status["grenzen_manuell"] is False

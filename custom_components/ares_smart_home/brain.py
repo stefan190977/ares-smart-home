@@ -1119,7 +1119,8 @@ class AresBrain:
             hd["entl_ts"] = now
         gelernt = PF.entladung_fuer(hd.get("entladung", {}), aussen)
         rate = rate_jetzt if rate_jetzt and rate_jetzt > 0.05 else gelernt
-        basis = vorlauf if vorlauf is not None else po
+        # Puffer oben zeigt die verfügbare Wärme; der Vorlauf kühlt aus, sobald alle Ventile zu sind
+        basis = po if po is not None else vorlauf
         std = None if brennt else PF.zeit_bis(basis, w.get("v_grenze"), rate)
         um = None
         if std is not None:
@@ -1137,9 +1138,21 @@ class AresBrain:
             "nachlegen_in_min": None if std is None else int(round(std * 60)), "nachlegen_um": um,
         }
 
-    async def async_holz_grenzen(self, an: bool, k_grenze=None, v_grenze=None, k_voll=None) -> None:
-        """Nachlege-Grenzen von Hand (z. B. vom Tablet) – oder zurück auf das Gelernte."""
+    async def async_holz_grenzen(self, an: bool, k_grenze=None, v_grenze=None, k_voll=None,
+                                 als_gelernt: bool = False, brenndauer_h=None) -> None:
+        """Nachlege-Grenzen von Hand (z. B. vom Tablet) – oder als gelerntes Wissen übernehmen
+        (z. B. aus einem älteren System)."""
         hd = self.data["holz"]
+        if als_gelernt:
+            alt = dict(hd.get("aktiv") or {})
+            alt.update({x: float(y) for x, y in (("k_grenze", k_grenze), ("v_grenze", v_grenze)) if y is not None})
+            if brenndauer_h is not None:
+                alt["brenndauer_median_h"] = float(brenndauer_h)
+            hd["aktiv"] = alt
+            await self._save()
+            self._holz_bewerten()
+            async_dispatcher_send(self.hass, f"{SIGNAL_UPDATE}_{self.entry.entry_id}")
+            return
         hd["manuell"] = {"an": bool(an), "k_grenze": k_grenze, "v_grenze": v_grenze, "k_voll": k_voll}
         await self._save()
         self._holz_bewerten()
