@@ -425,6 +425,28 @@
           "description": "On or off"
         }
       }
+    },
+    "holz_grenzen": {
+      "name": "Wood: refill limits",
+      "description": "Set limits by hand or go back to what ARES learned.",
+      "fields": {
+        "manuell": {
+          "name": "Manual",
+          "description": "Off = ARES uses the learned limits"
+        },
+        "kessel": {
+          "name": "Boiler",
+          "description": "Add wood at this boiler temperature"
+        },
+        "vorlauf": {
+          "name": "Flow",
+          "description": "Add wood at this flow temperature"
+        },
+        "kessel_voll": {
+          "name": "Boiler full",
+          "description": "Boiler counts as full from here"
+        }
+      }
     }
   },
   "selector": {

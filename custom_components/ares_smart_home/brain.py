@@ -18,7 +18,7 @@ from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS,
     CONF_REGELT, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY,
     DEFAULTS, DOMAIN, EVENT_BERICHT, EVENT_FENSTER, EVENT_LEARNED, EVENT_PROPOSAL, EVENT_URLAUB,
-    CONF_ERZEUGER_LAEUFT, CONF_PUFFER_UNTEN, EVENT_SCHUTZ, EVENT_TAKTEN, OPT_ERZEUGER, OPT_LEISTUNG_AN, OPT_MAX_AKTIONEN,
+    CONF_ERZEUGER_LAEUFT, CONF_PUFFER_MITTE, CONF_PUFFER_OBEN, CONF_PUFFER_UNTEN, EVENT_SCHUTZ, EVENT_TAKTEN, OPT_ERZEUGER, OPT_LEISTUNG_AN, OPT_MAX_AKTIONEN,
     OPT_PUFFER_MIN, OPT_SPRACHE, OPT_T_MAX, OPT_T_MIN, OPT_TAKT_STARTS,
     OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG, OPT_BERICHT_AN, OPT_BERICHT_ZEIT, OPT_FENSTER_ABFALL, OPT_FENSTER_AN,
     OPT_SIMULIEREN, OPT_URLAUB_STD, OPT_VORHEIZ_ZIEL, OPT_VORHEIZEN_AN,
@@ -26,7 +26,7 @@ from .const import (
     OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_NUR_JEMAND, OPT_PLAYER, OPT_ROOM_LEARN, OPT_RUHE_BIS, OPT_RUHE_VON,
     OPT_TTS, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL, SIGNAL_UPDATE, STORE_VERSION,
 )
-from .engine import extras, heizung, holz, komfort, licht, waerme
+from .engine import extras, heizung, holz, komfort, licht, puffer as PF, waerme
 from .engine.vorschlaege import Vorschlaege, Vorschlag
 
 _LOGGER = logging.getLogger(__name__)
@@ -1025,7 +1025,8 @@ class AresBrain:
     # ------------------------------------------------------------------ Holz
     async def _holz_lernen(self, *_: Any) -> None:
         o = self.opt
-        ids = [x for x in (o.get(CONF_BOILER), o.get(CONF_FLOW), o.get(CONF_OUTDOOR)) if x]
+        abg = self._rolle("Abgas")
+        ids = [x for x in (o.get(CONF_BOILER), o.get(CONF_FLOW), o.get(CONF_OUTDOOR), o.get(CONF_PUFFER_OBEN), abg) if x]
         try:
             from homeassistant.components.recorder import get_instance
             from homeassistant.components.recorder.statistics import statistics_during_period
@@ -1053,6 +1054,12 @@ class AresBrain:
             return
         ev, bu = holz.ereignisse(k, v, a, 300)
         hd = self.data["holz"]
+        # Puffer: wie schnell kühlt er ohne Abbrand ab – je Außentemperatur
+        hist = PF.entladung_aus_verlauf(serie(o.get(CONF_PUFFER_OBEN)), serie(abg), a)
+        tab = hd.setdefault("entladung", {})
+        for b_, w_ in hist.items():
+            if b_ not in tab or tab[b_].get("n", 0) < w_["n"]:
+                tab[b_] = w_
         hd["events"], hd["burns"] = holz.zusammenfuehren(hd.get("events", []), hd.get("burns", []), ev, bu)
         neu = holz.wissen_aus(hd["events"], hd["burns"], dt_util.utcnow().timestamp())
         hd["gelernt"] = neu
@@ -1073,6 +1080,71 @@ class AresBrain:
         await self._save()
         self._holz_bewerten()
 
+    def _rolle(self, rolle: str) -> str | None:
+        """Entität mit dieser Rolle aus „Womit heizt du?“ (z. B. Abgas)."""
+        return next((e for e, r in (self.opt.get("anlage_rollen") or {}).items() if r == rolle), None)
+
+    def _alle_ventile_zu(self) -> bool:
+        st_ = [self.hass.states.get(e) for e in self.hass.data.get(DOMAIN + "_regler", {}).values()]
+        return all(s is None or not s.attributes.get("ventil") for s in st_)
+
+    def _puffer_bewerten(self, now: float, aussen: float | None, vorlauf: float | None, w: dict, hd: dict) -> dict:
+        """Puffer-Ladung, Abbrand (Abgas) und „nachlegen um“."""
+        o = self.opt
+        po, pm, pu = self._f(o.get(CONF_PUFFER_OBEN)), self._f(o.get(CONF_PUFFER_MITTE)), self._f(o.get(CONF_PUFFER_UNTEN))
+        abgas = self._f(self._rolle("Abgas"))
+        if po is None and abgas is None:
+            return {}
+        ta = self.trends.setdefault("_abgas", heizung.Trend())
+        to = self.trends.setdefault("_puffer_oben", heizung.Trend())
+        ta.add(now, abgas)
+        to.add(now, po)
+        at, ot = ta.k_pro_h(now), to.k_pro_h(now)
+        war = bool(hd.get("abbrand_an"))
+        brennt = PF.abbrand(abgas, at, war)
+        if brennt and not war:
+            hd["abbrand_seit"] = now
+            self._log("holz", "Abbrand läuft" if not self.en else "Burning", f"Abgas {abgas or 0:.0f} °C")
+        elif war and not brennt and hd.get("abbrand_seit"):
+            hd["letzter_abbrand_h"] = round((now - hd["abbrand_seit"]) / 3600, 1)
+            self._log("holz", "Abbrand vorbei" if not self.en else "Burn finished", f"{hd['letzter_abbrand_h']} h")
+            hd.pop("abbrand_seit", None)
+        hd["abbrand_an"] = brennt
+        mitte = PF.mittel([po, pm, pu])
+        t_leer = float(self.p(OPT_PUFFER_MIN))
+        t_voll = float(o.get("puffer_voll") or 75.0)
+        rate_jetzt = -ot if ot is not None and ot < 0 else None
+        if not brennt and rate_jetzt and now - hd.get("entl_ts", 0) > 900:
+            PF.entladung_lernen(hd.setdefault("entladung", {}), aussen, rate_jetzt)
+            hd["entl_ts"] = now
+        gelernt = PF.entladung_fuer(hd.get("entladung", {}), aussen)
+        rate = rate_jetzt if rate_jetzt and rate_jetzt > 0.05 else gelernt
+        basis = vorlauf if vorlauf is not None else po
+        std = None if brennt else PF.zeit_bis(basis, w.get("v_grenze"), rate)
+        um = None
+        if std is not None:
+            t = dt_util.now() + timedelta(hours=std)
+            um = t.strftime("%H:%M") if t.date() == dt_util.now().date() else ("morgen " if not self.en else "tomorrow ") + t.strftime("%H:%M")
+        seit = hd.get("abbrand_seit")
+        return {
+            "puffer_oben": po, "puffer_mitte": pm, "puffer_unten": pu, "puffer_mittel": mitte,
+            "puffer_ladung": PF.ladung(mitte, t_leer, t_voll), "puffer_kwh": PF.energie_kwh(o.get("puffer_liter"), mitte, t_leer),
+            "abgas": abgas, "abgas_trend": at, "abbrand": brennt,
+            "abbrand_seit": dt_util.as_local(dt_util.utc_from_timestamp(seit)).strftime("%H:%M") if seit else None,
+            "letzter_abbrand_h": hd.get("letzter_abbrand_h"),
+            "puffer_trend": ot, "abkuehlung_k_h": None if rate is None else round(rate, 2),
+            "abkuehlung_gelernt": gelernt, "stunden": None if std is None else round(std, 2),
+            "nachlegen_in_min": None if std is None else int(round(std * 60)), "nachlegen_um": um,
+        }
+
+    async def async_holz_grenzen(self, an: bool, k_grenze=None, v_grenze=None, k_voll=None) -> None:
+        """Nachlege-Grenzen von Hand (z. B. vom Tablet) – oder zurück auf das Gelernte."""
+        hd = self.data["holz"]
+        hd["manuell"] = {"an": bool(an), "k_grenze": k_grenze, "v_grenze": v_grenze, "k_voll": k_voll}
+        await self._save()
+        self._holz_bewerten()
+        async_dispatcher_send(self.hass, f"{SIGNAL_UPDATE}_{self.entry.entry_id}")
+
     def _holz_bewerten(self) -> None:
         o = self.opt
         now = dt_util.utcnow().timestamp()
@@ -1092,7 +1164,21 @@ class AresBrain:
         else:
             w = dict(hd.get("aktiv") or {"k_grenze": holz.DEF_K_GRENZE, "v_grenze": holz.DEF_V_GRENZE})
         w["k_voll"] = float(self.p(OPT_HOLZ_VOLL))
+        man = hd.get("manuell")
+        if man and man.get("an") and not puffer:
+            w.update({x: float(man[x]) for x in ("k_grenze", "v_grenze", "k_voll") if man.get(x) is not None})
         status, rest, text = holz.bewerten(k, None if puffer else v, kt, None if puffer else vt, w)
+        pz = self._puffer_bewerten(now, a, v, w, hd)
+        if pz.get("stunden") is not None or pz.get("abbrand"):
+            # mit Pufferspeicher zählt, wie lange die Wärme im Puffer noch reicht – nicht der kalte Kessel
+            if pz.get("abbrand"):
+                status, rest, text = ("voll" if (pz.get("ladung") or 0) >= 95 else "heizt"), None, "Abbrand läuft"
+            elif pz["stunden"] <= 0:
+                status, rest, text = "nachlegen", 0.0, "Jetzt nachlegen"
+            elif pz["stunden"] <= 0.5:
+                status, rest, text = "bald", pz["stunden"], f"Bald nachlegen – ca. {pz['nachlegen_um']}"
+            else:
+                status, rest, text = "ok", pz["stunden"], f"Nachlegen um ca. {pz['nachlegen_um']}"
         if status in ("nachlegen", "bald") and self.holz_status.get("status") not in (None, status):
             if puffer:
                 titel = ("Buffer empty" if status == "nachlegen" else "Buffer empty soon") if self.en \
@@ -1119,6 +1205,11 @@ class AresBrain:
                 {"zeit": dt_util.as_local(dt_util.utc_from_timestamp(e["ts"])).strftime("%d.%m. %H:%M"),
                  "kessel": e["kessel"], "vorlauf": e["vorlauf"]} for e in hd.get("events", [])[-5:]][::-1],
             "gelernt_neu": hd.get("gelernt"), "letztes_lernen": hd.get("letztes_lernen"),
+            "gelernt_aus": (hd.get("gelernt") or {}).get("n_gelernt_k"),
+            "kessel_max_typisch": (hd.get("gelernt") or {}).get("kessel_max_typisch"),
+            "grenzen_manuell": bool(man and man.get("an")),
+            "ventile_zu": "ja" if self._alle_ventile_zu() else "nein",
+            **{x: y for x, y in pz.items() if x != "stunden"},
         }
 
     # ------------------------------------------------------------------ Wärmepumpe / Kessel: Laufzeit & Takten

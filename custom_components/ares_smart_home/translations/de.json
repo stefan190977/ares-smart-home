@@ -428,6 +428,28 @@
           "description": "An oder aus"
         }
       }
+    },
+    "holz_grenzen": {
+      "name": "Holz: Nachlege-Grenzen",
+      "description": "Grenzen von Hand setzen oder zurück auf das von ARES Gelernte.",
+      "fields": {
+        "manuell": {
+          "name": "Von Hand",
+          "description": "Aus = ARES nimmt die gelernten Grenzen"
+        },
+        "kessel": {
+          "name": "Kessel",
+          "description": "Nachlegen ab dieser Kesseltemperatur"
+        },
+        "vorlauf": {
+          "name": "Vorlauf",
+          "description": "Nachlegen ab dieser Vorlauftemperatur"
+        },
+        "kessel_voll": {
+          "name": "Kessel voll",
+          "description": "Ab hier gilt der Kessel als voll"
+        }
+      }
     }
   },
   "selector": {

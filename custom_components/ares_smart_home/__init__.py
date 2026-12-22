@@ -90,6 +90,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             for b in hass.data.get(DOMAIN, {}).values():
                 await b.async_regel_entfernen(call.data["art"], call.data["schluessel"])
 
+        async def _holz_grenzen(call: ServiceCall) -> None:
+            for b in hass.data.get(DOMAIN, {}).values():
+                await b.async_holz_grenzen(call.data["manuell"], call.data.get("kessel"), call.data.get("vorlauf"),
+                                           call.data.get("kessel_voll"))
+
+        hass.services.async_register(DOMAIN, "holz_grenzen", _holz_grenzen, schema=vol.Schema({
+            vol.Required("manuell"): cv.boolean, vol.Optional("kessel"): vol.Coerce(float),
+            vol.Optional("vorlauf"): vol.Coerce(float), vol.Optional("kessel_voll"): vol.Coerce(float)}))
         hass.services.async_register(DOMAIN, "freigabe", _freigabe, schema=SCHEMA_FREIGABE)
         hass.services.async_register(DOMAIN, "regel_entfernen", _regel_entfernen, schema=SCHEMA_REGEL)
     return True

@@ -75,3 +75,30 @@ testmodus:
       required: true
       selector:
         boolean:
+holz_grenzen:
+  fields:
+    manuell:
+      required: true
+      selector:
+        boolean:
+    kessel:
+      selector:
+        number:
+          min: 30
+          max: 80
+          step: 0.5
+          unit_of_measurement: "°C"
+    vorlauf:
+      selector:
+        number:
+          min: 30
+          max: 80
+          step: 0.5
+          unit_of_measurement: "°C"
+    kessel_voll:
+      selector:
+        number:
+          min: 50
+          max: 95
+          step: 0.5
+          unit_of_measurement: "°C"
