@@ -190,12 +190,17 @@ def wochenbilanz(netz_w: dict, pv_kwh: dict, kessel: dict, heute: dt.date, tz) -
             "veraenderung_kessel_prozent": pct(diese["kessel_stunden"], vor["kessel_stunden"])}
 
 
+K_STANDARD = {"pv": 12, "load": 12, "heat": 8}
+
+
 class Modelle:
     """Training und Vorhersage – alles in einem Objekt, damit es im Hintergrund laufen kann."""
 
-    def __init__(self, lat: float, lon: float, tz_name: str):
+    def __init__(self, lat: float, lon: float, tz_name: str, k: dict | None = None, gewichte: dict | None = None):
         self.lat, self.lon = lat, lon
         self.tz = ZoneInfo(tz_name)
+        self.k = {**K_STANDARD, **(k or {})}
+        self.gw = {"pv": W_PV, "load": W_LOAD, "heat": W_HEAT, **(gewichte or {})}
         self.pv = self.last = self.heiz = None
         self.metrik: dict = {}
 
@@ -208,7 +213,7 @@ class Modelle:
                 y.append(max(kwh, 0.0))
                 g.append(ts.astimezone(self.tz).date())
         if len(y) > 24 * 20:
-            self.pv, m = lernen_und_pruefen(X, y, g, W_PV)
+            self.pv, m = lernen_und_pruefen(X, y, g, self.gw["pv"], k=self.k["pv"])
             m["trainingsstunden"] = len(y)
             metrik["pv"] = m
         X, y, g = [], [], []
@@ -220,7 +225,7 @@ class Modelle:
                     y.append(kwh)
                     g.append(ts.astimezone(self.tz).date())
         if len(y) > 24 * 20:
-            self.last, m = lernen_und_pruefen(X, y, g, W_LOAD)
+            self.last, m = lernen_und_pruefen(X, y, g, self.gw["load"], k=self.k["load"])
             m["trainingsstunden"] = len(y)
             metrik["load"] = m
         nach_tag: dict = {}
@@ -234,7 +239,7 @@ class Modelle:
                 yh.append(float(h))
                 gh.append(d)
         if len(yh) > 60:
-            self.heiz, m = lernen_und_pruefen(Xh, yh, gh, W_HEAT, k=8, einheit="stunden_tag")
+            self.heiz, m = lernen_und_pruefen(Xh, yh, gh, self.gw["heat"], k=self.k["heat"], einheit="stunden_tag")
             m["trainingstage"] = len(yh)
             metrik["heat"] = m
         self.metrik = metrik

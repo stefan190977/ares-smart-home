@@ -465,6 +465,20 @@
           "description": "e.g. {\"reg_vorlauf_voll\": 55}"
         }
       }
+    },
+    "prognose_probieren": {
+      "name": "Forecast: test variants",
+      "description": "Tests other settings on the real data and reports the errors – changes nothing.",
+      "fields": {
+        "k": {
+          "name": "Nachbarn",
+          "description": "z. B. {\"load\": 30}"
+        },
+        "gewichte": {
+          "name": "Weights",
+          "description": "Feature weights per model"
+        }
+      }
     }
   },
   "selector": {

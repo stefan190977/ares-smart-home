@@ -119,3 +119,11 @@ einstellung:
       example: '{"reg_vorlauf_voll": 55, "reg_boost_minuten": 10}'
       selector:
         object:
+prognose_probieren:
+  fields:
+    k:
+      selector:
+        object:
+    gewichte:
+      selector:
+        object:

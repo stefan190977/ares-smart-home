@@ -113,6 +113,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     continue
                 hass.config_entries.async_update_entry(b.entry, options={**b.entry.options, **werte})
 
+        async def _prognose_probieren(call: ServiceCall):
+            for b in hass.data.get(DOMAIN, {}).values():
+                if getattr(b, "haus", None):
+                    return await b.haus.async_probieren(call.data.get("k"), call.data.get("gewichte"))
+            return {}
+
+        from homeassistant.core import SupportsResponse
+        hass.services.async_register(DOMAIN, "prognose_probieren", _prognose_probieren,
+                                     schema=vol.Schema({vol.Optional("k"): dict, vol.Optional("gewichte"): dict}),
+                                     supports_response=SupportsResponse.ONLY)
         hass.services.async_register(DOMAIN, "einstellung", _einstellung,
                                      schema=vol.Schema({vol.Required("werte"): dict}))
         hass.services.async_register(DOMAIN, "freigabe", _freigabe, schema=SCHEMA_FREIGABE)
@@ -143,7 +153,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 # Einstellungen, die ARES bei jedem Durchlauf frisch liest – dafür muss nichts neu geladen werden
 LIVE_PREFIX = ("reg_",)
 LIVE_KEYS = {"kesselschutz_fuehler", "puffer_min", "puffer_voll", "puffer_liter", "holz_kessel_voll", "testmodus",
-             "strom_plus", "strom_minus", "batterie_warnung_ab", "benachrichtigung"}
+             "strom_plus", "strom_minus", "batterie_warnung_ab", "benachrichtigung", "prognose_k", "prognose_gewichte"}
 
 
 def _live(key: str) -> bool:

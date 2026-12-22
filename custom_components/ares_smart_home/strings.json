@@ -465,6 +465,20 @@
           "description": "z. B. {\"reg_vorlauf_voll\": 55}"
         }
       }
+    },
+    "prognose_probieren": {
+      "name": "Prognose: Varianten prüfen",
+      "description": "Prüft andere Einstellungen an den echten Daten und meldet die Fehler – übernimmt nichts.",
+      "fields": {
+        "k": {
+          "name": "Nachbarn",
+          "description": "z. B. {\"load\": 30}"
+        },
+        "gewichte": {
+          "name": "Gewichte",
+          "description": "Merkmal-Gewichte je Modell"
+        }
+      }
     }
   },
   "selector": {

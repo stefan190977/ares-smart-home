@@ -339,7 +339,9 @@ class AresHaus:
             for ts, row in (await self._wetter(None, None, past_days=10, days=1)).items():
                 wx.setdefault(ts, row)
             tz = str(dt_util.get_default_time_zone())
-            neu = PR.Modelle(self.hass.config.latitude, self.hass.config.longitude, tz)
+            self._lern_daten = (pv, netz, kes, wx)
+            neu = PR.Modelle(self.hass.config.latitude, self.hass.config.longitude, tz,
+                             k=self.opt.get("prognose_k"), gewichte=self.opt.get("prognose_gewichte"))
             metrik = await self.hass.async_add_executor_job(neu.trainieren, pv, netz, kes, wx)
             self._annehmen(neu, metrik)
             if netz or pv:
@@ -355,6 +357,14 @@ class AresHaus:
         finally:
             self._laeuft.discard("training")
         await self._vorhersagen()
+
+    async def async_probieren(self, k: dict | None, gewichte: dict | None) -> dict:
+        """Varianten an den echten Daten prüfen (nichts wird übernommen)."""
+        if not getattr(self, "_lern_daten", None):
+            return {"fehler": "noch kein Training gelaufen"}
+        m = PR.Modelle(self.hass.config.latitude, self.hass.config.longitude, str(dt_util.get_default_time_zone()),
+                       k=k, gewichte={x: tuple(v) for x, v in (gewichte or {}).items()})
+        return await self.hass.async_add_executor_job(m.trainieren, *self._lern_daten)
 
     def _annehmen(self, neu: PR.Modelle, metrik: dict) -> None:
         """Neue Modelle nehmen, außer sie wären spürbar schlechter als die bisherigen."""
