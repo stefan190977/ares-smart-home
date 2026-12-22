@@ -129,6 +129,14 @@ class AresBrain:
 
         self._unsub.append(async_at_started(self.hass, _gestartet))
 
+        @callback
+        def _freigabe_event(ev: Event) -> None:
+            # Knopf „Freigeben/Ablehnen“ vom Tablet (script.ares_freigabe → Event ares_freigabe {id, ok})
+            ok = str(ev.data.get("ok", "")).lower() in ("true", "1", "ja", "on", "yes")
+            self.hass.async_create_task(self.async_freigabe(str(ev.data.get("id", "")), ok))
+
+        self._unsub.append(self.hass.bus.async_listen("ares_freigabe", _freigabe_event))
+
     async def async_stop(self) -> None:
         for u in self._unsub:
             u()

@@ -77,6 +77,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_registrieren(hass)
     brain = AresBrain(hass, entry)
     await brain.async_start()
+    from .haus import AresHaus
+    brain.haus = AresHaus(hass, brain)
+    await brain.haus.async_start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = brain
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     hass.data.setdefault(DOMAIN + "_optionen", {})[entry.entry_id] = dict(entry.options)
@@ -120,6 +123,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     brain: AresBrain = hass.data[DOMAIN].pop(entry.entry_id)
+    if getattr(brain, "haus", None):
+        brain.haus.stop()
     await brain.async_stop()
     if not hass.data[DOMAIN]:
         hass.services.async_remove(DOMAIN, "freigabe")

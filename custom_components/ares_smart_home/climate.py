@@ -485,6 +485,8 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             "programm_id": info.get("programm_id"), "heizzeit": info.get("heizzeit"), "naechster_wechsel": info.get("bis"),
             "nur_heute": None if not heute else {"t": heute["t"], "bis": _hhmm(heute["bis"])},
             "soll_wirksam": round(se, 1), "fremd_offen": self._fremd_jetzt(), "testmodus": self.im_test,
+            "warm_in_min": (self.brain.raum_status.get(self.rid) or {}).get("warm_in_min"),
+            "lernschritte": (self.brain.raum_status.get(self.rid) or {}).get("lernschritte"),
             "testmodus_alle": self.brain.testmodus, "waermequelle": quelle, "fenster": pause, "vorrang": self.vorrang,
             "trend_k_h": trend, "fuehler": {e: self._f(e) for e in self.fuehler}, "mischung": self.mischung,
             "thermostate": self.trvs, "heizplan": self.plan, "ferien": bool(b.data.get("ferien")),

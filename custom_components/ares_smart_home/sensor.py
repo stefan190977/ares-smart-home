@@ -36,7 +36,37 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         rechner = EnergieRechner(hass, brain)
         ents += [AresEnergie(brain, rechner, k) for k in ENERGIE_SENSOREN]
         entry.async_on_unload(rechner.async_start())
+    haus = getattr(brain, "haus", None)
+    if haus is not None:
+        if haus.aktiv("prognose"):
+            ents += [AresHausWert(brain, k, n, i) for k, n, i in HAUS_PROGNOSE]
+        if haus.aktiv("wetter"):
+            ents += [AresHausWert(brain, k, n, i) for k, n, i in HAUS_WETTER]
+        if haus.aktiv("ansagen"):
+            ents.append(AresHausWert(brain, "ansagen", "Ansagen heute", "mdi:account-voice"))
+        if haus.aktiv("kamera"):
+            ents.append(AresHausWert(brain, "kamera", "Kamera heute", "mdi:cctv"))
+        if haus.aktiv("netz"):
+            ents.append(AresHausWert(brain, "netzbezug_verlauf", "Netzbezug & Ertrag Verlauf", "mdi:table"))
+        ents.append(AresKomfort(brain))
+        ents += [AresAufheizzeit(brain, r[CONF_ROOM_ID], r.get(CONF_ROOM_NAME, r[CONF_ROOM_ID]))
+                 for r in brain.rooms if r.get("ares_regelt")]
     add(ents)
+
+
+HAUS_PROGNOSE = (
+    ("pv_prognose_heute", "PV-Prognose heute", "mdi:solar-power-variant"),
+    ("pv_prognose_morgen", "PV-Prognose morgen", "mdi:solar-power-variant"),
+    ("verbrauch_prognose_heute", "Verbrauchsprognose heute", "mdi:home-lightning-bolt"),
+    ("verbrauch_prognose_morgen", "Verbrauchsprognose morgen", "mdi:home-lightning-bolt"),
+    ("heizstunden_prognose_morgen", "Heizbedarf morgen (Kessel-Stunden)", "mdi:fire"),
+    ("wochenbilanz", "Wochenbilanz", "mdi:calendar-week"),
+    ("prognose_status", "Prognose-Status", "mdi:brain"),
+)
+HAUS_WETTER = (
+    ("geosphere_vorhersage", "GeoSphere Vorhersage", "mdi:weather-partly-cloudy"),
+    ("geosphere_regen", "GeoSphere Regen nächste 3 h", "mdi:weather-pouring"),
+)
 
 
 class _Base(SensorEntity):
@@ -335,3 +365,82 @@ class AresEnergie(_Base):
         if self.key == "ersparnis_heute":
             return {"eigenstrom_kwh": w.get("eigenstrom_heute_kwh"), "preis_pro_kwh": self.brain.p(OPT_PREIS)}
         return None
+
+
+class AresHausWert(_Base):
+    """Werte aus haus.py (Prognosen, Wetter, Ansagen, Kamera …) – Attribute wie beim alten ARES."""
+
+    _attr_has_entity_name = False
+
+    def __init__(self, brain: AresBrain, key: str, name: str, icon: str) -> None:
+        super().__init__(brain, key)
+        self.key = key
+        self._attr_name = f"ARES {name}" if not key.startswith("geosphere") else name
+        self._attr_icon = icon
+
+    @property
+    def available(self) -> bool:
+        return self.key in self.brain.haus.werte
+
+    @property
+    def native_value(self) -> Any:
+        return self.brain.haus.werte.get(self.key, (None, {}))[0]
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        return self.brain.haus.werte.get(self.key, (None, {}))[1].get("unit_of_measurement")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        a = dict(self.brain.haus.werte.get(self.key, (None, {}))[1])
+        a.pop("unit_of_measurement", None)
+        a.pop("device_class", None)
+        return a
+
+
+class AresKomfort(_Base):
+    _attr_has_entity_name = False
+    _attr_name = "ARES Komfort-Lernen"
+    _attr_icon = "mdi:account-heart"
+
+    def __init__(self, brain: AresBrain) -> None:
+        super().__init__(brain, "komfort")
+
+    @property
+    def native_value(self) -> int:
+        return self.brain.haus.komfort()[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self.brain.haus.komfort()[1]
+
+
+class AresAufheizzeit(_Base):
+    """Wie lange dauert es noch, bis der Raum warm ist? (gelernt aus dem Heizverhalten)."""
+
+    _attr_has_entity_name = False
+    _attr_icon = "mdi:timer-sand"
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+
+    def __init__(self, brain: AresBrain, rid: str, name: str) -> None:
+        super().__init__(brain, f"aufheizzeit_{rid}")
+        self.rid = rid
+        self._attr_name = f"ARES Aufheizzeit {name}"
+
+    def _rs(self) -> dict:
+        try:
+            return self.brain.raum_status.get(self.rid, {}) or {}
+        except Exception:  # noqa: BLE001
+            return {}
+
+    @property
+    def native_value(self) -> int | None:
+        v = self._rs().get("warm_in_min")
+        return None if v is None else int(v)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        r = self._rs()
+        gain = r.get("aufheizen_aktiv")
+        return {"ist": r.get("ist"), "soll": r.get("soll"),
+                "aufheizrate_k_pro_stunde": None if gain is None else round(float(gain), 2)}
