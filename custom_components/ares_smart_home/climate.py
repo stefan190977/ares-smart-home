@@ -233,8 +233,9 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         self.daten.pop("hand", None)
         # bewusst neu gewählt: ein „von außen offen“-Halten endet (der Kesselschutz bleibt davon unberührt)
         for st in self.trv_stand.values():
-            if st.get("fremd_art") == "auf":
-                st["fremd_bis"] = 0
+            if st.get("fremd_art") == "auf" and st.get("fremd_bis", 0):
+                # als bekannt merken, sonst erkennt ARES denselben Wert gleich wieder als „von außen“
+                st.update(fremd_bis=0, ziel=st.get("fremd_wert"), ts=time.time() - 120)
         if hvac_mode == HVACMode.OFF:
             self.boost_bis = 0
             self._attr_preset_mode = PRESET_NONE

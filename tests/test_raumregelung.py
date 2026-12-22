@@ -202,7 +202,8 @@ async def test_moduswahl_beendet_offen_halten(hass):
     await reg._zyklus(sofort=True)
     assert reg.trv_stand["climate.wz_links"]["fremd_bis"] > _t.time()   # gilt als „von außen offen“
     calls.clear()
-    await hass.services.async_call("climate", "set_hvac_mode", {"entity_id": eid, "hvac_mode": "auto"}, blocking=True)
+    from homeassistant.components.climate import HVACMode
+    await reg.async_set_hvac_mode(HVACMode.AUTO)   # Dienst ist im Test eine Attrappe
     await hass.async_block_till_done()
     await reg._zyklus(sofort=True)
     await hass.async_block_till_done()
