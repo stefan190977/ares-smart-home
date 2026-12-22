@@ -231,6 +231,10 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         self._attr_hvac_mode = hvac_mode
         self.daten.pop("hand", None)
+        # bewusst neu gewählt: ein „von außen offen“-Halten endet (der Kesselschutz bleibt davon unberührt)
+        for st in self.trv_stand.values():
+            if st.get("fremd_art") == "auf":
+                st["fremd_bis"] = 0
         if hvac_mode == HVACMode.OFF:
             self.boost_bis = 0
             self._attr_preset_mode = PRESET_NONE
@@ -515,7 +519,12 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         if s is None or s.state in BAD:
             return
         jetzt = time.time()
-        st = self.trv_stand.setdefault(trv, {"pct": None, "ts": 0.0, "ziel": None})
+        if trv not in self.trv_stand:
+            # nach Neustart/Umbenennen: zuletzt selbst gesendeten Wert kennen – sonst hielte ARES
+            # seine eigene Öffnung für ein Aufmachen von außen (CCU)
+            eigen = (self.daten.get("trv_ziel") or {}).get(trv)
+            self.trv_stand[trv] = {"pct": None, "ts": time.time() if eigen is not None else 0.0, "ziel": eigen}
+        st = self.trv_stand[trv]
         try:
             trv_soll = float(s.attributes.get("temperature"))
         except (TypeError, ValueError):
@@ -575,3 +584,6 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             if not await self._dienst("climate", "set_temperature", {"entity_id": trv, "temperature": ziel}):
                 return
         st.update(pct=pct, ts=jetzt, ziel=ziel)
+        if (self.daten.get("trv_ziel") or {}).get(trv) != ziel and not self.im_test:
+            self.daten.setdefault("trv_ziel", {})[trv] = ziel
+            self.hass.async_create_task(self._speichern())

@@ -167,3 +167,22 @@ async def test_nach_kesselschutz_zurueckdrehen_ist_keine_handaenderung(hass):
     await reg._zyklus(sofort=True)
     await hass.async_block_till_done()
     assert "hand" not in reg.daten
+
+
+async def test_nach_neustart_eigene_oeffnung_ist_nicht_fremd(hass):
+    """ARES hatte selbst auf 30 °C gestellt – nach einem Neustart gilt das nicht als „CCU hat aufgemacht“."""
+    from homeassistant.helpers.entity_component import DATA_INSTANCES
+
+    entry, calls = await _setup(hass)
+    eid = hass.data[DOMAIN + "_regler"]["wohnzimmer"]
+    reg = hass.data[DATA_INSTANCES]["climate"].get_entity(eid)
+    reg.daten["trv_ziel"] = {"climate.wz_links": 30.0, "climate.wz_rechts": 30.0}
+    reg.trv_stand.clear()  # wie nach einem Neustart
+    hass.states.async_set("climate.wz_links", "heat", {"temperature": 30, "current_temperature": 23, "min_temp": 5, "max_temp": 30})
+    hass.states.async_set("sensor.wz_a", "23.0")
+    hass.states.async_set("sensor.wz_b", "23.0")
+    calls.clear()
+    await reg._zyklus(sofort=True)
+    await hass.async_block_till_done()
+    assert not reg.trv_stand["climate.wz_links"].get("fremd_bis")
+    assert [c for c in calls if c.data["entity_id"] == "climate.wz_links" and c.data["temperature"] == 5]
