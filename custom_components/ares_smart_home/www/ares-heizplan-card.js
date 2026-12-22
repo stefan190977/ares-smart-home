@@ -98,7 +98,7 @@ class AresHeizplanCard extends HTMLElement {
     const wann = Object.entries(t.wann).map(([k, l]) => `<option value="${k}" ${p.wann === k ? "selected" : ""}>${l}</option>`).join("");
     const tage = this.tage.map((n, i) => `<button class="tag ${i === this.tag ? "on" : ""} ${p.tage[String(i)] === "=" ? "gleich" : ""}" data-tag="${i}">${n}</button>`).join("");
     const z = this._zeiten(p, this.tag), gleich = p.tage[String(this.tag)] === "=";
-    const balken = z.map((x) => `<div class="seg" style="left:${m2(x.von) / 14.4}%;width:${(m2(x.bis) - m2(x.von)) / 14.4}%;background:${farbe(x.t)}">${F(x.t, 0)}°</div>`).join("");
+    const balken = z.map((x) => `<div class="seg" style="left:${m2(x.von) / 14.4}%;width:${(m2(x.bis) - m2(x.von)) / 14.4}%;background:${farbe(x.t)}">${x.t % 1 ? F(x.t) : F(x.t, 0)}°</div>`).join("");
     const jetzt = new Date(), jm = jetzt.getHours() * 60 + jetzt.getMinutes(), heuteIdx = (jetzt.getDay() + 6) % 7;
     const strich = this.tag === heuteIdx ? `<div class="jetzt" style="left:${jm / 14.4}%"></div>` : "";
     // CCU-Ansicht: der Tag als durchgehende Liste „bis Uhrzeit → Temperatur“
