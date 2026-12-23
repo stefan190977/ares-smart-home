@@ -1181,6 +1181,26 @@ class AresPanel extends HTMLElement {
     for (let i = 0; i < 7; i++) { const v = p.tage[String(d)]; if (v !== "=") return { p, z: v || [] }; d = (d + 6) % 7; }
     return { p, z: [] };
   }
+  _hinweisFenster(d, an, holz) {
+    const zeile = (icon, titel, text, extra = "") => `<div style="display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid ${LI}"><span style="font-size:20px;line-height:1">${icon}</span><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700">${titel}</div><div style="font-size:13px;color:${HE};margin-top:2px;line-height:1.45">${text}</div>${extra}</div></div>`;
+    const teile = [];
+    (d.offen || []).forEach((v) => {
+      const [emp, grund] = this._empfehlung(v), raum = this._raumName(v.daten?.raum) || v.titel;
+      const kn = (a, t) => `<button class="${emp === a ? "gold" : "leise"} k" data-ent="${esc(v.id)}" data-a="${a}">${emp === a ? "★ " : ""}${t}</button>`;
+      teile.push(zeile("💡", `${esc(raum)}: Vorschlag`, `<b style="color:${G}">ARES empfiehlt: ${({ ok: "Annehmen", abwarten: "Weiter beobachten", nein: "Nein" })[emp]}</b> – ${esc(grund)}`,
+        `${this._vergleich(v) || `<div style="font-size:13px;margin-top:6px">${esc(v.text || "")}</div>`}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${kn("ok", "Annehmen")}${kn("abwarten", "Weiter beobachten")}${kn("nein", "Nein")}</div>`));
+    });
+    Object.values(d.raum_status || {}).forEach((r) => { if (r.fenster) teile.push(zeile("🪟", `${esc(r.name)}: Fenster offen`, r.fenster_vermutet ? "ARES vermutet ein offenes Fenster (die Temperatur ist plötzlich gefallen). Solange heizt ARES dort nicht." : "Solange das Fenster offen ist, heizt ARES dort nicht und lernt auch nichts.")); });
+    if (an.taktet) teile.push(zeile("🔁", "Wärmeerzeuger taktet", "Er schaltet sehr oft ein und aus. Das kostet Energie und Verschleiß – unter Heizung → Wärmequelle & Anlage siehst du die Werte."));
+    if (holz.status === "nachlegen") teile.push(zeile("🪵", "Holz nachlegen", "Der Puffer ist fast leer. Leg Holz nach, sonst werden die Räume bald kühler."));
+    if (!d.aktiv) teile.push(zeile("⏸", "Automatik ist pausiert", "ARES schaltet gerade nichts.", `<button class="gold k" data-hdauto style="margin-top:8px">Automatik wieder einschalten</button>`));
+    return `<div data-hdzu style="position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px">
+      <div class="karte" style="padding:20px 26px;gap:4px;width:760px;max-width:96vw;max-height:90vh;overflow:auto;background:${K1}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:20px;font-weight:700">${teile.length} Hinweis${teile.length === 1 ? "" : "e"}</span><button class="x" data-hdzu aria-label="schließen">×</button></div>
+        ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
+        ${teile.join("") || `<div style="color:${MU};padding:12px 0">Alles erledigt ✓</div>`}
+        <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="gold k" data-hdzu>Fertig</button></div></div></div>`;
+  }
   _heute(box) {
     const d = this.d, o = d.optionen, h = this._h, jetzt = new Date(), std = jetzt.getHours(), jm = std * 60 + jetzt.getMinutes();
     const gruss = std < 11 ? "Guten Morgen" : std < 17 ? "Guten Tag" : std < 22 ? "Guten Abend" : "Gute Nacht";
@@ -1249,7 +1269,7 @@ class AresPanel extends HTMLElement {
           <div style="background:#14202a;border:1px solid #2e4a5e;border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:10px">
             <div class="cap" style="color:#9cc4ff">${d.urlaub ? "Urlaub läuft" : "Wenn alle weg sind"}</div>
             <div style="font-size:15px;color:#c9d6e2;line-height:1.5">${d.urlaub ? "Alle sind länger weg – ARES spart, bis jemand heimkommt, und heizt dann wieder normal." : `ARES merkt selbst, wenn alle länger als ${o.urlaub_ab_stunden ?? 24} Stunden weg sind, und schaltet dann auf Urlaub. Kommt jemand heim, läuft alles wieder normal.`}</div>
-            <div style="font-size:13px;color:#a9bccb">${pers.length ? pers.map((p) => `${esc(p.name)}: ${p.zu_hause ? "zu Hause" : "weg"}`).join(" · ") : "Personen kannst du in den Experten-Einstellungen auswählen."}</div></div></div></div>`;
+            <div style="font-size:13px;color:#a9bccb">${pers.length ? pers.map((p) => `${esc(p.name)}: ${p.zu_hause ? "zu Hause" : "weg"}`).join(" · ") : "Personen kannst du in den Experten-Einstellungen auswählen."}</div></div></div></div>${this._hdOffen ? this._hinweisFenster(d, an, holz) : ""}`;
     const q = (s) => box.querySelector(s);
     q("[data-ferien]").onclick = () => h.callService("switch", "toggle", { entity_id: "switch.ares_smart_home_ferien" }).then(() => setTimeout(() => this._seite(), 600));
     if (q("[data-boost]")) q("[data-boost]").onclick = async () => { await h.callService("climate", "set_preset_mode", { entity_id: regler, preset_mode: "boost" }); this._msg = ["ok", "Boost für alle geregelten Räume läuft."]; this._seite(); };
@@ -1261,9 +1281,10 @@ class AresPanel extends HTMLElement {
       setTimeout(() => this._seite(), 500);
     };
     if (q("[data-nhende]")) q("[data-nhende]").onclick = async () => { await h.callService("ares_smart_home", "nur_heute_beenden", { entity_id: regler[nhIdx] }); setTimeout(() => this._seite(), 500); };
-    if (q("[data-hdetails]")) q("[data-hdetails]").onclick = () => {
-      const fenster = Object.values(d.raum_status || {}).some((r) => r.fenster);
-      this.reiter = (d.offen || []).length ? "gelernt" : fenster ? "raeume" : "probleme"; if (this.reiter === "gelernt") this.gTab = 0; this._wechsel(); };
+    if (q("[data-hdetails]")) q("[data-hdetails]").onclick = () => { this._hdOffen = true; this._seite(); };
+    box.querySelectorAll("[data-hdzu]").forEach((b) => b.onclick = (e) => { if (e.target === e.currentTarget) { this._hdOffen = false; this._seite(); } });
+    if (q("[data-hdauto]")) q("[data-hdauto]").onclick = () => h.callService("switch", "turn_on", { entity_id: "switch.ares_smart_home_automatik" }).then(() => setTimeout(() => this._laden().then(() => this._seite()), 600));
+    this._entEvents(box);
     box.querySelectorAll("[data-zuraum]").forEach((b) => b.onclick = () => {
       const th = h.states[b.dataset.zuraum]?.attributes.thermostate || [];
       const i = (this.entwurf?.rooms || []).findIndex((r) => th.includes(r.climate)); if (i >= 0) this.raumIdx = i;
