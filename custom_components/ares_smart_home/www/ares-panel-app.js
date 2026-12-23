@@ -996,7 +996,7 @@ class AresPanel extends HTMLElement {
         <div><div class="cap" style="color:${MU}">Soll</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700">${F(a.temperature)}°</div></div>
         <div><div class="cap" style="color:${MU}">Ventil</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700;color:${a.ventil > 0 ? "#ffb08a" : TX}">${a.ventil ?? "–"} %</div></div>
         <div style="grid-column:1/-1;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="cap" style="color:${MU}">Was ARES macht</span><span style="font-size:16px;font-weight:700">${esc(a.grund || (a.hvac_action === "heating" ? "Heizt" : "Ruht"))}</span><span style="font-size:13px;color:${MU}">${esc(a.plan || "")}</span></div></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${seg("data-rhvac", [["auto", "Automatik"], ["heat", "Heizen"], ["off", "Aus"], ["boost", "Boost"]], hv)}
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${seg("data-rhvac", [["auto", "Automatik"], ["heat", "Heizen"], ["off", "Aus"], ["boost", "Boost"]], hv)}${this._boostStepper()}
           </div>`
         : `<div style="font-size:14px;color:${HE}">Für diesen Raum gibt es noch kein ARES-Thermostat. Stell oben auf „ARES regelt“ oder „Testen“ – dann erscheint es nach dem Speichern.</div>`}</div>`;
     // Vorschläge für diesen Raum
@@ -1097,6 +1097,7 @@ class AresPanel extends HTMLElement {
       rs.push({ id, name: n, fuehler_mischung: "mittel" }); this.raumIdx = rs.length - 1; this.zusatz = { geraete: 1, neuTh: 1 }; this._tippt = false; this._msg = ["ok", "Raum angelegt – wähle jetzt das Thermostat."]; this._seite(); };
       q("[data-neuok]").onclick = anlegen; q("[data-neuname]").onkeydown = (e) => { if (e.key === "Enter") anlegen(); }; }
     if (q("[data-rfinden2]")) q("[data-rfinden2]").onclick = () => { this.reiter = "raeume"; this._wechsel(); this._findenStart(); };
+    this._boostEvents(box);
     if (q("[data-hzeiten]")) q("[data-hzeiten]").onclick = () => { this._hpEntity = kid; this.reiter = "heiztabelle"; this._wechsel(); };
     this._entEvents(box);
   }
@@ -1194,6 +1195,19 @@ class AresPanel extends HTMLElement {
     for (let i = 0; i < 7; i++) { const v = p.tage[String(d)]; if (v !== "=") return { p, z: v || [] }; d = (d + 6) % 7; }
     return { p, z: [] };
   }
+  _boostMin() { const v = parseFloat((this.d?.optionen || {}).reg_boost_minuten); return isNaN(v) ? 15 : v; }
+  _boostStepper() {
+    return `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:${MU}" title="Wie lange Boost die Thermostate ganz aufmacht – gilt für alle Räume">Boost-Dauer
+      <button class="x" data-boostmin="-5" aria-label="kürzer" style="width:30px;height:30px;min-height:30px">−</button>
+      <b style="color:${TX};min-width:54px;text-align:center">${this._boostMin()} Min</b>
+      <button class="x" data-boostmin="5" aria-label="länger" style="width:30px;height:30px;min-height:30px">+</button></span>`;
+  }
+  _boostEvents(box) {
+    box.querySelectorAll("[data-boostmin]").forEach((b) => b.onclick = async () => {
+      const v = Math.max(5, Math.min(60, this._boostMin() + +b.dataset.boostmin));
+      await this._speichern({ reg_boost_minuten: v }); this._seite();
+    });
+  }
   _hinweisFenster(d, an, holz) {
     const zeile = (icon, titel, text, extra = "") => `<div style="display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid ${LI}"><span style="font-size:20px;line-height:1">${icon}</span><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700">${titel}</div><div style="font-size:13px;color:${HE};margin-top:2px;line-height:1.45">${text}</div>${extra}</div></div>`;
     const teile = [];
@@ -1267,7 +1281,7 @@ class AresPanel extends HTMLElement {
           <button data-ferien style="display:flex;align-items:center;gap:10px;background:${d.optionen && h.states["switch.ares_smart_home_ferien"]?.state === "on" ? "#14202a" : K1};border:1px solid ${h.states["switch.ares_smart_home_ferien"]?.state === "on" ? "#2e4a5e" : LI};color:${TX};border-radius:14px;padding:12px 18px;font-size:15px;font-weight:600;min-height:52px">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9cc4ff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12h13M12 5l7 7-7 7"></path></svg>Ferien ${h.states["switch.ares_smart_home_ferien"]?.state === "on" ? "an" : "aus"}</button>
           ${regler.length ? `<button data-boost style="display:flex;align-items:center;gap:10px;background:${K1};border:1px solid ${LI};color:${TX};border-radius:14px;padding:12px 18px;font-size:15px;font-weight:600;min-height:52px">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffb08a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"></path></svg>Boost alle</button>` : ""}</div></div>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffb08a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"></path></svg>Boost alle · ${this._boostMin()} Min</button>${this._boostStepper()}` : ""}</div></div>
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
       <div class="vier" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">
         ${kachel("Draußen", draussen, wetter && !["unknown", "unavailable"].includes(h.states[wetter].state) ? (WT[h.states[wetter].state] || h.states[wetter].state) : "")}
@@ -1294,6 +1308,7 @@ class AresPanel extends HTMLElement {
       setTimeout(() => this._seite(), 500);
     };
     if (q("[data-nhende]")) q("[data-nhende]").onclick = async () => { await h.callService("ares_smart_home", "nur_heute_beenden", { entity_id: regler[nhIdx] }); setTimeout(() => this._seite(), 500); };
+    this._boostEvents(box);
     if (q("[data-hdetails]")) q("[data-hdetails]").onclick = () => { this._hdOffen = true; this._seite(); };
     box.querySelectorAll("[data-hdzu]").forEach((b) => b.onclick = (e) => { if (e.target === e.currentTarget) { this._hdOffen = false; this._seite(); } });
     if (q("[data-hdauto]")) q("[data-hdauto]").onclick = () => h.callService("switch", "turn_on", { entity_id: "switch.ares_smart_home_automatik" }).then(() => setTimeout(() => this._laden().then(() => this._seite()), 600));
