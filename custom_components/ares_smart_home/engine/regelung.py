@@ -31,7 +31,10 @@ MISCHUNGEN = ("mittel", "min", "max")
 
 
 def mische(werte: list[float | None], art: str = "mittel") -> float | None:
-    """Mehrere Raumfühler zu einem Wert zusammenfassen. Ausgefallene Fühler zählen nicht."""
+    """Mehrere Raumfühler zu einem Wert zusammenfassen. Ausgefallene Fühler zählen nicht.
+
+    „raum“ und „zusatz“ wählen die Fühler schon vorher aus (siehe ``fuehler_auswahl``) und
+    rechnen danach wie „mittel“."""
     w = [x for x in werte if x is not None]
     if not w:
         return None
@@ -40,6 +43,16 @@ def mische(werte: list[float | None], art: str = "mittel") -> float | None:
     if art == "max":
         return max(w)
     return round(mean(w), 2)
+
+
+def fuehler_auswahl(raum: list[float | None], zusatz: list[float | None], art: str) -> list[float | None]:
+    """Welche Fühler zählen: „raum“ nur der Raumfühler, „zusatz“ nur die weiteren Fühler
+    (z. B. der Fühler am Thermostat), sonst alle. Melden die gewählten nichts, nimmt ARES die anderen."""
+    if art == "raum" and any(x is not None for x in raum):
+        return raum
+    if art == "zusatz" and any(x is not None for x in zusatz):
+        return zusatz
+    return [*raum, *zusatz]
 
 
 def waermequelle(art: str, opt: dict, kessel=None, vorlauf=None, puffer_oben=None, puffer_mitte=None) -> str:
@@ -84,18 +97,20 @@ def ventil_grenze(quelle: str, vorrang: bool, opt: dict) -> int:
 
 
 def zweipunkt(an: bool | None, ist: float | None, soll: float, soll_eff: float, trend: float | None,
-              hyst: float, lag_h: float = DEF_LAG_H) -> bool | None:
+              hyst: float, lag_h: float = DEF_LAG_H, hyst_unten: float | None = None) -> bool | None:
     """Auf/Zu mit Schaltabstand und Vorausschau.
 
-    Aus, sobald die vorausgesagte Temperatur das Soll + Schaltabstand erreicht.
-    Wieder an, wenn es Soll − Schaltabstand unterschreitet. Dazwischen bleibt es, wie es ist.
+    Aus, sobald die vorausgesagte Temperatur das Soll + Schaltabstand (oben) erreicht.
+    Wieder an, wenn es Soll − Schaltabstand (unten) unterschreitet. Dazwischen bleibt es, wie es ist.
+    Ohne eigenen Wert für unten gilt der Schaltabstand für beide Seiten. 0 K ist erlaubt.
     """
     if ist is None:
         return an
+    unten = hyst if hyst_unten is None else hyst_unten
     prog = ist + max(0.0, trend or 0.0) * lag_h
     if prog >= soll_eff + hyst:
         return False
-    if ist <= min(soll, soll_eff) - hyst:
+    if ist <= min(soll, soll_eff) - unten:
         return True
     if an is None:
         return ist < soll_eff

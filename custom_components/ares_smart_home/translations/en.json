@@ -61,6 +61,8 @@
           "weitere_thermostate": "More thermostats in this room",
           "weitere_fuehler": "More room sensors",
           "fuehler_mischung": "Several sensors: combine as",
+          "schaltabstand_oben": "Heat above setpoint by (K)",
+          "schaltabstand_unten": "Start below setpoint at (K)",
           "weitere_fenster": "More windows/doors",
           "ares_regelt": "ARES controls this room (own thermostat “ARES …” with heating schedule)",
           "ventil_vorgabe": "Set valve opening (e.g. Sonoff TRVZB)",
@@ -69,6 +71,8 @@
         "data_description": {
           "ares_regelt": "ARES then drives all thermostats of the room itself – to exactly the set temperature, with schedule, window pause and boost.",
           "fuehler_mischung": "If one sensor fails, ARES uses the others.",
+          "schaltabstand_oben": "Empty = general switching gap. 0 = switch off exactly at the setpoint.",
+          "schaltabstand_unten": "Empty = general switching gap. 0 = switch on as soon as it is below the setpoint.",
           "weitere_fenster": "If any window is open, all thermostats in the room close."
         }
       },
@@ -91,6 +95,8 @@
           "weitere_thermostate": "More thermostats in this room",
           "weitere_fuehler": "More room sensors",
           "fuehler_mischung": "Several sensors: combine as",
+          "schaltabstand_oben": "Heat above setpoint by (K)",
+          "schaltabstand_unten": "Start below setpoint at (K)",
           "weitere_fenster": "More windows/doors",
           "ares_regelt": "ARES controls this room (own thermostat “ARES …” with heating schedule)",
           "ventil_vorgabe": "Set valve opening (e.g. Sonoff TRVZB)",
@@ -99,6 +105,8 @@
         "data_description": {
           "ares_regelt": "ARES then drives all thermostats of the room itself – to exactly the set temperature, with schedule, window pause and boost.",
           "fuehler_mischung": "If one sensor fails, ARES uses the others.",
+          "schaltabstand_oben": "Empty = general switching gap. 0 = switch off exactly at the setpoint.",
+          "schaltabstand_unten": "Empty = general switching gap. 0 = switch on as soon as it is below the setpoint.",
           "weitere_fenster": "If any window is open, all thermostats in the room close."
         }
       },
@@ -543,6 +551,8 @@
     "mischung": {
       "options": {
         "mittel": "Average",
+        "raum": "Room sensor only",
+        "zusatz": "Additional sensors only (e.g. on the thermostat)",
         "min": "Coldest sensor",
         "max": "Warmest sensor"
       }

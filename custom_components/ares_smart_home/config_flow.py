@@ -13,7 +13,7 @@ from homeassistant.helpers import selector as sel
 
 from .erkennung import async_erkennen, zusammenfassung
 from .const import (
-    CONF_EXT_TEMP, CONF_MEHR_FENSTER, CONF_MEHR_FUEHLER, CONF_MEHR_FUEHLER_ANLAGE, CONF_MEHR_THERMOSTATE, CONF_MISCHUNG,
+    CONF_EXT_TEMP, CONF_MEHR_FENSTER, CONF_MEHR_FUEHLER, CONF_HYST_OBEN, CONF_HYST_UNTEN, CONF_MEHR_FUEHLER_ANLAGE, CONF_MEHR_THERMOSTATE, CONF_MISCHUNG,
     CONF_PUFFER_MITTE, CONF_PUFFER_OBEN, CONF_REGELT, CONF_VENTIL_VORGABE, OPT_FRUEHER, OPT_REG_PREFIX,
     CONF_BOILER, CONF_CLIMATE, CONF_ERZEUGER_LAEUFT, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS, CONF_PUFFER_UNTEN, CONF_ROOMS, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, DEFAULTS, DOMAIN, NAME, OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG, OPT_BERICHT_AN, OPT_BERICHT_ZEIT, OPT_DUNKEL, OPT_ERZEUGER, OPT_FENSTER_ABFALL, OPT_FENSTER_AN, OPT_HOLZ_VOLL, OPT_KOMFORT_AN, OPT_KOMFORT_BLOCK, OPT_KOMFORT_MAX, OPT_KOMFORT_TAGE, OPT_LEISTUNG_AN, OPT_LICHT_AN, OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_MAX_AKTIONEN, OPT_NUR_JEMAND, OPT_PLAYER, OPT_PUFFER_MIN, OPT_ROOM_LEARN, OPT_ROOM_PRIORITY, OPT_RUHE_BIS, OPT_RUHE_VON, OPT_SIMULIEREN, OPT_SPRACHE, OPT_TAKT_STARTS, OPT_TTS, OPT_T_MAX, OPT_T_MIN, OPT_URLAUB_STD, OPT_VORHEIZEN_AN, OPT_VORHEIZ_ZIEL, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL,
     CONF_AKKU_ENTLADEN, CONF_AKKU_LADEN, CONF_AKKU_SOC, CONF_EINSPEISUNG_HEUTE, CONF_NETZ, CONF_PV_LEISTUNG, CONF_WR_HEUTE,
@@ -52,7 +52,9 @@ def _raum_schema() -> vol.Schema:
         vol.Optional(CONF_TEMP): TEMP,
         vol.Optional(CONF_MEHR_FUEHLER): viele(domain="sensor", device_class="temperature"),
         vol.Optional(CONF_MISCHUNG, default="mittel"): sel.SelectSelector(sel.SelectSelectorConfig(
-            options=["mittel", "min", "max"], translation_key="mischung")),
+            options=["mittel", "raum", "zusatz", "min", "max"], translation_key="mischung")),
+        vol.Optional(CONF_HYST_OBEN): _num(0, 2, 0.1, "K"),
+        vol.Optional(CONF_HYST_UNTEN): _num(0, 2, 0.1, "K"),
         vol.Optional(CONF_WINDOW): BIN,
         vol.Optional(CONF_MEHR_FENSTER): viele(domain="binary_sensor"),
         vol.Optional(CONF_VALVE): sel.EntitySelector(sel.EntitySelectorConfig(domain=["sensor", "number"])),
@@ -289,7 +291,7 @@ class AresOptionsFlow(config_entries.OptionsFlow):
         """Wie ARES die Räume regelt, die es selbst steuert („ARES regelt diesen Raum“)."""
         from .engine.regelung import REG_DEFAULTS
         felder = {
-            "hysterese": _num(0.1, 1.0, 0.1, "K"), "fenster_verzoegerung": _num(0, 600, 10, "s"),
+            "hysterese": _num(0, 2, 0.1, "K"), "fenster_verzoegerung": _num(0, 600, 10, "s"),
             "boost_minuten": _num(5, 60, 5, "min"), "vorlauf_voll": _num(35, 80, 1, "°C"),
             "vorlauf_schwach": _num(25, 70, 1, "°C"), "vorlauf_kalt": _num(15, 50, 1, "°C"),
             "ventil_max_schwach": _num(10, 100, 5, "%"), "ventil_max_kalt": _num(10, 100, 5, "%"),

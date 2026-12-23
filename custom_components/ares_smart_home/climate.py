@@ -32,7 +32,7 @@ from homeassistant.util import dt as dt_util
 from .brain import AresBrain
 from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_EXT_TEMP, CONF_FEUCHTE, CONF_FLOW, CONF_MEHR_FENSTER, CONF_MEHR_FUEHLER, CONF_MEHR_THERMOSTATE,
-    CONF_MISCHUNG, CONF_PUFFER_MITTE, CONF_PUFFER_OBEN, CONF_REGELT, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_TEMP,
+    CONF_HYST_OBEN, CONF_HYST_UNTEN, CONF_MISCHUNG, CONF_PUFFER_MITTE, CONF_PUFFER_OBEN, CONF_REGELT, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_TEMP,
     CONF_VENTIL_VORGABE, CONF_WINDOW, DOMAIN, EVENT_HEIZPLAN, OPT_FRUEHER, OPT_HOLZ_VOLL, OPT_REG_PREFIX,
     OPT_ROOM_PRIORITY, OPT_SCHUTZ_FUEHLER, SIGNAL_UPDATE, VERSION,
 )
@@ -403,13 +403,27 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
                     return nxt[1], f"Früher gestartet: um {nxt[0].strftime('%H:%M')} {nxt[1]:.1f} °C"
         return t, grund
 
+    def _schaltabstand(self) -> tuple[float, float]:
+        """Schaltabstand oben/unten: eigener Wert des Raums, sonst der allgemeine."""
+        allg = float(self.reg_opt["hysterese"])
+        def wert(k):
+            v = self.raum.get(k)
+            try:
+                return allg if v in (None, "") else max(0.0, float(v))
+            except (TypeError, ValueError):
+                return allg
+        return wert(CONF_HYST_OBEN), wert(CONF_HYST_UNTEN)
+
     # ------------------------------------------------------------------ Hauptregelung
     async def _zyklus(self, sofort: bool = False) -> None:
         jetzt = time.time()
         o = self.reg_opt
         b = self.brain
-        werte = [self._f(e) for e in self.fuehler]
-        if not self.fuehler:
+        if self.fuehler:
+            raum_f = [self._f(e) for e in liste(self.raum.get(CONF_TEMP))]
+            zusatz_f = [self._f(e) for e in liste(self.raum.get(CONF_MEHR_FUEHLER))]
+            werte = R.fuehler_auswahl(raum_f, zusatz_f, self.mischung)
+        else:
             werte = [self._f(t, "current_temperature") for t in self.trvs]
         ist = R.mische(werte, self.mischung)
         self._ist = ist
@@ -478,13 +492,13 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         elif ist is None:
             ventil, grund = None, "Raumfühler meldet nichts – Thermostate regeln selbst"
         else:
-            hy = float(o["hysterese"])
-            self.an = R.zweipunkt(self.an, ist, soll, se, trend, hy)
+            hy, hy_u = self._schaltabstand()
+            self.an = R.zweipunkt(self.an, ist, soll, se, trend, hy, hyst_unten=hy_u)
             ventil = grenze if self.an else 0
             if self.an:
                 grund = f"Heizt bis {se + hy:.1f} °C"
             else:
-                grund = f"Pause bis {min(soll, se) - hy:.1f} °C"
+                grund = f"Pause bis {min(soll, se) - hy_u:.1f} °C"
             if q_grund == "schwach":
                 grund += " · Wärme knapp, Vorrang-Räume zuerst"
             elif grenze < 100 and self.an:

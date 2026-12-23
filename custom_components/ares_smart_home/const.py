@@ -1,7 +1,7 @@
 """Konstanten für ARES Smart Home."""
 DOMAIN = "ares_smart_home"
 NAME = "ARES Smart Home"
-VERSION = "1.1.0b36"
+VERSION = "1.1.0b37"
 STORE_VERSION = 1
 
 # Konfiguration (Optionen)
@@ -41,7 +41,9 @@ SIGNAL_UPDATE = f"{DOMAIN}_update"
 CONF_REGELT = "ares_regelt"                  # True = ARES regelt diesen Raum (eigenes Thermostat „ARES <Raum>“)
 CONF_MEHR_THERMOSTATE = "weitere_thermostate"
 CONF_MEHR_FUEHLER = "weitere_fuehler"
-CONF_MISCHUNG = "fuehler_mischung"           # mittel | min | max
+CONF_MISCHUNG = "fuehler_mischung"           # mittel | min | max | raum | zusatz
+CONF_HYST_OBEN = "schaltabstand_oben"        # K über Soll bis Aus (leer = allgemeiner Schaltabstand)
+CONF_HYST_UNTEN = "schaltabstand_unten"      # K unter Soll bis An (leer = allgemeiner Schaltabstand)
 CONF_MEHR_FENSTER = "weitere_fenster"
 CONF_VENTIL_VORGABE = "ventil_vorgabe"       # number-Entitäten (Ventilöffnung in %), z. B. Sonoff TRVZB
 CONF_EXT_TEMP = "externe_temperatur"         # number-Entitäten: Raumtemperatur ans Thermostat melden

@@ -60,7 +60,9 @@
           "lernen": "In diesem Raum lernen",
           "weitere_thermostate": "Weitere Thermostate im Raum",
           "weitere_fuehler": "Weitere Raumfühler",
-          "fuehler_mischung": "Mehrere Fühler: so rechnen",
+          "fuehler_mischung": "Wonach regeln",
+          "schaltabstand_oben": "So viel über Soll heizen (K)",
+          "schaltabstand_unten": "So viel unter Soll wieder anfangen (K)",
           "weitere_fenster": "Weitere Fenster/Türen",
           "ares_regelt": "ARES regelt diesen Raum (eigenes Thermostat „ARES …“ mit Heiztabelle)",
           "ventil_vorgabe": "Ventilöffnung vorgeben (z. B. Sonoff TRVZB)",
@@ -68,7 +70,9 @@
         },
         "data_description": {
           "ares_regelt": "Dann steuert ARES alle Thermostate des Raums selbst – auf genau die eingestellte Temperatur, mit Heiztabelle, Fenster-Pause und Boost.",
-          "fuehler_mischung": "Fällt ein Fühler aus, nimmt ARES die anderen.",
+          "fuehler_mischung": "Fällt ein gewählter Fühler aus, nimmt ARES die anderen.",
+          "schaltabstand_oben": "Leer = allgemeiner Schaltabstand. 0 = genau beim Soll aus.",
+          "schaltabstand_unten": "Leer = allgemeiner Schaltabstand. 0 = sofort an, sobald es unter Soll ist.",
           "weitere_fenster": "Ist irgendein Fenster offen, gehen alle Thermostate im Raum zu."
         }
       },
@@ -90,7 +94,9 @@
           "lernen": "In diesem Raum lernen",
           "weitere_thermostate": "Weitere Thermostate im Raum",
           "weitere_fuehler": "Weitere Raumfühler",
-          "fuehler_mischung": "Mehrere Fühler: so rechnen",
+          "fuehler_mischung": "Wonach regeln",
+          "schaltabstand_oben": "So viel über Soll heizen (K)",
+          "schaltabstand_unten": "So viel unter Soll wieder anfangen (K)",
           "weitere_fenster": "Weitere Fenster/Türen",
           "ares_regelt": "ARES regelt diesen Raum (eigenes Thermostat „ARES …“ mit Heiztabelle)",
           "ventil_vorgabe": "Ventilöffnung vorgeben (z. B. Sonoff TRVZB)",
@@ -98,7 +104,9 @@
         },
         "data_description": {
           "ares_regelt": "Dann steuert ARES alle Thermostate des Raums selbst – auf genau die eingestellte Temperatur, mit Heiztabelle, Fenster-Pause und Boost.",
-          "fuehler_mischung": "Fällt ein Fühler aus, nimmt ARES die anderen.",
+          "fuehler_mischung": "Fällt ein gewählter Fühler aus, nimmt ARES die anderen.",
+          "schaltabstand_oben": "Leer = allgemeiner Schaltabstand. 0 = genau beim Soll aus.",
+          "schaltabstand_unten": "Leer = allgemeiner Schaltabstand. 0 = sofort an, sobald es unter Soll ist.",
           "weitere_fenster": "Ist irgendein Fenster offen, gehen alle Thermostate im Raum zu."
         }
       },
@@ -545,7 +553,9 @@
     },
     "mischung": {
       "options": {
-        "mittel": "Mittelwert",
+        "mittel": "Mittelwert (alle Fühler)",
+        "raum": "Nur Raumfühler",
+        "zusatz": "Nur weitere Fühler (z. B. am Thermostat)",
         "min": "Kältester Fühler",
         "max": "Wärmster Fühler"
       }
