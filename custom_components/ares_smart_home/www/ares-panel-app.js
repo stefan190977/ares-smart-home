@@ -973,9 +973,9 @@ class AresPanel extends HTMLElement {
         <span style="display:flex;gap:6px;align-items:center">${vs ? `<span style="background:#c0563a;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px">${vs}</span>` : ""}${ic}</span></button>`;
     }).join("");
     const modus = !r.ares_regelt ? "aus" : r.ares_test ? "test" : "an";
-    const seg = (attr, items, akt) => `<div role="radiogroup" style="display:inline-flex;flex-wrap:wrap;border:1px solid ${LI};border-radius:12px;overflow:hidden">${items.map(([k, n]) => `<button role="radio" aria-checked="${k === akt}" ${attr}="${k}" style="min-height:42px;padding:8px 13px;border:0;font-size:13px;font-weight:600;background:${k === akt ? G : K3};color:${k === akt ? "#1a1408" : HE}">${n}</button>`).join("")}</div>`;
+    const seg = (attr, items, akt) => `<div role="radiogroup" style="display:inline-flex;flex-wrap:wrap;border:1px solid ${LI};border-radius:12px;overflow:hidden">${items.map(([k, n]) => `<button role="radio" aria-checked="${k === akt}" ${attr}="${k}" style="min-height:34px;padding:6px 11px;border:0;font-size:12.5px;font-weight:600;background:${k === akt ? G : K3};color:${k === akt ? "#1a1408" : HE}">${n}</button>`).join("")}</div>`;
     const hv = ks ? (a.preset_mode === "boost" ? "boost" : ks.state) : "";
-    const jetzt = `<div class="karte" style="padding:18px 22px;gap:12px">
+    const jetzt = `<div class="karte" style="padding:14px 18px;gap:9px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         ${z.umbenennen ? `<div style="display:flex;gap:8px"><input type="text" data-umname value="${esc(r.name)}" style="font-size:18px;width:260px"><button class="gold k" data-umok>OK</button></div>`
           : `<h1 style="font-size:26px;cursor:pointer" data-um title="Antippen zum Umbenennen">${esc(r.name)} <span style="font-size:13px;color:${MU2};font-family:Inter;font-weight:400">✎</span></h1>`}
@@ -986,32 +986,29 @@ class AresPanel extends HTMLElement {
         <div><div class="cap" style="color:${MU}">Ventil</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700;color:${a.ventil > 0 ? "#ffb08a" : TX}">${a.ventil ?? "–"} %</div></div>
         <div style="grid-column:1/-1;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="cap" style="color:${MU}">Was ARES macht</span><span style="font-size:16px;font-weight:700">${esc(a.grund || (a.hvac_action === "heating" ? "Heizt" : "Ruht"))}</span><span style="font-size:13px;color:${MU}">${esc(a.plan || "")}</span></div></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${seg("data-rhvac", [["auto", "Automatik"], ["heat", "Heizen"], ["off", "Aus"], ["boost", "Boost"]], hv)}
-          <span style="font-size:12px;color:${MU2}">${modus === "aus" ? "Beobachten: ARES lernt nur, geregelt wird wie bisher." : modus === "test" ? "Testen: ARES rechnet mit, schaltet aber nichts." : "ARES stellt die Thermostate selbst. Macht die CCU eines auf, bleibt es offen."}</span></div>`
+          </div>`
         : `<div style="font-size:14px;color:${HE}">Für diesen Raum gibt es noch kein ARES-Thermostat. Stell oben auf „ARES regelt“ oder „Testen“ – dann erscheint es nach dem Speichern.</div>`}</div>`;
     // Vorschläge für diesen Raum
     const nun = new Date().toISOString().slice(0, 16);
     const vor = (this.d.offen || []).filter((v) => v.daten?.raum === r.id);
-    const vorschlaege = `<div class="karte" style="padding:16px 22px;gap:10px;border-color:${vor.length ? "#5a4e3c" : LI}">
+    const vorschlaege = `<div class="karte" style="padding:13px 18px;gap:8px;border-color:${vor.length ? "#5a4e3c" : LI}">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">ARES schlägt vor</span><span style="font-size:12px;color:${MU2}">${vor.length ? `${vor.length} für diesen Raum` : "gerade nichts"}</span></div>
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
       ${vor.length ? vor.map((v) => { const wartet = v.warten_bis && v.warten_bis > nun;
-        return `<div class="box" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;${wartet ? "opacity:.7" : ""}">
-          <span style="font-size:22px">${({ komfort: "🌡️", vorheizen: "⏰", heizung: "📈", zeit: "⏰", holz: "🔥", licht: "💡" })[v.quelle] || "💡"}</span>
-          <div style="flex:1;min-width:220px"><div style="font-size:15px;font-weight:700">${esc(v.text || v.titel)}</div>
+        return `<div class="box" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;${wartet ? "opacity:.7" : ""}">
+          <div><div style="font-size:13.5px;font-weight:600;line-height:1.4">${esc(v.text || v.titel)}</div>
             <div style="font-size:12px;color:${MU2};margin-top:2px">${esc((v.details || []).join(" · ") || (v.sicherheit ? `Sicherheit ${v.sicherheit} %` : ""))}${wartet ? ` · beobachtet weiter bis ${esc(v.warten_bis.slice(8, 10) + "." + v.warten_bis.slice(5, 7) + ".")}` : ""}</div></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gold k" data-ent="${esc(v.id)}" data-a="ok">Annehmen</button><button class="leise k g" data-ent="${esc(v.id)}" data-a="abwarten">Weiter beobachten</button><button class="leise k" data-ent="${esc(v.id)}" data-a="nein">Nein</button></div></div>`; }).join("")
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gold k" data-ent="${esc(v.id)}" data-a="ok">Annehmen</button><button class="leise k g" data-ent="${esc(v.id)}" data-a="abwarten" title="ARES sammelt noch 3 Tage Messungen und fragt dann noch einmal – mit genaueren Zahlen.">Weiter beobachten</button><button class="leise k" data-ent="${esc(v.id)}" data-a="nein">Nein</button></div></div>`; }).join("")
         : `<div style="font-size:14px;color:${MU}">ARES beobachtet weiter. Sobald es etwas Sicheres gelernt hat, steht es hier – nichts wird ohne dein OK geändert.</div>`}
-      <div style="font-size:12px;color:${MU2}">„Weiter beobachten“: ARES sammelt noch 3 Tage Messungen und fragt dann noch einmal – mit genaueren Zahlen.</div></div>`;
+</div>`;
     // Regelung
     const misch = r.fuehler_mischung || "mittel";
-    const regelung = `<div class="karte" style="padding:16px 22px;gap:10px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Regelung</span><span style="font-size:12px;color:${MU2}">nur dieser Raum</span></div>
-      <div style="font-size:13px;color:${MU}">Wonach regeln</div>
+    const regelung = `<div class="karte" style="padding:13px 18px;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Regelung · wonach regeln</span><span style="font-size:12px;color:${MU2}">nur dieser Raum</span></div>
       ${seg("data-misch", [["mittel", "Mittelwert"], ["raum", "Raumfühler"], ["zusatz", "Thermostat"], ["min", "Kältester"], ["max", "Wärmster"]], misch)}
-      <div style="display:flex;gap:18px;flex-wrap:wrap">
-        <label style="display:flex;align-items:center;gap:8px;font-size:14px">Über Soll heizen <input type="text" inputmode="decimal" data-hyst="schaltabstand_oben" value="${r.schaltabstand_oben == null ? "" : String(r.schaltabstand_oben).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:64px"> K</label>
-        <label style="display:flex;align-items:center;gap:8px;font-size:14px">Unter Soll anfangen <input type="text" inputmode="decimal" data-hyst="schaltabstand_unten" value="${r.schaltabstand_unten == null ? "" : String(r.schaltabstand_unten).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:64px"> K</label></div>
-      <div style="font-size:12px;color:${MU2}">Leer = allgemein (${this._hystAllg()} K). Beispiel Soll 17 °C, 0,2 / 0,3: aus bei 17,2 °C, an bei 16,7 °C.</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap" title="Leer = allgemein (${this._hystAllg()} K). Beispiel Soll 17 °C, 0,2 / 0,3: aus bei 17,2 °C, an bei 16,7 °C.">
+        <label style="display:flex;align-items:center;gap:8px;font-size:14px">Über Soll heizen <input type="text" inputmode="decimal" data-hyst="schaltabstand_oben" value="${r.schaltabstand_oben == null ? "" : String(r.schaltabstand_oben).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:52px"> K</label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:14px">Unter Soll anfangen <input type="text" inputmode="decimal" data-hyst="schaltabstand_unten" value="${r.schaltabstand_unten == null ? "" : String(r.schaltabstand_unten).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:52px"> K</label></div>
       <div style="display:flex;gap:22px;flex-wrap:wrap;font-size:14px">
         <label style="display:flex;align-items:center;gap:8px" title="bekommt Wärme zuerst, wenn sie knapp ist"><input type="checkbox" data-rflag="vorrang" ${r.vorrang ? "checked" : ""}> Vorrang-Raum</label>
         <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-rflag="lernen" ${r.lernen !== false ? "checked" : ""}> In diesem Raum lernen</label></div></div>`;
@@ -1044,7 +1041,7 @@ class AresPanel extends HTMLElement {
       <div class="zwei" style="flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;min-width:0">
         <div style="display:flex;flex-direction:column;gap:14px;min-width:0">${jetzt}${vorschlaege}</div>
         <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
-          <div class="karte" style="padding:16px 22px;gap:10px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Heizzeiten</span><button class="leise k g" data-hzeiten>Ändern</button></div>${this._heizzeitenKurz(a)}</div>
+          <div class="karte" style="padding:13px 18px;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Heizzeiten</span><button class="leise k g" data-hzeiten>Ändern</button></div>${this._heizzeitenKurz(a)}</div>
           ${regelung}${gKurz}</div></div></div>${geraete}`;
     const q = (s) => box.querySelector(s), alle = (s) => box.querySelectorAll(s);
     const speichern = async () => {
