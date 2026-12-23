@@ -1245,18 +1245,7 @@ class AresPanel extends HTMLElement {
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="cap">Heizplan heute</span><span style="font-size:12px;color:${MU2}"><span style="color:#ffb08a">■</span> Heizzeit (warm) &nbsp; <span style="color:#9cc4ff">■</span> abgesenkt &nbsp; <b style="color:${TX}">│</b> jetzt ${String(std).padStart(2, "0")}:${String(jetzt.getMinutes()).padStart(2, "0")}</span></div>
         ${zeilen.length ? `<div style="display:grid;grid-template-columns:170px 1fr 175px;gap:12px;font-size:11px;color:${MU2}"><span></span><span style="display:flex;justify-content:space-between"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></span><span></span></div>${zeilen.join("")}`
           : `<div style="color:${MU2};font-size:14px;line-height:1.5;padding:8px 0">Heute plant ARES noch nichts. Sobald ein Raum „ARES regelt“ eingeschaltet hat, steht hier sein Heizplan.</div>`}</div>
-      <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start">
-          <div class="karte" style="padding:20px 22px;gap:12px;border-radius:18px"><div class="cap">Nur heute anders</div>
-            ${regler.length ? nhAktiv ? `<div style="font-size:15px">${esc((nhSt.attributes.friendly_name || "").replace(/^ARES /, ""))}: <b style="color:#ffb08a">${F(nhAktiv.t)}°</b> bis <b>${esc(nhAktiv.bis)}</b></div>
-              <div style="font-size:13px;color:${MU}">Danach läuft das Programm wieder normal.</div><button class="leise k" data-nhende style="align-self:flex-start">Beenden</button>` : `
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px">
-                <select data-nhraum style="height:44px;font-size:15px">${regler.map((e, i) => `<option value="${i}" ${i === nhIdx ? "selected" : ""}>${esc((h.states[e].attributes.friendly_name || e).replace(/^ARES /, ""))}</option>`).join("")}</select>
-                <span style="color:${MU2}">auf</span><button class="x" data-nht="-0.5" aria-label="kälter">−</button>
-                <span style="background:#2a2318;border:1px solid ${G};color:#ffb08a;border-radius:10px;padding:10px 14px;font-family:'Space Grotesk';font-weight:700">${F(this.nhT)}°</span>
-                <button class="x" data-nht="0.5" aria-label="wärmer">+</button><span style="color:${MU2}">bis</span><input type="time" data-nhbis value="${esc(this.nhBis || "22:00")}"></div>
-              <div style="font-size:13px;color:${MU}">Danach läuft das Programm wieder normal – nichts zurückstellen.</div>
-              <button class="gold" data-nhsetzen style="align-self:flex-start;padding:12px 22px">Für heute setzen</button>`
-              : `<div style="font-size:14px;color:${MU2}">Geht, sobald ARES einen Raum regelt.</div>`}</div>
+      <div>
           <div style="background:#14202a;border:1px solid #2e4a5e;border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:10px">
             <div class="cap" style="color:#9cc4ff">${d.urlaub ? "Urlaub läuft" : "Wenn alle weg sind"}</div>
             <div style="font-size:15px;color:#c9d6e2;line-height:1.5">${d.urlaub ? "Alle sind länger weg – ARES spart, bis jemand heimkommt, und heizt dann wieder normal." : `ARES merkt selbst, wenn alle länger als ${o.urlaub_ab_stunden ?? 24} Stunden weg sind, und schaltet dann auf Urlaub. Kommt jemand heim, läuft alles wieder normal.`}</div>
