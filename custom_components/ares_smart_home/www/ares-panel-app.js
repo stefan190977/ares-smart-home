@@ -981,7 +981,7 @@ class AresPanel extends HTMLElement {
           : `<h1 style="font-size:26px;cursor:pointer" data-um title="Antippen zum Umbenennen">${esc(r.name)} <span style="font-size:13px;color:${MU2};font-family:Inter;font-weight:400">✎</span></h1>`}
         ${seg("data-rmodus", [["aus", "Beobachten"], ["test", "Testen"], ["an", "ARES regelt"]], modus)}</div>
       ${ks ? `<div style="display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:8px 26px">
-        <div><div class="cap" style="color:${MU}">Ist · regelt nach</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700">${F(a.current_temperature)}°</div></div>
+        <div><div class="cap" style="color:${MU}" title="Temperatur, nach der ARES regelt">Ist</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700">${F(a.current_temperature)}°</div></div>
         <div><div class="cap" style="color:${MU}">Soll</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700">${F(a.temperature)}°</div></div>
         <div><div class="cap" style="color:${MU}">Ventil</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700;color:${a.ventil > 0 ? "#ffb08a" : TX}">${a.ventil ?? "–"} %</div></div>
         <div style="grid-column:1/-1;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="cap" style="color:${MU}">Was ARES macht</span><span style="font-size:16px;font-weight:700">${esc(a.grund || (a.hvac_action === "heating" ? "Heizt" : "Ruht"))}</span><span style="font-size:13px;color:${MU}">${esc(a.plan || "")}</span></div></div>
@@ -996,8 +996,8 @@ class AresPanel extends HTMLElement {
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
       ${vor.length ? vor.map((v) => { const wartet = v.warten_bis && v.warten_bis > nun;
         return `<div class="box" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;${wartet ? "opacity:.7" : ""}">
-          <div><div style="font-size:13.5px;font-weight:600;line-height:1.4">${esc(v.text || v.titel)}</div>
-            <div style="font-size:12px;color:${MU2};margin-top:2px">${esc((v.details || []).join(" · ") || (v.sicherheit ? `Sicherheit ${v.sicherheit} %` : ""))}${wartet ? ` · beobachtet weiter bis ${esc(v.warten_bis.slice(8, 10) + "." + v.warten_bis.slice(5, 7) + ".")}` : ""}</div></div>
+          <div><div style="font-size:13.5px;font-weight:600;line-height:1.4" title="${esc((v.details || []).join(" · "))}">${esc(v.text || v.titel)}</div>
+            <div style="font-size:12px;color:${MU2};margin-top:2px">${wartet ? "" : ""}${wartet ? ` · beobachtet weiter bis ${esc(v.warten_bis.slice(8, 10) + "." + v.warten_bis.slice(5, 7) + ".")}` : ""}</div></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gold k" data-ent="${esc(v.id)}" data-a="ok">Annehmen</button><button class="leise k g" data-ent="${esc(v.id)}" data-a="abwarten" title="ARES sammelt noch 3 Tage Messungen und fragt dann noch einmal – mit genaueren Zahlen.">Weiter beobachten</button><button class="leise k" data-ent="${esc(v.id)}" data-a="nein">Nein</button></div></div>`; }).join("")
         : `<div style="font-size:14px;color:${MU}">ARES beobachtet weiter. Sobald es etwas Sicheres gelernt hat, steht es hier – nichts wird ohne dein OK geändert.</div>`}
 </div>`;
