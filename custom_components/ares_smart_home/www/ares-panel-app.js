@@ -1798,8 +1798,8 @@ class AresPanel extends HTMLElement {
     if (!raeume.includes(this.gFilter)) this.gFilter = "Alle";
     const list = t.L.filter((e) => this.gFilter === "Alle" || e.raum === this.gFilter);
     const knopf = (e) => {
-      if (this.gTab === 0) { const [emp, grund] = this._empfehlung(e.v || e); const c = (a, g = "") => emp === a ? "gold k" : `leise k${g}`;
-        return `<span style="flex-basis:100%;font-size:12px;color:${G}">ARES empfiehlt: ${({ ok: "Übernehmen", abwarten: "Weiter beobachten", nein: "Nein" })[emp]} – <span style="color:${HE}">${esc(grund)}</span></span><button class="${c("nein")}" data-ent="${esc(e.id)}" data-a="nein">Nein danke</button><button class="${c("abwarten", " g")}" data-ent="${esc(e.id)}" data-a="abwarten">Weiter beobachten</button><button class="${c("ok")}" data-ent="${esc(e.id)}" data-a="ok">Übernehmen</button>`; }
+      if (this.gTab === 0) { const [emp] = this._empfehlung(e.v || e); const kn = (a, txt, g = "") => `<button class="${emp === a ? "gold" : "leise"} k${emp === a ? "" : g}" data-ent="${esc(e.id)}" data-a="${a}">${emp === a ? "★ " : ""}${txt}</button>`;
+        return kn("ok", "Übernehmen") + kn("abwarten", "Weiter beobachten", " g") + kn("nein", "Nein danke"); }
       if (this.gTab === 1) return e.kann ? `<button class="leise k g" data-ent="${esc(e.id)}" data-a="rueckgaengig">Rückgängig</button>` : "";
       if (this.gTab === 2) return `<button class="leise k" data-ent="${esc(e.id)}" data-a="loeschen" data-sicher="Sicher löschen?">Löschen</button>${e.kann ? `<button class="leise k g" data-ent="${esc(e.id)}" data-a="doch">Doch übernehmen</button>` : ""}`;
       return e.id.startsWith("raum:") ? `<button class="leise k g" data-lernen="${esc(e.id)}">Neu lernen</button>` : "";
@@ -1826,8 +1826,9 @@ class AresPanel extends HTMLElement {
           <div style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:${t.bg};color:${t.fg}">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[this.gTab === 2 ? "x" : this.gTab === 1 ? (e.q === "holz" ? "holz" : "ok") : QUELLE_ICON[e.q] || "zeit"]}"></path></svg></div>
           <div style="flex:1;min-width:200px"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span class="cap" style="letter-spacing:1px">${esc(e.raum)}</span><span style="font-size:12px;color:${MU2}">${esc(e.wann)}</span></div>
-            <div style="font-size:15px;line-height:1.4;margin-top:3px">${esc(e.text)}</div>${e.grund ? `<div style="font-size:12px;color:${MU2};margin-top:3px">${esc(e.grund)}</div>` : ""}</div>
-          <div style="display:flex;gap:8px;flex-shrink:0">${knopf(e)}</div></div>`).join("")}
+            <div style="font-size:15px;line-height:1.4;margin-top:3px">${esc(e.text)}</div>${e.grund ? `<div style="font-size:12px;color:${MU2};margin-top:3px">${esc(e.grund)}</div>` : ""}
+            ${this.gTab === 0 ? (() => { const [emp, grund] = this._empfehlung(e.v || e); return `<div style="margin-top:8px;background:#2a2318;border-radius:8px;padding:7px 10px;font-size:13px"><b style="color:${G}">ARES empfiehlt: ${({ ok: "Übernehmen", abwarten: "Weiter beobachten", nein: "Nein" })[emp]}</b> <span style="color:${HE}">– ${esc(grund)}</span></div>`; })() : ""}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;${this.gTab === 0 ? "flex-basis:100%;justify-content:flex-end" : "flex-shrink:0"}">${knopf(e)}</div></div>`).join("")}
         ${list.length ? "" : `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:${MU2};font-size:15px;min-height:200px">Hier ist gerade nichts.</div>`}</div></div>`;
     box.querySelectorAll("[data-gtab]").forEach((b) => b.onclick = () => { this.gTab = +b.dataset.gtab; this.gFilter = "Alle"; this._msg = null; this._seite(); });
     box.querySelectorAll("[data-gf]").forEach((b) => b.onclick = () => { this.gFilter = b.dataset.gf; this._seite(); });
