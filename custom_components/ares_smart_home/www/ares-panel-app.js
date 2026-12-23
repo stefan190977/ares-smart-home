@@ -1203,21 +1203,26 @@ class AresPanel extends HTMLElement {
     const kachel = (l, v, sub, c = TX, rot = false) => `<div style="background:${rot ? "#2a1a18" : K1};border:1px solid ${rot ? "#6a3a2e" : LI};border-radius:16px;padding:16px 18px;min-width:0">
       <div style="font-size:12px;color:${rot ? "#e59a8c" : MU}">${l}</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px;color:${c};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(v)}</div>
       <div style="font-size:13px;color:${rot ? "#e8c4bb" : HE};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}</div></div>`;
-    // Das macht ARES heute
-    const plan = [];
-    regler.forEach((e) => {
-      const st = h.states[e], r = this._heuteZeiten(st), name = (st.attributes.friendly_name || e).replace(/^ARES /, ""); if (!r) return;
-      r.z.forEach((z) => {
-        const v = this._m2(z.von), b = this._m2(z.bis);
-        plan.push({ m: v, t: z.von, text: `${name} auf ${F(z.t)}°`, s: jm >= b ? "erledigt" : jm >= v ? "läuft" : "geplant" });
-        if (b < 1440) plan.push({ m: b, t: z.bis, text: `${name} auf ${F(r.p.uebrig)}° (übrige Zeit)`, s: jm >= b ? "erledigt" : "geplant" });
-      });
+    // Heizplan heute als Zeitleiste
+    const jetztP = jm / 1440 * 100;
+    const zeilen = regler.map((e) => {
+      const st = h.states[e], a = st.attributes, r = this._heuteZeiten(st), name = (a.friendly_name || e).replace(/^ARES /, "");
+      const segs = []; let pos = 0;
+      if (r) [...r.z].sort((x, y) => this._m2(x.von) - this._m2(y.von)).forEach((z) => {
+        const v = this._m2(z.von), b = Math.min(1440, this._m2(z.bis === "00:00" ? "24:00" : z.bis));
+        if (v > pos) segs.push([pos, v, r.p.uebrig, false]); segs.push([v, b, z.t, true]); pos = Math.max(pos, b); });
+      if (r && pos < 1440) segs.push([pos, 1440, r.p.uebrig, false]);
+      // warm = höher als die niedrigste Temperatur des Tages (CCU-Programme haben oft nur Zeitfenster mit Temperaturen)
+      const minT = Math.min(...segs.map((x) => +x[2]).filter((x) => !isNaN(x)));
+      segs.forEach((x) => { x[3] = +x[2] >= minT + 0.5; });
+      const balken = segs.map(([v, b, t, warm]) => `<div title="${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}–${String(Math.floor(b / 60)).padStart(2, "0")}:${String(b % 60).padStart(2, "0")} · ${F(t)}°" style="position:absolute;top:0;bottom:0;left:${v / 14.4}%;width:${(b - v) / 14.4}%;background:${warm ? "#ffb08a" : "#9cc4ff"};opacity:${b <= jm ? .45 : .9};border-right:1px solid #1a171e;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#1a1408;overflow:hidden;white-space:nowrap">${(b - v) >= 90 ? F(t) + "°" : ""}</div>`).join("");
+      const ist = a.current_temperature, soll = a.soll_wirksam ?? a.temperature;
+      const [txt, fg, bg] = a.hvac_action === "heating" ? ["Heizt", "#ffb08a", "#3a2414"] : st.state === "off" ? ["Aus", MU2, K3] : ist != null && soll != null && ist >= soll ? ["Warm", "#9fe0a8", "#18241b"] : ["Pause", "#9cc4ff", "#1d2a33"];
+      return `<div style="display:grid;grid-template-columns:170px 1fr 150px;gap:12px;align-items:center;padding:3px 0">
+        <button data-zuraum="${esc(e)}" style="background:none;border:0;padding:0;text-align:left;color:${TX};font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)}</button>
+        <div style="position:relative;height:24px;border-radius:6px;overflow:hidden;background:#2a2420">${r ? balken : ""}<div style="position:absolute;left:${jetztP}%;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 4px #000"></div></div>
+        <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:13px"><span>${ist != null ? F(ist) + "°" : "–"}<span style="color:${MU2}"> / ${soll != null ? F(soll) + "°" : "–"}</span></span><span style="font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;color:${fg};background:${bg};min-width:48px;text-align:center">${txt}</span></div></div>`;
     });
-    if (holz.restzeit_min != null && holz.restzeit_min > 0 && holz.restzeit_min < 1440 - jm) {
-      const m = jm + holz.restzeit_min; plan.push({ m, t: `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`, text: "Holz nachlegen empfohlen", s: "geplant" });
-    }
-    plan.sort((a, b) => a.m - b.m);
-    const sf = { erledigt: "#9fe0a8", läuft: "#ffb08a", geplant: G };
     // Nur heute
     const nhIdx = Math.min(this.nhRaum || 0, Math.max(0, regler.length - 1)), nhSt = regler.length ? h.states[regler[nhIdx]] : null;
     if (this.nhT == null && nhSt) this.nhT = Math.round(((nhSt.attributes.temperature || 20) + 1) * 2) / 2;
@@ -1236,12 +1241,11 @@ class AresPanel extends HTMLElement {
         ${kachel("Zuhause", pers.length ? `${da.length} ${da.length === 1 ? "Person" : "Personen"}` : "–", pers.length ? (da.length === pers.length ? "alle da" : da.length ? da.map((p) => p.name).join(", ") : "niemand da") + (d.urlaub ? " · Urlaub" : "") : "keine Personen eingerichtet")}
         ${kachel("Wärme", waerme[0], waermeSub, waerme[1])}
         ${hinweise.length ? kachel("Achtung", `${hinweise.length} Hinweis${hinweise.length > 1 ? "e" : ""}`, hinweise.join(" · "), "#e59a8c", true) : kachel("Hinweise", "alles gut", "ARES passt auf", "#9fe0a8")}</div>
-      <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px">
-        <div class="karte" style="padding:20px 22px;gap:4px;border-radius:18px"><div class="cap" style="margin-bottom:6px">Das macht ARES heute</div>
-          ${plan.length ? plan.slice(0, 12).map((p, i, l) => `<div style="display:flex;gap:14px;align-items:center;padding:8px 0;${i < l.length - 1 ? "border-bottom:1px solid #2a2530" : ""}">
-            <span style="font-family:'Space Grotesk';font-weight:700;width:56px;color:${p.s === "erledigt" ? MU2 : TX}">${esc(p.t)}</span><span style="flex:1">${esc(p.text)}</span><span style="font-size:12px;color:${sf[p.s]}">${p.s}</span></div>`).join("")
-            : `<div style="color:${MU2};font-size:14px;line-height:1.5;padding:8px 0">Heute plant ARES noch nichts. Sobald ein Raum „ARES regelt“ eingeschaltet hat, stehen hier seine Heizzeiten.</div>`}</div>
-        <div style="display:flex;flex-direction:column;gap:18px">
+      <div class="karte" style="padding:18px 22px;gap:6px;border-radius:18px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="cap">Heizplan heute</span><span style="font-size:12px;color:${MU2}"><span style="color:#ffb08a">■</span> Heizzeit (warm) &nbsp; <span style="color:#9cc4ff">■</span> abgesenkt &nbsp; <b style="color:${TX}">│</b> jetzt ${String(std).padStart(2, "0")}:${String(jetzt.getMinutes()).padStart(2, "0")}</span></div>
+        ${zeilen.length ? `<div style="display:grid;grid-template-columns:170px 1fr 150px;gap:12px;font-size:11px;color:${MU2}"><span></span><span style="display:flex;justify-content:space-between"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></span><span></span></div>${zeilen.join("")}`
+          : `<div style="color:${MU2};font-size:14px;line-height:1.5;padding:8px 0">Heute plant ARES noch nichts. Sobald ein Raum „ARES regelt“ eingeschaltet hat, steht hier sein Heizplan.</div>`}</div>
+      <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start">
           <div class="karte" style="padding:20px 22px;gap:12px;border-radius:18px"><div class="cap">Nur heute anders</div>
             ${regler.length ? nhAktiv ? `<div style="font-size:15px">${esc((nhSt.attributes.friendly_name || "").replace(/^ARES /, ""))}: <b style="color:#ffb08a">${F(nhAktiv.t)}°</b> bis <b>${esc(nhAktiv.bis)}</b></div>
               <div style="font-size:13px;color:${MU}">Danach läuft das Programm wieder normal.</div><button class="leise k" data-nhende style="align-self:flex-start">Beenden</button>` : `
@@ -1256,7 +1260,7 @@ class AresPanel extends HTMLElement {
           <div style="background:#14202a;border:1px solid #2e4a5e;border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:10px">
             <div class="cap" style="color:#9cc4ff">${d.urlaub ? "Urlaub läuft" : "Wenn alle weg sind"}</div>
             <div style="font-size:15px;color:#c9d6e2;line-height:1.5">${d.urlaub ? "Alle sind länger weg – ARES spart, bis jemand heimkommt, und heizt dann wieder normal." : `ARES merkt selbst, wenn alle länger als ${o.urlaub_ab_stunden ?? 24} Stunden weg sind, und schaltet dann auf Urlaub. Kommt jemand heim, läuft alles wieder normal.`}</div>
-            <div style="font-size:13px;color:#a9bccb">${pers.length ? pers.map((p) => `${esc(p.name)}: ${p.zu_hause ? "zu Hause" : "weg"}`).join(" · ") : "Personen kannst du in den Experten-Einstellungen auswählen."}</div></div></div></div></div>`;
+            <div style="font-size:13px;color:#a9bccb">${pers.length ? pers.map((p) => `${esc(p.name)}: ${p.zu_hause ? "zu Hause" : "weg"}`).join(" · ") : "Personen kannst du in den Experten-Einstellungen auswählen."}</div></div></div></div>`;
     const q = (s) => box.querySelector(s);
     q("[data-ferien]").onclick = () => h.callService("switch", "toggle", { entity_id: "switch.ares_smart_home_ferien" }).then(() => setTimeout(() => this._seite(), 600));
     if (q("[data-boost]")) q("[data-boost]").onclick = async () => { await h.callService("climate", "set_preset_mode", { entity_id: regler, preset_mode: "boost" }); this._msg = ["ok", "Boost für alle geregelten Räume läuft."]; this._seite(); };
@@ -1268,6 +1272,10 @@ class AresPanel extends HTMLElement {
       setTimeout(() => this._seite(), 500);
     };
     if (q("[data-nhende]")) q("[data-nhende]").onclick = async () => { await h.callService("ares_smart_home", "nur_heute_beenden", { entity_id: regler[nhIdx] }); setTimeout(() => this._seite(), 500); };
+    box.querySelectorAll("[data-zuraum]").forEach((b) => b.onclick = () => {
+      const th = h.states[b.dataset.zuraum]?.attributes.thermostate || [];
+      const i = (this.entwurf?.rooms || []).findIndex((r) => th.includes(r.climate)); if (i >= 0) this.raumIdx = i;
+      this.reiter = "raeume"; this._wechsel(); });
   }
   _m2(s) { const [a, b] = String(s).split(":").map(Number); return a * 60 + (b || 0); }
 
