@@ -1002,7 +1002,10 @@ class AresPanel extends HTMLElement {
         return `<div class="box" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;${wartet ? "opacity:.7" : ""}">
           <div><div style="font-size:13.5px;font-weight:600;line-height:1.4" title="${esc((v.details || []).join(" · "))}">${esc(v.text || v.titel)}</div>
             <div style="font-size:12px;color:${MU2};margin-top:2px">${wartet ? "" : ""}${wartet ? ` · beobachtet weiter bis ${esc(v.warten_bis.slice(8, 10) + "." + v.warten_bis.slice(5, 7) + ".")}` : ""}</div></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gold k" data-ent="${esc(v.id)}" data-a="ok">Annehmen</button><button class="leise k g" data-ent="${esc(v.id)}" data-a="abwarten" title="ARES sammelt noch 3 Tage Messungen und fragt dann noch einmal – mit genaueren Zahlen.">Weiter beobachten</button><button class="leise k" data-ent="${esc(v.id)}" data-a="nein">Nein</button></div></div>`; }).join("")
+          ${(() => { const [emp, grund] = this._empfehlung(v);
+            const kn = (a, txt, tip) => `<button class="${emp === a ? "gold" : "leise"} k${a === "abwarten" && emp !== a ? " g" : ""}" data-ent="${esc(v.id)}" data-a="${a}"${tip ? ` title="${tip}"` : ""}>${emp === a ? "★ " : ""}${txt}</button>`;
+            return `<div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;background:#2a2318;border-radius:8px;padding:7px 10px;font-size:13px"><b style="color:${G}">ARES empfiehlt: ${({ ok: "Annehmen", abwarten: "Weiter beobachten", nein: "Nein" })[emp]}</b><span style="color:${HE}">${esc(grund)}</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${kn("ok", "Annehmen")}${kn("abwarten", "Weiter beobachten", "ARES sammelt noch 3 Tage Messungen und fragt dann noch einmal – mit genaueren Zahlen.")}${kn("nein", "Nein")}</div>`; })()}</div>`; }).join("")
         : `<div style="font-size:14px;color:${MU}">ARES beobachtet weiter. Sobald es etwas Sicheres gelernt hat, steht es hier – nichts wird ohne dein OK geändert.</div>`}
 </div>`;
     // Regelung
@@ -1081,14 +1084,20 @@ class AresPanel extends HTMLElement {
       if (this.zusatz.neuS === "Fenster") { if (!r.window_sensor) r.window_sensor = v; else if (r.window_sensor !== v) r.weitere_fenster = [...new Set([...(r.weitere_fenster || []), v])]; }
       else { if (!r.temperature_sensor) r.temperature_sensor = v; else if (r.temperature_sensor !== v) r.weitere_fuehler = [...new Set([...(r.weitere_fuehler || []), v])]; }
       this.zusatz = { geraete: 1 }; this._tippt = false; speichern(); };
-    q("[data-rweg]").onclick = () => { if (!this.zusatz.loeschen) { this.zusatz = { geraete: 1, loeschen: 1 }; return this._seite(); } rs.splice(this.raumIdx, 1); this.raumIdx = 0; this.zusatz = {}; speichern(); };
+    if (q("[data-rweg]")) q("[data-rweg]").onclick = () => { if (!this.zusatz.loeschen) { this.zusatz = { geraete: 1, loeschen: 1 }; return this._seite(); } rs.splice(this.raumIdx, 1); this.raumIdx = 0; this.zusatz = {}; speichern(); };
     if (q("[data-rneu]")) q("[data-rneu]").onclick = () => { this.zusatz = { neuRaum: 1 }; this._seite(); setTimeout(() => { this.shadowRoot.querySelector("[data-neuname]")?.focus(); this._tippt = true; }, 30); };
     if (q("[data-neuok]")) { const anlegen = () => { const n = q("[data-neuname]").value.trim(); if (!n) return; let id = slug(n), i = 2; while (rs.some((x) => x.id === id)) id = `${slug(n)}_${i++}`;
       rs.push({ id, name: n, fuehler_mischung: "mittel" }); this.raumIdx = rs.length - 1; this.zusatz = { geraete: 1, neuTh: 1 }; this._tippt = false; this._msg = ["ok", "Raum angelegt – wähle jetzt das Thermostat."]; this._seite(); };
       q("[data-neuok]").onclick = anlegen; q("[data-neuname]").onkeydown = (e) => { if (e.key === "Enter") anlegen(); }; }
-    q("[data-rfinden2]").onclick = () => { this.reiter = "raeume"; this._wechsel(); this._findenStart(); };
-    q("[data-hzeiten]").onclick = () => { this._hpEntity = kid; this.reiter = "heiztabelle"; this._wechsel(); };
+    if (q("[data-rfinden2]")) q("[data-rfinden2]").onclick = () => { this.reiter = "raeume"; this._wechsel(); this._findenStart(); };
+    if (q("[data-hzeiten]")) q("[data-hzeiten]").onclick = () => { this._hpEntity = kid; this.reiter = "heiztabelle"; this._wechsel(); };
     this._entEvents(box);
+  }
+  _empfehlung(v) {
+    const m = { annehmen: "ok", beobachten: "abwarten", nein: "nein" };
+    if (v.empfehlung && m[v.empfehlung]) return [m[v.empfehlung], v.empfehlung_grund || ""];
+    const s = +v.sicherheit || 0;
+    return s >= 80 ? ["ok", `ARES ist sich zu ${s} % sicher.`] : ["abwarten", `ARES ist sich erst zu ${s} % sicher.`];
   }
   _heizzeitenKurz(a) {
     const hp = a.heizplan, prog = (hp?.programme || []).find((p) => p.id === a.programm_id) || (hp?.programme || [])[0];
@@ -1773,7 +1782,7 @@ class AresPanel extends HTMLElement {
   /* ------------------------------------------------------------------ Seite 4: Gelernt */
   _gelernt(box) {
     const d = this.d, o = d.optionen;
-    const wartet = (d.offen || []).map((v) => ({ id: v.id, raum: this._raumName(v.daten?.raum) || v.titel, wann: (v.erstellt ? "seit " + v.erstellt.slice(0, 6) : "") + (v.warten_bis && v.warten_bis > new Date().toISOString().slice(0, 16) ? ` · beobachtet weiter bis ${v.warten_bis.slice(8, 10)}.${v.warten_bis.slice(5, 7)}.` : ""), q: v.quelle, text: v.text, grund: (v.details || []).join(" · ") || (v.sicherheit ? `Sicherheit ${v.sicherheit} %` : "") }));
+    const wartet = (d.offen || []).map((v) => ({ v, id: v.id, raum: this._raumName(v.daten?.raum) || v.titel, wann: (v.erstellt ? "seit " + v.erstellt.slice(0, 6) : "") + (v.warten_bis && v.warten_bis > new Date().toISOString().slice(0, 16) ? ` · beobachtet weiter bis ${v.warten_bis.slice(8, 10)}.${v.warten_bis.slice(5, 7)}.` : ""), q: v.quelle, text: v.text, grund: (v.details || []).join(" · ") || (v.sicherheit ? `Sicherheit ${v.sicherheit} %` : "") }));
     const uebernommen = (d.verlauf || []).filter((v) => v.ergebnis === "freigegeben").map((v) => ({ id: v.id, raum: this._raumName(v.raum) || v.titel, wann: v.wann, q: v.quelle, text: v.text || v.titel, grund: v.rueckgaengig ? `Rückgängig gemacht am ${v.rueckgaengig}` : "", kann: !!v.vorschlag && !v.rueckgaengig, weg: !!v.rueckgaengig }));
     const abgelehnt = (d.abgelehnt || []).map((v) => ({ id: v.id, raum: this._raumName(v.daten?.raum) || v.titel, wann: v.abgelehnt_am || "", q: v.quelle, text: v.text || v.titel, grund: "Abgelehnt.", kann: !!v.daten && !!v.text }));
     const wissen = (d.wissen || []).map((w) => ({ id: "raum:" + w.raum, raum: w.name, wann: `aus ${w.lernschritte} Messungen`, q: "heizung",
@@ -1789,7 +1798,8 @@ class AresPanel extends HTMLElement {
     if (!raeume.includes(this.gFilter)) this.gFilter = "Alle";
     const list = t.L.filter((e) => this.gFilter === "Alle" || e.raum === this.gFilter);
     const knopf = (e) => {
-      if (this.gTab === 0) return `<button class="leise k" data-ent="${esc(e.id)}" data-a="nein">Nein danke</button><button class="leise k g" data-ent="${esc(e.id)}" data-a="abwarten">Weiter beobachten</button><button class="gold k" data-ent="${esc(e.id)}" data-a="ok">Übernehmen</button>`;
+      if (this.gTab === 0) { const [emp, grund] = this._empfehlung(e.v || e); const c = (a, g = "") => emp === a ? "gold k" : `leise k${g}`;
+        return `<span style="flex-basis:100%;font-size:12px;color:${G}">ARES empfiehlt: ${({ ok: "Übernehmen", abwarten: "Weiter beobachten", nein: "Nein" })[emp]} – <span style="color:${HE}">${esc(grund)}</span></span><button class="${c("nein")}" data-ent="${esc(e.id)}" data-a="nein">Nein danke</button><button class="${c("abwarten", " g")}" data-ent="${esc(e.id)}" data-a="abwarten">Weiter beobachten</button><button class="${c("ok")}" data-ent="${esc(e.id)}" data-a="ok">Übernehmen</button>`; }
       if (this.gTab === 1) return e.kann ? `<button class="leise k g" data-ent="${esc(e.id)}" data-a="rueckgaengig">Rückgängig</button>` : "";
       if (this.gTab === 2) return `<button class="leise k" data-ent="${esc(e.id)}" data-a="loeschen" data-sicher="Sicher löschen?">Löschen</button>${e.kann ? `<button class="leise k g" data-ent="${esc(e.id)}" data-a="doch">Doch übernehmen</button>` : ""}`;
       return e.id.startsWith("raum:") ? `<button class="leise k g" data-lernen="${esc(e.id)}">Neu lernen</button>` : "";

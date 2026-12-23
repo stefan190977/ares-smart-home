@@ -27,7 +27,7 @@ from .const import (
     OPT_TTS, OPT_ZEIT_AN, OPT_ZEIT_TAGE, OPT_ZEIT_TOL, SIGNAL_UPDATE, STORE_VERSION,
 )
 from .engine import extras, heizung, holz, komfort, licht, puffer as PF, waerme
-from .engine.vorschlaege import Vorschlaege, Vorschlag
+from .engine.vorschlaege import Vorschlaege, Vorschlag, empfehlung_allgemein, empfehlung_heizung
 
 _LOGGER = logging.getLogger(__name__)
 BAD = (None, STATE_UNAVAILABLE, STATE_UNKNOWN, "")
@@ -402,6 +402,8 @@ class AresBrain:
 
     def _vorschlag(self, v: Vorschlag) -> None:
         v.erstellt = dt_util.now().strftime("%d.%m.%Y %H:%M")
+        if not v.empfehlung:
+            v.empfehlung, v.empfehlung_grund = empfehlung_allgemein(v.sicherheit, self.en)
         if self.vorschlaege.neu(v):
             self._zaehle("vorschlaege")
             self._log("vorschlag", v.titel, "New suggestion" if self.en else "Neuer Vorschlag")
@@ -674,17 +676,20 @@ class AresBrain:
                     f"etwa alle {_dauer(1 / (w.loss * 20))} um 1 Grad ab. "
                     "Nimmst du an, weiß ARES damit genauer, wann der Raum warm ist.")
             details = [f"Bisher angenommen: 1 Grad wärmer in {_dauer(1 / (alt_g * 35))}, 1 Grad kühler in {_dauer(1 / (alt_l * 20))}"]
+        emp = empfehlung_heizung(w.lernschritte, w.gain, w.loss, self.en)
         offen = self.vorschlaege.offen.get(vid)
         if offen is not None:
             # schon offen: nur Text und Zahlen aktuell halten
             offen.text, offen.details = text, details
+            offen.empfehlung, offen.empfehlung_grund = emp
             offen.daten = {"raum": r[CONF_ROOM_ID], "wissen": w.as_dict()}
             return
         self._vorschlag(Vorschlag(
             id=vid, quelle="heizung",
             titel=f"{name}: heating behaviour learned" if self.en else f"{name}: Heizverhalten gelernt",
             text=text, details=details,
-            daten={"raum": r[CONF_ROOM_ID], "wissen": w.as_dict()}, sicherheit=extras.fortschritt(w.lernschritte)))
+            daten={"raum": r[CONF_ROOM_ID], "wissen": w.as_dict()}, sicherheit=extras.fortschritt(w.lernschritte),
+            empfehlung=emp[0], empfehlung_grund=emp[1]))
 
     # ------------------------------------------------------------------ Fenster-Erkennung
     def _fenster_pruefen(self, rid: str, r: dict, tr: heizung.Trend, now: float, ist: float | None,

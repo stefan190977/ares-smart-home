@@ -15,6 +15,8 @@ class Vorschlag:
     erstellt: str = ""
     sicherheit: int = 0  # 0–100: wie sicher ARES sich ist
     warten_bis: str = ""  # „Abwarten“: ISO-Datum, bis dahin fragt ARES nicht erneut
+    empfehlung: str = ""  # was ARES selbst raten würde: annehmen | beobachten | nein
+    empfehlung_grund: str = ""
 
     def as_dict(self) -> dict:
         return self.__dict__.copy()
@@ -25,7 +27,9 @@ class Vorschlaege:
 
     def __init__(self, data: dict | None = None):
         data = data or {}
-        self.offen: dict[str, Vorschlag] = {k: Vorschlag(**v) for k, v in data.get("offen", {}).items()}
+        felder = set(Vorschlag.__dataclass_fields__)
+        self.offen: dict[str, Vorschlag] = {k: Vorschlag(**{a: b for a, b in v.items() if a in felder})
+                                            for k, v in data.get("offen", {}).items()}
         self.verlauf: list[dict] = data.get("verlauf", [])
         self.abgelehnt: dict[str, dict] = data.get("abgelehnt", {})
         # ganzer Vorschlag zu jedem abgelehnten – damit „Doch übernehmen“ geht
@@ -87,3 +91,24 @@ class Vorschlaege:
 
     def ist_abgelehnt(self, vid: str) -> bool:
         return vid in self.abgelehnt
+
+
+def empfehlung_heizung(lernschritte: int, gain: float, loss: float, en: bool = False) -> tuple[str, str]:
+    """ARES' eigene Empfehlung zu gelerntem Heizverhalten: annehmen, weiter beobachten oder nein."""
+    if not (0 < gain < 0.08 and 0 < loss < 0.08):
+        return "nein", ("The numbers look implausible – probably a sensor problem." if en else
+                        "Die Zahlen sehen unplausibel aus – vermutlich ein Fühlerproblem.")
+    if loss > 0.035:
+        return "beobachten", ("The room cooled down unusually fast – maybe a window was open. Better keep watching." if en else
+                              "Der Raum ist ungewöhnlich schnell abgekühlt – vielleicht war ein Fenster offen. Besser noch beobachten.")
+    if lernschritte < 300:
+        return "beobachten", (f"Only {lernschritte} measurements so far – a few more days make it more accurate." if en else
+                              f"Erst {lernschritte} Messungen – ein paar Tage mehr machen es genauer.")
+    return "annehmen", (f"Enough measurements ({lernschritte}) and the values fit a normal room." if en else
+                        f"Genug Messungen ({lernschritte}) und die Werte passen zu einem normalen Raum.")
+
+
+def empfehlung_allgemein(sicherheit: int, en: bool = False) -> tuple[str, str]:
+    if sicherheit >= 80:
+        return "annehmen", (f"ARES is {sicherheit} % sure." if en else f"ARES ist sich zu {sicherheit} % sicher.")
+    return "beobachten", (f"ARES is only {sicherheit} % sure so far." if en else f"ARES ist sich erst zu {sicherheit} % sicher.")

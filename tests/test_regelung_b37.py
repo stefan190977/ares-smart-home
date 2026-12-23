@@ -33,3 +33,15 @@ def test_vorschlag_abwarten():
     assert len(v.aktuell("2026-12-23T08:00")) == 1
     # alte gespeicherte Daten ohne warten_bis laden weiter
     assert Vorschlaege({"offen": {"b": {"id": "b", "quelle": "q", "titel": "t", "text": "x"}}}).offen["b"].warten_bis == ""
+
+
+def test_empfehlung_heizung():
+    from custom_components.ares_smart_home.engine.vorschlaege import empfehlung_heizung, empfehlung_allgemein, Vorschlaege
+    assert empfehlung_heizung(351, 0.0065, 0.0117)[0] == "annehmen"
+    assert empfehlung_heizung(120, 0.0065, 0.0117)[0] == "beobachten"
+    assert empfehlung_heizung(676, 0.0157, 0.06)[0] == "beobachten"
+    assert empfehlung_heizung(500, -0.1, 0.01)[0] == "nein"
+    assert empfehlung_allgemein(90)[0] == "annehmen"
+    # alte gespeicherte Vorschläge ohne neue Felder laden weiter
+    v = Vorschlaege({"offen": {"x": {"id": "x", "quelle": "q", "titel": "t", "text": "", "unbekannt": 1}}})
+    assert v.offen["x"].empfehlung == ""
