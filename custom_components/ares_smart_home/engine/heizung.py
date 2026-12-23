@@ -77,6 +77,9 @@ def lerne(w: RaumWissen, ventil_pct: float | None, trend: float | None, vorlauf:
             return True
     elif ventil_pct == 0 and ist - aussen > 5 and trend < 0:
         loss = -trend / (ist - aussen)
+        # Ausreißer: kühlt es viel schneller ab als sonst, war fast sicher ein Fenster/eine Tür offen
+        if w.n_loss >= 20 and loss > 3 * w.loss:
+            return False
         if 0.001 < loss < 0.2:
             w.loss = round((1 - ALPHA) * w.loss + ALPHA * loss, 5)
             w.n_loss += 1

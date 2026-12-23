@@ -17,7 +17,7 @@ const GRUPPEN = [
   ["pv", "PV", [["solar", "Solar"]]],
   ["strom", "Strom", [["strom", "Strompreis"]]],
   ["haus", "Haus", [["haus", "Einstellungen"], ["ansagen", "Ansagen"]]],
-  ["ares", "ARES", [["uebersicht", "Heute"], ["gelernt", "Gelernt"], ["lernt", "Lernt noch"], ["woche", "Woche"], ["probleme", "Läuft alles?"], ["ereignisse", "Ereignisse"], ["teilen", "Teilen"]]],
+  ["ares", "ARES", [["uebersicht", "Heute"], ["gelernt", "Gelernt"], ["woche", "Verlauf"], ["probleme", "Läuft alles?"]]],
 ];
 const REITER = GRUPPEN.flatMap(([, , l]) => l);
 const GRUPPE_VON = Object.fromEntries(GRUPPEN.flatMap(([g, , l]) => l.map(([k]) => [k, g])));
@@ -124,6 +124,8 @@ const HILFE = {
 const SCHRITTE = ["Wärmequelle", "Räume", "Heizzeiten", "Licht", "Solar", "Benachrichtigungen"];
 // Räume und Heizzeiten liegen unter „Heizung“ – in der Einrichtung nur noch diese Schritte
 const SICHTBAR = [1, 4, 5, 6];
+// zusammengelegte Reiter: alte Namen führen auf die neue Seite
+const ALT_REITER = { e2: "raeume", e3: "heiztabelle", lernt: "gelernt", ereignisse: "woche", teilen: "probleme" };
 const ICON = {
   zeit: "M12 6v6l4 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18", temp: "M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0",
   holz: "M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-4 2-5c0 2 1 3 2 3c0-3 0-5 1-8", x: "M6 6l12 12M18 6L6 18", ok: "M5 12l5 5L20 7",
@@ -138,7 +140,7 @@ const laden = () => geladen || (geladen = Promise.all(["ares-card", "ares-heizpl
 class AresPanel extends HTMLElement {
   constructor() {
     super();
-    const h = ({ e2: "raeume", e3: "heiztabelle" })[(location.hash || "").slice(1)] || (location.hash || "").slice(1);
+    const h = ALT_REITER[(location.hash || "").slice(1)] || (location.hash || "").slice(1);
     this.reiter = REITER.some(([k]) => k === h) ? h : null;
     if (/^e\d$/.test(this.reiter || "")) this.schritt = +this.reiter[1];
     this.schritt = 1; this.raumIdx = 0; this.gTab = 0; this.gFilter = "Alle"; this.zusatz = {};
@@ -175,7 +177,7 @@ class AresPanel extends HTMLElement {
       const sig = this._raumSig(); if (sig !== this._sig) { this._sig = sig; this._seite(); }
     }
     const jetzt = Date.now();
-    if (jetzt - (this._zuletzt || 0) > 15000 && !this._tippt && ["anlage", "gelernt", "uebersicht", "licht", "ereignisse", "probleme", "test", "raeume"].includes(this.reiter) || (this.reiter === "solar" && !this._sSetup && this.d?.optionen && !this._tippt)) {
+    if (jetzt - (this._zuletzt || 0) > 15000 && !this._tippt && ["anlage", "gelernt", "uebersicht", "licht", "ereignisse", "woche", "probleme", "test", "raeume"].includes(this.reiter) || (this.reiter === "solar" && !this._sSetup && this.d?.optionen && !this._tippt)) {
       this._zuletzt = jetzt; this._laden().then(() => { if (!this._tippt) this._seite(); });
     }
   }
@@ -259,6 +261,7 @@ class AresPanel extends HTMLElement {
     this._seite();
   }
   _wechsel() {
+    if (ALT_REITER[this.reiter]) this.reiter = ALT_REITER[this.reiter];
     (this._letzter = this._letzter || {})[GRUPPE_VON[this.reiter]] = this.reiter;
     if (/^e\d$/.test(this.reiter)) {
       this.schritt = +this.reiter[1]; this._finden = null;
@@ -323,13 +326,13 @@ class AresPanel extends HTMLElement {
     if (!this.d) { box.innerHTML = `<div class="leer">Lädt …</div>`; return; }
     if (this.reiter === "raeume") return this._raeumeSeite(box);
     if (this.reiter === "anlage") return this._anlage(box);
-    if (this.reiter === "gelernt") return this._gelernt(box);
+    if (this.reiter === "gelernt") return this._zusammen(box, [["", (b) => this._gelernt(b)], ["Lernt noch", (b) => this._lerntNoch(b)]]);
     if (this.reiter === "uebersicht") return this._heute(box);
     if (this.reiter === "licht") return this._lichtSeite(box);
     if (this.reiter === "solar") return this._solar(box);
     if (this.reiter === "test") return this._test(box);
-    if (this.reiter === "woche") return this._wocheSeite(box);
-    if (this.reiter === "probleme") return this._probleme(box);
+    if (this.reiter === "woche") return this._zusammen(box, [["", (b) => this._wocheSeite(b)], ["Ereignisse", (b) => this._ereignisse(b)]]);
+    if (this.reiter === "probleme") return this._zusammen(box, [["", (b) => this._probleme(b)], ["Teilen", (b) => this._teilen(b)]]);
     if (this.reiter === "strom") return this._stromSeite(box);
     if (this.reiter === "teilen") return this._teilen(box);
     if (this.reiter === "lernt") return this._lerntNoch(box);
@@ -339,6 +342,10 @@ class AresPanel extends HTMLElement {
     if (this.reiter === "einrichten") return this._einrichtenStart(box);
     if (/^e\d$/.test(this.reiter)) { this.schritt = +this.reiter[1]; }
     return this._einrichten(box);
+  }
+  _zusammen(box, teile) {
+    box.innerHTML = `<div style="width:100%;display:flex;flex-direction:column;align-items:center;gap:26px">${teile.map(([t], i) => `${t ? `<div style="width:1200px;max-width:100%;display:flex;align-items:center;gap:14px;margin-top:6px"><span style="font-family:'Space Grotesk';font-size:22px;font-weight:700">${t}</span><span style="flex:1;height:1px;background:${LI}"></span></div>` : ""}<div data-teil="${i}" style="width:100%;display:flex;justify-content:center"></div>`).join("")}</div>`;
+    teile.forEach(([, fn], i) => { try { fn(box.querySelector(`[data-teil="${i}"]`)); } catch (e) { console.error("ARES Teilseite", e); } });
   }
   _einbetten(box, tag, cfg) {
     box.innerHTML = "";

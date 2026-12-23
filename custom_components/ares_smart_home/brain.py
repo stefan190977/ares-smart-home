@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_BOILER, CONF_CLIMATE, CONF_FLOW, CONF_LIGHTS, CONF_OUTDOOR, CONF_PERSONS,
-    CONF_REGELT, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY,
+    CONF_REGELT, CONF_ROOM_ID, CONF_ROOM_NAME, CONF_ROOMS, CONF_TEMP, CONF_VALVE, CONF_WINDOW, CONF_WORKDAY, CONF_MEHR_FENSTER,
     DEFAULTS, DOMAIN, EVENT_BERICHT, EVENT_FENSTER, EVENT_LEARNED, EVENT_PROPOSAL, EVENT_URLAUB,
     CONF_ERZEUGER_LAEUFT, CONF_PUFFER_MITTE, CONF_PUFFER_OBEN, CONF_PUFFER_UNTEN, EVENT_SCHUTZ, EVENT_TAKTEN, OPT_ERZEUGER, OPT_LEISTUNG_AN, OPT_MAX_AKTIONEN,
     OPT_PUFFER_MIN, OPT_SPRACHE, OPT_T_MAX, OPT_T_MIN, OPT_TAKT_STARTS,
@@ -616,11 +616,20 @@ class AresBrain:
             ventil = self._ventil(r)
             rd = self.data["raeume"].setdefault(rid, {})
             w = heizung.RaumWissen.from_dict(rd.get("lernen"))
-            fenster = r.get(CONF_WINDOW) and (s := self.hass.states.get(r[CONF_WINDOW])) and s.state == STATE_ON
+            fenster_ids = [r.get(CONF_WINDOW)] + list(r.get(CONF_MEHR_FENSTER) or [])
+            fenster = any(f and (s := self.hass.states.get(f)) and s.state == STATE_ON for f in fenster_ids)
             vermutet = self._fenster_pruefen(rid, r, tr, now, ist, soll, bool(fenster))
             if vermutet:
                 fenster = True
-            if not fenster and r.get(OPT_ROOM_LEARN, True) and heizung.lerne(w, ventil, trend, vorlauf, ist, aussen):
+            # nach offenem Fenster 30 Min. nicht lernen – die Temperatur erholt sich erst, der Trend ist verfälscht
+            zuletzt = getattr(self, "_fenster_zuletzt", None)
+            if zuletzt is None:
+                zuletzt = self._fenster_zuletzt = {}
+            # auch ohne Fensterkontakt: plötzlicher Temperatursturz = jemand hat gelüftet (nur fürs Lernen, keine Meldung)
+            if fenster or extras.fenster_sturz(tr.punkte, now, float(self.p(OPT_FENSTER_ABFALL))):
+                zuletzt[rid] = now
+            nachlauf = now - zuletzt.get(rid, 0) < 1800
+            if not fenster and not nachlauf and r.get(OPT_ROOM_LEARN, True) and heizung.lerne(w, ventil, trend, vorlauf, ist, aussen):
                 rd["lernen"] = w.as_dict()
                 self._save_pending = True
             aktiv = heizung.RaumWissen.from_dict(rd.get("aktiv") or rd.get("lernen"))

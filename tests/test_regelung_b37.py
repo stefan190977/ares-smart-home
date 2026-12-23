@@ -45,3 +45,13 @@ def test_empfehlung_heizung():
     # alte gespeicherte Vorschläge ohne neue Felder laden weiter
     v = Vorschlaege({"offen": {"x": {"id": "x", "quelle": "q", "titel": "t", "text": "", "unbekannt": 1}}})
     assert v.offen["x"].empfehlung == ""
+
+
+def test_lernen_ignoriert_ausreisser():
+    from custom_components.ares_smart_home.engine import heizung
+    w = heizung.RaumWissen(gain=0.01, loss=0.01, n_gain=50, n_loss=50)
+    # normal: wird gelernt
+    assert heizung.lerne(w, 0, -0.2, 50, 20, 0) is True
+    # viel zu schnell abgekühlt (Fenster): ignoriert
+    vorher = w.loss
+    assert heizung.lerne(w, 0, -1.5, 50, 20, 0) is False and w.loss == vorher
