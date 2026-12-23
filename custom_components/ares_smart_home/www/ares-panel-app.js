@@ -684,13 +684,20 @@ class AresPanel extends HTMLElement {
             ${this._herkunft(e) ? `<span class="badge">${esc(this._herkunft(e))}</span>` : ""}<button class="x" data-thx="${i}" aria-label="entfernen">×</button></div>`).join("")}
           ${z.neuTh ? `<div style="display:flex;gap:6px">${this._select("klima", "", "data-thneu")}<button class="x" data-thab aria-label="abbrechen">×</button></div>` : `<button class="add" data-thadd>+ Thermostat hinzufügen</button>`}</div>
         <div class="box" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
-          <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Sensoren (${sens.length})</span><span style="font-size:12px;color:${MU2}">Raumtemperatur = ${({ mittel: "Mittelwert", min: "Minimum", max: "Maximum" })[misch]}</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Sensoren (${sens.length})</span><span style="font-size:12px;color:${MU2}">Regelt nach: ${({ mittel: "Mittelwert", raum: "nur Raumfühler", zusatz: "nur Thermostat-Fühler", min: "kältestem Fühler", max: "wärmstem Fühler" })[misch] || "Mittelwert"}</span></div>
           ${sens.map((s, i) => `<div class="zeile"><span class="typ" style="background:${s.c}">${s.typ}</span><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(this._n(s.e))}</div><div style="font-size:12px;color:${MU};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.e}</div></div>
             <span style="font-family:'Space Grotesk';font-size:17px;font-weight:700">${this._wert(s.e)}</span><button class="x" data-sx="${i}" aria-label="entfernen">×</button></div>`).join("")}
           ${z.neuS ? `<div style="display:flex;gap:6px"><select class="rolle" data-styp style="width:120px"><option ${z.neuS === "Temperatur" ? "selected" : ""}>Temperatur</option><option ${z.neuS === "Fenster" ? "selected" : ""}>Fenster</option></select>${this._select(z.neuS === "Fenster" ? "fenster" : "temp", "", "data-sneu")}<button class="x" data-sab aria-label="abbrechen">×</button></div>`
             : `<button class="add" data-sadd>+ Sensor hinzufügen</button>`}</div></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:${HE};align-items:center">
-        <span class="box" style="padding:4px 12px;border-radius:10px">Mehrere Fühler: ${[["mittel", "Mittelwert"], ["min", "Minimum"], ["max", "Maximum"]].map(([k, n]) => `<button data-misch="${k}" style="background:none;border:0;padding:8px 6px;font-size:13px;color:${k === misch ? TX : HE};font-weight:${k === misch ? 700 : 400}">${n}</button>`).join("·")}</span>
+        <div class="box" style="flex-basis:100%;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+          <span class="cap">Regelung in diesem Raum</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="min-width:120px">Wonach regeln</span>
+            <div role="radiogroup" aria-label="Wonach regeln" style="display:flex;flex-wrap:wrap;border:1px solid ${LI};border-radius:12px;overflow:hidden">${[["mittel", "Mittelwert (alle)"], ["raum", "Nur Raumfühler"], ["zusatz", "Nur Thermostat-Fühler"], ["min", "Kältester"], ["max", "Wärmster"]].map(([k, n]) => `<button role="radio" aria-checked="${k === misch}" data-misch="${k}" style="min-height:40px;padding:8px 12px;border:0;font-size:13px;font-weight:600;background:${k === misch ? G : K3};color:${k === misch ? "#1a1408" : HE}">${n}</button>`).join("")}</div></div>
+          <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+            <label style="display:flex;align-items:center;gap:8px">So viel über Soll heizen <input type="text" inputmode="decimal" data-hyst="schaltabstand_oben" value="${r.schaltabstand_oben == null ? "" : String(r.schaltabstand_oben).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:80px"> K</label>
+            <label style="display:flex;align-items:center;gap:8px">So viel unter Soll wieder anfangen <input type="text" inputmode="decimal" data-hyst="schaltabstand_unten" value="${r.schaltabstand_unten == null ? "" : String(r.schaltabstand_unten).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:80px"> K</label></div>
+          <div style="font-size:12px;color:${MU}">Beispiel Soll 17 °C, 0,2 über / 0,3 unter: aus bei 17,2 °C, wieder an bei 16,7 °C. Leer = allgemeiner Wert (${this._hystAllg()} K), 0 = genau beim Soll. „Nur Thermostat-Fühler“ nimmt die weiteren Temperatur-Fühler (z. B. am Thermostat).</div></div>
         <span class="box" style="padding:8px 12px;border-radius:10px">Fenster offen → alle Thermostate zu</span>
         <span class="box" style="padding:8px 12px;border-radius:10px">Fühler fällt aus → ARES nimmt die anderen</span></div>`;
     }
@@ -735,9 +742,11 @@ class AresPanel extends HTMLElement {
         this.zusatz = {}; this._tippt = false; aendern();
       };
       box.querySelectorAll("[data-misch]").forEach((b) => b.onclick = () => { r.fuehler_mischung = b.dataset.misch; aendern(); });
+      box.querySelectorAll("[data-hyst]").forEach((inp) => inp.onchange = () => { const k = inp.dataset.hyst, v = inp.value.trim().replace(",", "."); if (v === "") delete r[k]; else { const n = Math.max(0, Math.min(2, parseFloat(v))); if (isNaN(n)) return; r[k] = Math.round(n * 10) / 10; } this._tippt = false; aendern(); });
     }
     this._schrittEvents(box, () => this._s2speichern());
   }
+  _hystAllg() { const v = (this.d?.optionen || {}).reg_hysterese; return String(v == null || v === "" ? 0.3 : v).replace(".", ","); }
   async _s2speichern() {
     const ohne = this.entwurf.rooms.find((r) => !r.climate);
     if (ohne) { this._msg = ["err", `„${ohne.name}“ braucht noch ein Thermostat.`]; this.raumIdx = this.entwurf.rooms.indexOf(ohne); this._seite(); return false; }
