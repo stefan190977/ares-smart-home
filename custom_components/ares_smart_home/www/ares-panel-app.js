@@ -11,7 +11,7 @@ const slug = (n) => String(n).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, 
 const farbe = (v) => isNaN(v) ? TX : v >= 45 ? "#ffb08a" : v >= 30 ? "#ffd39a" : v < 15 ? "#9cc4ff" : TX;
 
 const GRUPPEN = [
-  ["setup", "Einrichten", [["einrichten", "Übersicht"], ["e1", "Wärmequelle"], ["e2", "Räume"], ["e3", "Heizzeiten"], ["e4", "Licht"], ["e5", "Solar"], ["e6", "Benachrichtigungen"]]],
+  ["setup", "Einrichten", [["einrichten", "Übersicht"], ["e1", "Wärmequelle"], ["e4", "Licht"], ["e5", "Solar"], ["e6", "Benachrichtigungen"]]],
   ["heizung", "Heizung", [["raeume", "Räume"], ["heiztabelle", "Heizzeiten"], ["anlage", "Wärmequelle & Anlage"], ["test", "Testmodus"]]],
   ["licht", "Licht", [["licht", "Licht"]]],
   ["pv", "PV", [["solar", "Solar"]]],
@@ -122,6 +122,8 @@ const HILFE = {
     ["Programm wählen, „Code kopieren“ und weitergeben.", "Code einfügen, Raum wählen, „Als neues Programm übernehmen“."], "Raumnamen und Geräte werden nicht mitgeschickt."],
 };
 const SCHRITTE = ["Wärmequelle", "Räume", "Heizzeiten", "Licht", "Solar", "Benachrichtigungen"];
+// Räume und Heizzeiten liegen unter „Heizung“ – in der Einrichtung nur noch diese Schritte
+const SICHTBAR = [1, 4, 5, 6];
 const ICON = {
   zeit: "M12 6v6l4 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18", temp: "M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0",
   holz: "M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-4 2-5c0 2 1 3 2 3c0-3 0-5 1-8", x: "M6 6l12 12M18 6L6 18", ok: "M5 12l5 5L20 7",
@@ -136,7 +138,7 @@ const laden = () => geladen || (geladen = Promise.all(["ares-card", "ares-heizpl
 class AresPanel extends HTMLElement {
   constructor() {
     super();
-    const h = (location.hash || "").slice(1);
+    const h = ({ e2: "raeume", e3: "heiztabelle" })[(location.hash || "").slice(1)] || (location.hash || "").slice(1);
     this.reiter = REITER.some(([k]) => k === h) ? h : null;
     if (/^e\d$/.test(this.reiter || "")) this.schritt = +this.reiter[1];
     this.schritt = 1; this.raumIdx = 0; this.gTab = 0; this.gFilter = "Alle"; this.zusatz = {};
@@ -309,11 +311,11 @@ class AresPanel extends HTMLElement {
           Im Moment regelt ARES noch keinen Raum – deine Thermostate laufen wie bisher (z. B. über die CCU).</p>
         <div class="box" style="display:flex;flex-direction:column;gap:8px;font-size:14px;color:${HE};line-height:1.5">
           <span class="cap">So geht's</span>
-          <span>1. Unter <b style="color:${TX}">Einrichten → Räume</b> einen Raum antippen.</span>
-          <span>2. <b style="color:${TX}">„ARES regelt diesen Raum“</b> einschalten und „Weiter“ drücken.</span>
+          <span>1. Unter <b style="color:${TX}">Heizung → Räume</b> einen Raum antippen.</span>
+          <span>2. Oben <b style="color:${TX}">„ARES regelt“</b> drücken.</span>
           <span>3. Hier die Heizzeiten einstellen. Tipp: erst mit einem Raum ausprobieren.</span></div>
         <button class="gold" data-zuraeumen style="align-self:flex-start">Zu den Räumen</button></div>`;
-      box.querySelector("[data-zuraeumen]").onclick = () => { this.reiter = "e2"; this._wechsel(); };
+      box.querySelector("[data-zuraeumen]").onclick = () => { this.reiter = "raeume"; this._wechsel(); };
       return;
     }
     const embed = { heiztabelle: ["ares-heizplan-card", this._hpEntity ? { entity: this._hpEntity } : {}] }[this.reiter];
@@ -489,8 +491,8 @@ class AresPanel extends HTMLElement {
   _kopf(n) {
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:14px"><div class="logo" style="width:44px;height:44px;font-size:20px">A</div>
-      <div><div style="font-family:'Space Grotesk';font-weight:700;font-size:20px">ARES Smart Home einrichten</div><div style="font-size:13px;color:${MU}">Schritt ${n} von ${SCHRITTE.length} · ${SCHRITTE[n - 1]}</div></div></div>
-      <div style="display:flex;gap:6px">${SCHRITTE.map((s, i) => `<button data-sprung="${i + 1}" aria-label="Schritt ${i + 1}: ${s}" title="${s}" style="width:40px;height:16px;border:0;padding:5px 0;background:transparent"><span style="display:block;height:6px;border-radius:3px;background:${i < n ? G : LI}"></span></button>`).join("")}</div></div>
+      <div><div style="font-family:'Space Grotesk';font-weight:700;font-size:20px">ARES Smart Home einrichten</div><div style="font-size:13px;color:${MU}">Schritt ${SICHTBAR.indexOf(n) + 1} von ${SICHTBAR.length} · ${SCHRITTE[n - 1]}</div></div></div>
+      <div style="display:flex;gap:6px">${SICHTBAR.map((nr, i) => [nr, SCHRITTE[nr - 1]]).map(([nr, s], i) => `<button data-sprung="${nr}" aria-label="Schritt ${i + 1}: ${s}" title="${s}" style="width:40px;height:16px;border:0;padding:5px 0;background:transparent"><span style="display:block;height:6px;border-radius:3px;background:${nr <= n ? G : LI}"></span></button>`).join("")}</div></div>
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}`;
   }
   _fuss(n, weiterText = "Weiter") {
@@ -499,18 +501,20 @@ class AresPanel extends HTMLElement {
       <button class="gold" data-weiter>${weiterText}</button></div>`;
   }
   _zuSchritt(n) {
+    if (!SICHTBAR.includes(n)) { const vor = n > this.schritt; n = vor ? (SICHTBAR.find((x) => x > n) ?? SICHTBAR[SICHTBAR.length - 1]) : ([...SICHTBAR].reverse().find((x) => x < n) ?? 1); }
     this.schritt = n;
     if (/^e\d$/.test(this.reiter)) { this.reiter = `e${n}`; (this._letzter = this._letzter || {})[GRUPPE_VON[this.reiter]] = this.reiter; history.replaceState(null, "", "#" + this.reiter); this.render(); }
     else this._seite();
   }
   _schrittEvents(box, speichern) {
     box.querySelectorAll("[data-sprung]").forEach((b) => b.onclick = async () => { if (await speichern()) this._zuSchritt(+b.dataset.sprung); });
-    const z = box.querySelector("[data-zurueck]"); if (z) z.onclick = async () => { if (await speichern()) this._zuSchritt(this.schritt - 1); };
+    const z = box.querySelector("[data-zurueck]"); if (z) z.onclick = async () => { if (await speichern()) this._zuSchritt([...SICHTBAR].reverse().find((x) => x < this.schritt) ?? 1); };
     const zs = box.querySelector("[data-zurstart]"); if (zs) zs.onclick = async () => { if (await speichern()) { this.reiter = "einrichten"; this._wechsel(); } };
     const w = box.querySelector("[data-weiter]"); if (w) w.onclick = async () => {
       w.disabled = true; w.textContent = "Speichert …";
       if (await speichern()) {
-        if (this.schritt < SCHRITTE.length) return this._zuSchritt(this.schritt + 1);
+        const naechst = SICHTBAR.find((x) => x > this.schritt);
+        if (naechst) return this._zuSchritt(naechst);
         this.reiter = "raeume"; this.raumIdx = 0; this._wechsel(); this._msg = ["ok", "Fertig ✓ – ARES ist eingerichtet. Hier stellst du jetzt jeden Raum ein."]; this._seite();
       } else { w.disabled = false; w.textContent = "Weiter"; }
     };
@@ -526,8 +530,7 @@ class AresPanel extends HTMLElement {
     const ziel = o.benachrichtigung ? o.benachrichtigung.replace(/^mobile_app_/, "Handy: ").replace(/^alexa_media_/, "Alexa: ").replace(/_/g, " ") : "nur in Home Assistant";
     const K = [
       ["e1", "Wärmequelle", "M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-4 2-5c0 2 1 3 2 3c0-3 0-5 1-8", "#ffb08a", `${art.name}${fuehler ? ` · ${fuehler} Fühler` : ""}`, !!o.waermeerzeuger || fuehler > 0],
-      ["e2", "Räume & Fühler", "M3 11l9-7 9 7M5 10v10h14V10", G, rooms.length ? `${rooms.length} Räume · ${geregelt ? `${geregelt} von ARES geregelt` : "ARES beobachtet nur"}` : "noch keine Räume", rooms.length > 0],
-      ["e3", "Heizzeiten", "M12 6v6l4 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18", "#ffd39a", geregelt ? `${geregelt} ${geregelt === 1 ? "Raum" : "Räume"} mit Heiztabelle` : "erst bei einem Raum „ARES regelt“ einschalten", geregelt > 0],
+      ["raeume", "Räume & Heizzeiten", "M3 11l9-7 9 7M5 10v10h14V10", G, rooms.length ? `${rooms.length} Räume · ${geregelt ? `${geregelt} von ARES geregelt` : "ARES beobachtet nur"} · jetzt unter „Heizung“` : "noch keine Räume – unter „Heizung → Räume“", rooms.length > 0],
       ["e4", "Licht & Personen", "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3", "#f2c46a", `${L(o.lights).length} Lichter · ${L(o.persons).length} Personen`, L(o.lights).length > 0],
       ["e5", "Solar & Akku", "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2", "#9fe0a8", solarN ? `${solarN} Sensoren` : "nicht eingerichtet (optional)", solarN > 0],
       ["e6", "Benachrichtigungen", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4", "#9cc4ff", `${ziel} · Ruhezeit ${String(o.ruhe_von || "22:00").slice(0, 5)}–${String(o.ruhe_bis || "07:00").slice(0, 5)}`, true],
@@ -553,7 +556,7 @@ class AresPanel extends HTMLElement {
         <button class="leise k" data-eexperte>Experten-Einstellungen</button></div></div>`;
     box.querySelectorAll("[data-eschritt]").forEach((b) => b.onclick = () => { this.reiter = b.dataset.eschritt; this._wechsel(); });
     box.querySelector("[data-ealles]").onclick = () => { this.reiter = "e1"; this._wechsel(); };
-    box.querySelector("[data-efinden]").onclick = () => { this.reiter = "e2"; this._wechsel(); this._findenStart(); };
+    box.querySelector("[data-efinden]").onclick = () => { this.reiter = "raeume"; this._wechsel(); this._findenStart(); };
     box.querySelector("[data-etest]").onclick = () => { this.reiter = "test"; this._wechsel(); };
     box.querySelector("[data-eexperte]").onclick = () => { history.pushState(null, "", "/config/integrations/integration/ares_smart_home"); window.dispatchEvent(new CustomEvent("location-changed")); };
   }
@@ -953,12 +956,13 @@ class AresPanel extends HTMLElement {
     return [k && this._h.states[k]?.state, a.current_temperature, a.temperature, a.ventil, a.grund, a.preset_mode, a.plan, fu, alle, (this.d?.offen || []).length].join("~");
   }
   _raeumeSeite(box) {
+    if (this._finden) return this._findenSeite(box);
     const rs = this.entwurf.rooms;
     if (!rs.length) {
       box.innerHTML = `<div class="karte" style="width:880px;max-width:100%;padding:30px 44px;gap:16px"><h1 style="font-size:30px">Räume</h1>
         <p style="margin:0;font-size:15px;color:${HE};line-height:1.6">Noch kein Raum eingerichtet. ARES sucht deine Thermostate, Fühler und Fenster selbst – danach landest du automatisch hier.</p>
         <button class="gold" data-rfinden style="align-self:flex-start">Geräte automatisch finden</button></div>`;
-      box.querySelector("[data-rfinden]").onclick = () => { this.reiter = "e2"; this._wechsel(); this._findenStart(); };
+      box.querySelector("[data-rfinden]").onclick = () => { this.reiter = "raeume"; this._wechsel(); this._findenStart(); };
       return;
     }
     if (this.raumIdx >= rs.length) this.raumIdx = rs.length - 1;
@@ -1082,7 +1086,7 @@ class AresPanel extends HTMLElement {
     if (q("[data-neuok]")) { const anlegen = () => { const n = q("[data-neuname]").value.trim(); if (!n) return; let id = slug(n), i = 2; while (rs.some((x) => x.id === id)) id = `${slug(n)}_${i++}`;
       rs.push({ id, name: n, fuehler_mischung: "mittel" }); this.raumIdx = rs.length - 1; this.zusatz = { geraete: 1, neuTh: 1 }; this._tippt = false; this._msg = ["ok", "Raum angelegt – wähle jetzt das Thermostat."]; this._seite(); };
       q("[data-neuok]").onclick = anlegen; q("[data-neuname]").onkeydown = (e) => { if (e.key === "Enter") anlegen(); }; }
-    q("[data-rfinden2]").onclick = () => { this.reiter = "e2"; this._wechsel(); this._findenStart(); };
+    q("[data-rfinden2]").onclick = () => { this.reiter = "raeume"; this._wechsel(); this._findenStart(); };
     q("[data-hzeiten]").onclick = () => { this._hpEntity = kid; this.reiter = "heiztabelle"; this._wechsel(); };
     this._entEvents(box);
   }
@@ -1419,7 +1423,7 @@ class AresPanel extends HTMLElement {
   }
   _findenSeite(box) {
     const f = this._finden;
-    if (f.laedt) { box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:30px 40px;gap:16px">${this._kopf(2)}<div class="leer">ARES schaut sich dein Zuhause an …</div></div>`; return; }
+    if (f.laedt) { box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:30px 40px;gap:16px"><div style="display:flex;align-items:center;gap:14px"><div class="logo" style="width:44px;height:44px;font-size:20px">A</div><div><div style="font-family:'Space Grotesk';font-weight:700;font-size:20px">Geräte automatisch finden</div><div style="font-size:13px;color:${MU}">Heizung → Räume</div></div></div><div class="leer">ARES schaut sich dein Zuhause an …</div></div>`; return; }
     const rs = f.r.rooms, n = rs.filter((x) => x._an).length;
     const info = (x) => {
       const t = [x.climate, ...(x.weitere_thermostate || [])].filter(Boolean).length, fu = [x.temperature_sensor, ...(x.weitere_fuehler || [])].filter(Boolean).length, fe = [x.window_sensor, ...(x.weitere_fenster || [])].filter(Boolean).length;
@@ -1427,7 +1431,7 @@ class AresPanel extends HTMLElement {
       const badge = fu && fe ? ["vollständig", "#9fe0a8", "#18241b"] : !fu ? ["kein Raumfühler", "#f2c46a", "#2a2414"] : ["kein Fenster", "#f2c46a", "#2a2414"];
       return [txt, badge];
     };
-    box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:30px 40px;gap:16px;position:relative">${this._kopf(2)}
+    box.innerHTML = `<div class="karte" style="width:1040px;max-width:100%;padding:30px 40px;gap:16px;position:relative"><div style="display:flex;align-items:center;gap:14px"><div class="logo" style="width:44px;height:44px;font-size:20px">A</div><div><div style="font-family:'Space Grotesk';font-weight:700;font-size:20px">Geräte automatisch finden</div><div style="font-size:13px;color:${MU}">Heizung → Räume</div></div></div>
       <div style="display:flex;align-items:center;gap:12px"><h1 style="font-size:28px">ARES hat ${rs.length} ${rs.length === 1 ? "Raum" : "Räume"} gefunden</h1>
         <button data-hilfe aria-label="Hilfe" style="width:32px;height:32px;border-radius:50%;border:1px solid ${G};background:#2a2318;color:${G};font-weight:700;font-size:15px">?</button></div>
       ${f.hilfe ? `<div role="tooltip" style="background:${TX};color:#1a1408;border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.45;max-width:520px">
