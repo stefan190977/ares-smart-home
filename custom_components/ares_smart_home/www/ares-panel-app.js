@@ -968,7 +968,7 @@ class AresPanel extends HTMLElement {
       const s = this._h.states[this._aresKlima(x)], xa = s?.attributes || {};
       const ic = !s ? "" : xa.fenster ? "🪟" : xa.hvac_action === "heating" ? "🔥" : s.state === "off" ? "⏻" : "✓";
       const vs = (this.d.offen || []).filter((v) => v.daten?.raum === x.id && !(v.warten_bis && v.warten_bis > new Date().toISOString().slice(0, 16))).length;
-      return `<button data-rw="${i}" style="text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:58px;border-radius:12px;padding:8px 12px;background:${i === this.raumIdx ? "#2a2318" : K1};border:${i === this.raumIdx ? `2px solid ${G}` : `1px solid ${LI}`};color:${TX}">
+      return `<button data-rw="${i}" style="text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;border-radius:12px;padding:6px 12px;background:${i === this.raumIdx ? "#2a2318" : K1};border:${i === this.raumIdx ? `2px solid ${G}` : `1px solid ${LI}`};color:${TX}">
         <span style="min-width:0"><b style="font-size:15px">${esc(x.name)}</b><br><span style="font-size:12px;color:${MU}">${xa.current_temperature != null ? `${F(xa.current_temperature)}° · Soll ${F(xa.temperature)}` : !x.ares_regelt ? "nur beobachten" : "–"}</span></span>
         <span style="display:flex;gap:6px;align-items:center">${vs ? `<span style="background:#c0563a;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px">${vs}</span>` : ""}${ic}</span></button>`;
     }).join("");
@@ -980,10 +980,10 @@ class AresPanel extends HTMLElement {
         ${z.umbenennen ? `<div style="display:flex;gap:8px"><input type="text" data-umname value="${esc(r.name)}" style="font-size:18px;width:260px"><button class="gold k" data-umok>OK</button></div>`
           : `<h1 style="font-size:26px;cursor:pointer" data-um title="Antippen zum Umbenennen">${esc(r.name)} <span style="font-size:13px;color:${MU2};font-family:Inter;font-weight:400">✎</span></h1>`}
         ${seg("data-rmodus", [["aus", "Beobachten"], ["test", "Testen"], ["an", "ARES regelt"]], modus)}</div>
-      ${ks ? `<div class="vier" style="display:grid;grid-template-columns:1fr 1fr 1fr 2fr;gap:12px">
-        <div><div class="cap" style="color:${MU}">Ist · regelt nach</div><div style="font-family:'Space Grotesk';font-size:36px;font-weight:700">${F(a.current_temperature)}°</div></div>
-        <div><div class="cap" style="color:${MU}">Soll</div><div style="font-family:'Space Grotesk';font-size:36px;font-weight:700">${F(a.temperature)}°</div></div>
-        <div><div class="cap" style="color:${MU}">Ventil</div><div style="font-family:'Space Grotesk';font-size:36px;font-weight:700;color:${a.ventil > 0 ? "#ffb08a" : TX}">${a.ventil ?? "–"} %</div></div>
+      ${ks ? `<div class="vier" style="display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:18px">
+        <div><div class="cap" style="color:${MU}">Ist · regelt nach</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700">${F(a.current_temperature)}°</div></div>
+        <div><div class="cap" style="color:${MU}">Soll</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700">${F(a.temperature)}°</div></div>
+        <div><div class="cap" style="color:${MU}">Ventil</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700;color:${a.ventil > 0 ? "#ffb08a" : TX}">${a.ventil ?? "–"} %</div></div>
         <div><div class="cap" style="color:${MU}">Was ARES macht</div><div style="font-size:17px;font-weight:700;margin-top:8px">${esc(a.grund || (a.hvac_action === "heating" ? "Heizt" : "Ruht"))}</div><div style="font-size:13px;color:${MU}">${esc(a.plan || "")}${a.naechster_wechsel ? "" : ""}</div></div></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${seg("data-rhvac", [["auto", "Automatik"], ["heat", "Heizen"], ["off", "Aus"], ["boost", "Boost"]], hv)}
           <span style="font-size:12px;color:${MU2}">${modus === "aus" ? "Beobachten: ARES lernt nur, geregelt wird wie bisher." : modus === "test" ? "Testen: ARES rechnet mit, schaltet aber nichts." : "ARES stellt die Thermostate selbst. Macht die CCU eines auf, bleibt es offen."}</span></div>`
@@ -1008,18 +1008,25 @@ class AresPanel extends HTMLElement {
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Regelung</span><span style="font-size:12px;color:${MU2}">nur dieser Raum</span></div>
       <div style="font-size:13px;color:${MU}">Wonach regeln</div>
       ${seg("data-misch", [["mittel", "Mittelwert (alle)"], ["raum", "Nur Raumfühler"], ["zusatz", "Nur Thermostat-Fühler"], ["min", "Kältester"], ["max", "Wärmster"]], misch)}
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px">So viel über Soll heizen <input type="text" inputmode="decimal" data-hyst="schaltabstand_oben" value="${r.schaltabstand_oben == null ? "" : String(r.schaltabstand_oben).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:80px"> K</label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:14px">So viel unter Soll wieder anfangen <input type="text" inputmode="decimal" data-hyst="schaltabstand_unten" value="${r.schaltabstand_unten == null ? "" : String(r.schaltabstand_unten).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:80px"> K</label>
-      <div style="font-size:12px;color:${MU2}">Leer = allgemeiner Wert (${this._hystAllg()} K). 0 = genau beim Soll. Beispiel Soll 17 °C, 0,2 / 0,3: aus bei 17,2 °C, an bei 16,7 °C.</div>
-      <label class="sw" style="font-size:14px">Vorrang-Raum (bekommt Wärme zuerst, wenn sie knapp ist)<input type="checkbox" data-rflag="vorrang" ${r.vorrang ? "checked" : ""}></label>
-      <label class="sw" style="font-size:14px">In diesem Raum lernen<input type="checkbox" data-rflag="lernen" ${r.lernen !== false ? "checked" : ""}></label></div>`;
+      <div style="display:flex;gap:18px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:8px;font-size:14px">Über Soll heizen <input type="text" inputmode="decimal" data-hyst="schaltabstand_oben" value="${r.schaltabstand_oben == null ? "" : String(r.schaltabstand_oben).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:64px"> K</label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:14px">Unter Soll anfangen <input type="text" inputmode="decimal" data-hyst="schaltabstand_unten" value="${r.schaltabstand_unten == null ? "" : String(r.schaltabstand_unten).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:64px"> K</label></div>
+      <div style="font-size:12px;color:${MU2}">Leer = allgemein (${this._hystAllg()} K). Beispiel Soll 17 °C, 0,2 / 0,3: aus bei 17,2 °C, an bei 16,7 °C.</div>
+      <div style="display:flex;gap:22px;flex-wrap:wrap;font-size:14px">
+        <label style="display:flex;align-items:center;gap:8px" title="bekommt Wärme zuerst, wenn sie knapp ist"><input type="checkbox" data-rflag="vorrang" ${r.vorrang ? "checked" : ""}> Vorrang-Raum</label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-rflag="lernen" ${r.lernen !== false ? "checked" : ""}> In diesem Raum lernen</label></div></div>`;
     // Geräte
     const th = [r.climate, ...(r.weitere_thermostate || [])].filter(Boolean);
     const temp = [r.temperature_sensor, ...(r.weitere_fuehler || [])].filter(Boolean), fen = [r.window_sensor, ...(r.weitere_fenster || [])].filter(Boolean);
     const zeile = (e, typ, farbe, attr, i) => `<div class="zeile">${typ ? `<span class="typ" style="background:${farbe};width:auto;padding:3px 8px">${typ}</span>` : ""}<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(this._n(e))}</div><div style="font-size:12px;color:${MU};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e}</div></div>
       <span style="font-family:'Space Grotesk';font-size:16px;font-weight:700">${this._wert(e)}</span><button class="x" ${attr}="${i}" aria-label="entfernen">×</button></div>`;
-    const geraete = `<div class="karte" style="padding:16px 22px;gap:10px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Geräte im Raum</span><span style="font-size:12px;color:${MU2}">hier direkt ändern · wird sofort gespeichert</span></div>
+    const gOffen = !!(z.geraete || z.neuTh || z.neuS || z.loeschen);
+    const gKurz = `<div class="karte" style="padding:14px 22px;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <span style="font-size:14px">🔧 <b>Geräte im Raum:</b> ${th.length} Thermostat${th.length === 1 ? "" : "e"} · ${temp.length} Fühler · ${fen.length} Fenster</span><button class="leise k g" data-gauf>Bearbeiten</button></div></div>`;
+    const geraete = !gOffen ? "" : `<div data-gzu style="position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px">
+      <div class="karte" style="padding:20px 26px;gap:12px;width:900px;max-width:96vw;max-height:92vh;overflow:auto;background:${K1}">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:20px;font-weight:700">Geräte im Raum · ${esc(r.name)}</span><button class="x" data-gx aria-label="schließen">×</button></div>
+      <div style="font-size:12px;color:${MU2}">Änderungen werden sofort gespeichert.</div>
       <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
         <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;color:${MU}">Thermostate (${th.length}) · regeln gemeinsam</div>
           ${th.map((e, i) => zeile(e, "", "", "data-thx", i)).join("")}
@@ -1029,15 +1036,16 @@ class AresPanel extends HTMLElement {
           ${fen.map((e, i) => zeile(e, "Fenster", "#9cc4ff", "data-fx", i)).join("")}
           ${z.neuS ? `<div style="display:flex;gap:6px"><select class="rolle" data-styp style="width:130px"><option ${z.neuS === "Temperatur" ? "selected" : ""}>Temperatur</option><option ${z.neuS === "Fenster" ? "selected" : ""}>Fenster</option></select>${this._select(z.neuS === "Fenster" ? "fenster" : "temp", "", "data-sneu")}<button class="x" data-ab aria-label="abbrechen">×</button></div>` : `<button class="add" data-sadd>+ Fühler oder Fenster</button>`}</div></div>
       <div style="font-size:12px;color:${MU2}">Der erste Temperatur-Fühler ist der Raumfühler, alle weiteren zählen als Thermostat-Fühler. Ist ein Fenster offen, gehen alle Thermostate im Raum zu.</div>
-      <div style="display:flex;justify-content:flex-end">${z.loeschen ? `<button class="leise k" data-rweg style="color:#e59a8c;border-color:#6a3a2e">Wirklich löschen?</button>` : `<button class="leise k" data-rweg>Raum löschen</button>`}</div></div>`;
+      <div style="display:flex;justify-content:space-between;align-items:center">${z.loeschen ? `<button class="leise k" data-rweg style="color:#e59a8c;border-color:#6a3a2e">Wirklich löschen?</button>` : `<button class="leise k" data-rweg>Raum löschen</button>`}<button class="gold k" data-gx>Fertig</button></div></div></div>`;
     box.innerHTML = `<div class="gl" style="display:flex;gap:18px;width:1280px;max-width:100%;align-items:flex-start">
       <div style="width:250px;display:flex;flex-direction:column;gap:8px;flex:none">${liste}
         ${z.neuRaum ? `<div style="display:flex;gap:6px"><input type="text" data-neuname placeholder="Name" style="flex:1;min-width:0"><button class="gold k" data-neuok>OK</button></div>` : `<button class="add" data-rneu>+ Raum</button>`}
         <button class="leise k g" data-rfinden2 style="margin-top:6px">Geräte automatisch finden</button></div>
-      <div style="flex:1;display:flex;flex-direction:column;gap:14px;min-width:0">${jetzt}${vorschlaege}
-        <div class="zwei" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start">
+      <div class="zwei" style="flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;min-width:0">
+        <div style="display:flex;flex-direction:column;gap:14px;min-width:0">${jetzt}${vorschlaege}</div>
+        <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
           <div class="karte" style="padding:16px 22px;gap:10px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Heizzeiten</span><button class="leise k g" data-hzeiten>Ändern</button></div>${this._heizzeitenKurz(a)}</div>
-          ${regelung}</div>${geraete}</div></div>`;
+          ${regelung}${gKurz}</div></div></div>${geraete}`;
     const q = (s) => box.querySelector(s), alle = (s) => box.querySelectorAll(s);
     const speichern = async () => {
       const rooms = this.entwurf.rooms.map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => !(v === "" || (Array.isArray(v) && !v.length)))));
@@ -1059,20 +1067,23 @@ class AresPanel extends HTMLElement {
     alle("[data-thx]").forEach((b) => b.onclick = () => { const l = [r.climate, ...(r.weitere_thermostate || [])].filter(Boolean); if (l.length <= 1) { this._msg = ["err", "Ein Raum braucht mindestens ein Thermostat."]; return this._seite(); } l.splice(+b.dataset.thx, 1); r.climate = l[0]; r.weitere_thermostate = l.slice(1); speichern(); });
     alle("[data-tx]").forEach((b) => b.onclick = () => { const l = [r.temperature_sensor, ...(r.weitere_fuehler || [])].filter(Boolean); l.splice(+b.dataset.tx, 1); r.temperature_sensor = l[0] || ""; r.weitere_fuehler = l.slice(1); speichern(); });
     alle("[data-fx]").forEach((b) => b.onclick = () => { const l = [r.window_sensor, ...(r.weitere_fenster || [])].filter(Boolean); l.splice(+b.dataset.fx, 1); r.window_sensor = l[0] || ""; r.weitere_fenster = l.slice(1); speichern(); });
-    if (q("[data-thadd]")) q("[data-thadd]").onclick = () => { this.zusatz = { neuTh: 1 }; this._seite(); };
-    if (q("[data-sadd]")) q("[data-sadd]").onclick = () => { this.zusatz = { neuS: "Temperatur" }; this._seite(); };
-    alle("[data-ab]").forEach((b) => b.onclick = () => { this.zusatz = {}; this._tippt = false; this._seite(); });
-    if (q("[data-styp]")) q("[data-styp]").onchange = (e) => { this.zusatz = { neuS: e.target.value }; this._seite(); };
+    if (q("[data-thadd]")) q("[data-thadd]").onclick = () => { this.zusatz = { geraete: 1, neuTh: 1 }; this._seite(); };
+    if (q("[data-sadd]")) q("[data-sadd]").onclick = () => { this.zusatz = { geraete: 1, neuS: "Temperatur" }; this._seite(); };
+    alle("[data-ab]").forEach((b) => b.onclick = () => { this.zusatz = { geraete: 1 }; this._tippt = false; this._seite(); });
+    if (q("[data-gauf]")) q("[data-gauf]").onclick = () => { this.zusatz = { geraete: 1 }; this._seite(); };
+    alle("[data-gx]").forEach((b) => b.onclick = () => { this.zusatz = {}; this._tippt = false; this._seite(); });
+    if (q("[data-gzu]")) q("[data-gzu]").onclick = (e) => { if (e.target === e.currentTarget) { this.zusatz = {}; this._tippt = false; this._seite(); } };
+    if (q("[data-styp]")) q("[data-styp]").onchange = (e) => { this.zusatz = { geraete: 1, neuS: e.target.value }; this._seite(); };
     alle("select").forEach((el) => { el.addEventListener("focus", () => this._tippt = true); el.addEventListener("blur", () => this._tippt = false); });
-    if (q("[data-thneu]")) q("[data-thneu]").onchange = (e) => { const v = e.target.value; if (!v) return; if (!r.climate) r.climate = v; else if (r.climate !== v) r.weitere_thermostate = [...new Set([...(r.weitere_thermostate || []), v])]; this.zusatz = {}; this._tippt = false; speichern(); };
+    if (q("[data-thneu]")) q("[data-thneu]").onchange = (e) => { const v = e.target.value; if (!v) return; if (!r.climate) r.climate = v; else if (r.climate !== v) r.weitere_thermostate = [...new Set([...(r.weitere_thermostate || []), v])]; this.zusatz = { geraete: 1 }; this._tippt = false; speichern(); };
     if (q("[data-sneu]")) q("[data-sneu]").onchange = (e) => { const v = e.target.value; if (!v) return;
       if (this.zusatz.neuS === "Fenster") { if (!r.window_sensor) r.window_sensor = v; else if (r.window_sensor !== v) r.weitere_fenster = [...new Set([...(r.weitere_fenster || []), v])]; }
       else { if (!r.temperature_sensor) r.temperature_sensor = v; else if (r.temperature_sensor !== v) r.weitere_fuehler = [...new Set([...(r.weitere_fuehler || []), v])]; }
-      this.zusatz = {}; this._tippt = false; speichern(); };
-    q("[data-rweg]").onclick = () => { if (!this.zusatz.loeschen) { this.zusatz = { loeschen: 1 }; return this._seite(); } rs.splice(this.raumIdx, 1); this.raumIdx = 0; this.zusatz = {}; speichern(); };
+      this.zusatz = { geraete: 1 }; this._tippt = false; speichern(); };
+    q("[data-rweg]").onclick = () => { if (!this.zusatz.loeschen) { this.zusatz = { geraete: 1, loeschen: 1 }; return this._seite(); } rs.splice(this.raumIdx, 1); this.raumIdx = 0; this.zusatz = {}; speichern(); };
     if (q("[data-rneu]")) q("[data-rneu]").onclick = () => { this.zusatz = { neuRaum: 1 }; this._seite(); setTimeout(() => { this.shadowRoot.querySelector("[data-neuname]")?.focus(); this._tippt = true; }, 30); };
     if (q("[data-neuok]")) { const anlegen = () => { const n = q("[data-neuname]").value.trim(); if (!n) return; let id = slug(n), i = 2; while (rs.some((x) => x.id === id)) id = `${slug(n)}_${i++}`;
-      rs.push({ id, name: n, fuehler_mischung: "mittel" }); this.raumIdx = rs.length - 1; this.zusatz = { neuTh: 1 }; this._tippt = false; this._msg = ["ok", "Raum angelegt – wähle jetzt das Thermostat."]; this._seite(); };
+      rs.push({ id, name: n, fuehler_mischung: "mittel" }); this.raumIdx = rs.length - 1; this.zusatz = { geraete: 1, neuTh: 1 }; this._tippt = false; this._msg = ["ok", "Raum angelegt – wähle jetzt das Thermostat."]; this._seite(); };
       q("[data-neuok]").onclick = anlegen; q("[data-neuname]").onkeydown = (e) => { if (e.key === "Enter") anlegen(); }; }
     q("[data-rfinden2]").onclick = () => { this.reiter = "e2"; this._wechsel(); this._findenStart(); };
     q("[data-hzeiten]").onclick = () => { this._hpEntity = kid; this.reiter = "heiztabelle"; this._wechsel(); };
