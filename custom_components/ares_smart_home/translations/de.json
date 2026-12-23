@@ -483,7 +483,7 @@
       "fields": {
         "k": {
           "name": "Nachbarn",
-          "description": "z. B. {\"load\": 30}"
+          "description": "z. B. load: 30"
         },
         "gewichte": {
           "name": "Gewichte",
