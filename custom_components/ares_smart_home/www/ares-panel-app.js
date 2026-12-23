@@ -980,11 +980,11 @@ class AresPanel extends HTMLElement {
         ${z.umbenennen ? `<div style="display:flex;gap:8px"><input type="text" data-umname value="${esc(r.name)}" style="font-size:18px;width:260px"><button class="gold k" data-umok>OK</button></div>`
           : `<h1 style="font-size:26px;cursor:pointer" data-um title="Antippen zum Umbenennen">${esc(r.name)} <span style="font-size:13px;color:${MU2};font-family:Inter;font-weight:400">✎</span></h1>`}
         ${seg("data-rmodus", [["aus", "Beobachten"], ["test", "Testen"], ["an", "ARES regelt"]], modus)}</div>
-      ${ks ? `<div class="vier" style="display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:18px">
+      ${ks ? `<div style="display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:8px 26px">
         <div><div class="cap" style="color:${MU}">Ist · regelt nach</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700">${F(a.current_temperature)}°</div></div>
         <div><div class="cap" style="color:${MU}">Soll</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700">${F(a.temperature)}°</div></div>
         <div><div class="cap" style="color:${MU}">Ventil</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700;color:${a.ventil > 0 ? "#ffb08a" : TX}">${a.ventil ?? "–"} %</div></div>
-        <div><div class="cap" style="color:${MU}">Was ARES macht</div><div style="font-size:17px;font-weight:700;margin-top:8px">${esc(a.grund || (a.hvac_action === "heating" ? "Heizt" : "Ruht"))}</div><div style="font-size:13px;color:${MU}">${esc(a.plan || "")}${a.naechster_wechsel ? "" : ""}</div></div></div>
+        <div style="grid-column:1/-1;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="cap" style="color:${MU}">Was ARES macht</span><span style="font-size:16px;font-weight:700">${esc(a.grund || (a.hvac_action === "heating" ? "Heizt" : "Ruht"))}</span><span style="font-size:13px;color:${MU}">${esc(a.plan || "")}</span></div></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${seg("data-rhvac", [["auto", "Automatik"], ["heat", "Heizen"], ["off", "Aus"], ["boost", "Boost"]], hv)}
           <span style="font-size:12px;color:${MU2}">${modus === "aus" ? "Beobachten: ARES lernt nur, geregelt wird wie bisher." : modus === "test" ? "Testen: ARES rechnet mit, schaltet aber nichts." : "ARES stellt die Thermostate selbst. Macht die CCU eines auf, bleibt es offen."}</span></div>`
         : `<div style="font-size:14px;color:${HE}">Für diesen Raum gibt es noch kein ARES-Thermostat. Stell oben auf „ARES regelt“ oder „Testen“ – dann erscheint es nach dem Speichern.</div>`}</div>`;
@@ -1007,7 +1007,7 @@ class AresPanel extends HTMLElement {
     const regelung = `<div class="karte" style="padding:16px 22px;gap:10px">
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="cap">Regelung</span><span style="font-size:12px;color:${MU2}">nur dieser Raum</span></div>
       <div style="font-size:13px;color:${MU}">Wonach regeln</div>
-      ${seg("data-misch", [["mittel", "Mittelwert (alle)"], ["raum", "Nur Raumfühler"], ["zusatz", "Nur Thermostat-Fühler"], ["min", "Kältester"], ["max", "Wärmster"]], misch)}
+      ${seg("data-misch", [["mittel", "Mittelwert"], ["raum", "Raumfühler"], ["zusatz", "Thermostat"], ["min", "Kältester"], ["max", "Wärmster"]], misch)}
       <div style="display:flex;gap:18px;flex-wrap:wrap">
         <label style="display:flex;align-items:center;gap:8px;font-size:14px">Über Soll heizen <input type="text" inputmode="decimal" data-hyst="schaltabstand_oben" value="${r.schaltabstand_oben == null ? "" : String(r.schaltabstand_oben).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:64px"> K</label>
         <label style="display:flex;align-items:center;gap:8px;font-size:14px">Unter Soll anfangen <input type="text" inputmode="decimal" data-hyst="schaltabstand_unten" value="${r.schaltabstand_unten == null ? "" : String(r.schaltabstand_unten).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:64px"> K</label></div>
@@ -1038,7 +1038,7 @@ class AresPanel extends HTMLElement {
       <div style="font-size:12px;color:${MU2}">Der erste Temperatur-Fühler ist der Raumfühler, alle weiteren zählen als Thermostat-Fühler. Ist ein Fenster offen, gehen alle Thermostate im Raum zu.</div>
       <div style="display:flex;justify-content:space-between;align-items:center">${z.loeschen ? `<button class="leise k" data-rweg style="color:#e59a8c;border-color:#6a3a2e">Wirklich löschen?</button>` : `<button class="leise k" data-rweg>Raum löschen</button>`}<button class="gold k" data-gx>Fertig</button></div></div></div>`;
     box.innerHTML = `<div class="gl" style="display:flex;gap:18px;width:1280px;max-width:100%;align-items:flex-start">
-      <div style="width:250px;display:flex;flex-direction:column;gap:8px;flex:none">${liste}
+      <div style="width:210px;display:flex;flex-direction:column;gap:8px;flex:none">${liste}
         ${z.neuRaum ? `<div style="display:flex;gap:6px"><input type="text" data-neuname placeholder="Name" style="flex:1;min-width:0"><button class="gold k" data-neuok>OK</button></div>` : `<button class="add" data-rneu>+ Raum</button>`}
         <button class="leise k g" data-rfinden2 style="margin-top:6px">Geräte automatisch finden</button></div>
       <div class="zwei" style="flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;min-width:0">
