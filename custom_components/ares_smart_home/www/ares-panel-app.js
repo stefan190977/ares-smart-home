@@ -1435,7 +1435,7 @@ class AresPanel extends HTMLElement {
         <button data-hilfe aria-label="Hilfe" style="width:32px;height:32px;border-radius:50%;border:1px solid ${G};background:#2a2318;color:${G};font-weight:700;font-size:15px">?</button></div>
       ${f.hilfe ? `<div role="tooltip" style="background:${TX};color:#1a1408;border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.45;max-width:520px">
         <div style="font-weight:700;margin-bottom:4px">Wie findet ARES die Räume?</div>ARES schaut, welche Thermostate und Fühler du in Home Assistant einem Bereich zugeordnet hast. Fehlt etwas, ordne das Gerät in Home Assistant einem Bereich zu oder füge es danach unter „Einzeln prüfen“ von Hand hinzu. Thermostate hinter Better Thermostat & Co. zählt ARES nur einmal.</div>` : ""}
-      <p style="margin:-6px 0 0;font-size:14px;color:${HE}">Aus deinen Bereichen in Home Assistant. Stimmt alles? Häkchen weg = Raum wird nicht übernommen. Was du bei schon vorhandenen Räumen eingestellt hast (z. B. „ARES regelt“), bleibt erhalten.</p>
+      <p style="margin:-6px 0 0;font-size:14px;color:${HE}">Aus deinen Bereichen in Home Assistant. Stimmt alles? Häkchen weg = ARES übernimmt für diesen Raum nichts Neues. Schon vorhandene Räume bleiben immer erhalten – samt „ARES regelt“ und Heizzeiten. Löschen geht nur unter Heizung → Räume.</p>
       <div style="display:flex;flex-direction:column;gap:8px">${rs.map((x, i) => { const [txt, b] = info(x); return `
         <label style="display:flex;align-items:center;gap:14px;background:${K2};border:1px solid ${LI};border-radius:12px;padding:10px 14px;cursor:pointer;${x._an ? "" : "opacity:.6"}">
           <input type="checkbox" data-fr="${i}" ${x._an ? "checked" : ""} aria-label="${esc(x.name)}" style="width:22px;height:22px;accent-color:${G};flex:none">
@@ -1450,7 +1450,13 @@ class AresPanel extends HTMLElement {
     const fl = box.querySelector("[data-flicht]"); if (fl) fl.onchange = () => { f.lichter = fl.checked; };
     box.querySelector("[data-fab]").onclick = () => { this._finden = null; this._seite(); };
     const uebernehmen = async (weiter) => {
-      const neu = rs.filter((x) => x._an).map((x) => { const { _an, _alt, ...rest } = x; return _alt ? { ..._alt, ...rest, id: _alt.id, name: _alt.name, ares_regelt: _alt.ares_regelt, fuehler_mischung: _alt.fuehler_mischung || "mittel" } : { ...rest, fuehler_mischung: "mittel" }; });
+      // vorhandene Räume werden hier nie gelöscht (nur über „Raum löschen“) – abgewählte bleiben, wie sie sind
+      const vorhanden = kopie(this.d.optionen.rooms || []);
+      const geaendert = new Map(); const dazu = [];
+      rs.filter((x) => x._an).forEach((x) => { const { _an, _alt, ...rest } = x;
+        if (_alt) geaendert.set(_alt.id, { ..._alt, ...rest, id: _alt.id, name: _alt.name, ares_regelt: _alt.ares_regelt, ares_test: _alt.ares_test, fuehler_mischung: _alt.fuehler_mischung || "mittel" });
+        else dazu.push({ ...rest, fuehler_mischung: "mittel" }); });
+      const neu = [...vorhanden.map((r) => { const g = geaendert.get(r.id); if (!g) return r; Object.keys(g).forEach((k) => g[k] === undefined && delete g[k]); return g; }), ...dazu];
       const ids = new Set(); neu.forEach((r) => { let id = r.id, k = 2; while (ids.has(id)) id = `${r.id}_${k++}`; r.id = id; ids.add(id); });
       const teil = { rooms: neu };
       if (f.lichter && (f.r.lights.length || f.r.persons.length)) { teil.lights = f.r.lights; teil.persons = f.r.persons; }

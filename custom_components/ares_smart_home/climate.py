@@ -192,6 +192,13 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
                 if "plan" not in self.daten:
                     self.daten["plan"] = HP.standard_plan(max(t, 19.0), 17.0)
         self.hass.data.setdefault(f"{DOMAIN}_regler", {})[self.rid] = self.entity_id
+        # gleich beim Start Heizplan & Thermostate zeigen – sonst sieht die Oberfläche den Raum
+        # bis zum ersten Regeldurchlauf (einige Sekunden) als „ohne ARES“ und die Heizzeiten verschwinden kurz
+        bleibt = ("ventil", "grund", "plan", "programm", "programm_id", "heizzeit", "naechster_wechsel",
+                  "soll_wirksam", "lernschritte", "waermequelle", "fenster", "vorrang")
+        self.zustand = {**({k: alt.attributes.get(k) for k in bleibt if k in alt.attributes} if alt is not None else {}),
+                        "thermostate": self.trvs, "heizplan": self.plan, "mischung": self.mischung,
+                        "testmodus": self.im_test}
         beobachten = [*self.fuehler, *self.fenster]
         for k in (CONF_BOILER, CONF_FLOW, CONF_PUFFER_OBEN, CONF_PUFFER_MITTE):
             if self.brain.opt.get(k):

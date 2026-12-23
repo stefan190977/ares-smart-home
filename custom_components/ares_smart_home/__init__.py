@@ -219,8 +219,9 @@ async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 from homeassistant.helpers.dispatcher import async_dispatcher_send
                 async_dispatcher_send(hass, f"{SIGNAL_UPDATE}_{entry.entry_id}")
                 return
-        _LOGGER.warning("ARES lädt neu – geändert: %s", ", ".join(sorted(geaendert))
-                        + ("" if "rooms" not in geaendert else " (" + _raum_diff(alt.get("rooms"), neu.get("rooms")) + ")"))
+        if not all(_live(k) for k in geaendert):
+            _LOGGER.warning("ARES lädt neu – geändert: %s", ", ".join(sorted(geaendert))
+                            + ("" if "rooms" not in geaendert else " (" + _raum_diff(alt.get("rooms"), neu.get("rooms")) + ")"))
         if geaendert and all(_live(k) for k in geaendert):
             from homeassistant.helpers.dispatcher import async_dispatcher_send
             async_dispatcher_send(hass, f"{SIGNAL_UPDATE}_{entry.entry_id}")
