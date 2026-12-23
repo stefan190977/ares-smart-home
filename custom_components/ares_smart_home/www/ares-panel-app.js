@@ -1119,7 +1119,7 @@ class AresPanel extends HTMLElement {
     const vl = num(o.flow_sensor), au = num(o.outdoor_sensor) ?? 0;
     const dauer = (vor) => { const r = g * (vor - 20) - l * (20 - au); return r > 0.02 ? this._dauerTxt(1 / r) : "wird nicht warm"; };
     const vorl = `<div style="font-size:12px;color:${HE};background:#1f1b23;border-radius:8px;padding:7px 10px;margin-top:2px;line-height:1.5">Bei ${F(au)} °C draußen dauert 1 Grad wärmer: <b style="color:${TX}">${dauer(50)}</b> mit 50 °C Vorlauf · <b style="color:${TX}">${dauer(70)}</b> mit 70 °C${vl != null ? ` · jetzt (${Math.round(vl)} °C): <b style="color:${G}">${dauer(vl)}</b>` : ""}</div>`;
-    return `<div style="display:flex;gap:14px;align-items:center;margin:4px 0">${ring}<div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0">${bal("1 Grad wärmer (Heizung voll)", x.auf_alt, x.auf_neu)}${bal("1 Grad kühler (0 °C draußen)", x.ab_alt, x.ab_neu)}${g ? vorl : ""}</div></div>`;
+    return `<div style="display:flex;gap:14px;align-items:center;margin:4px 0">${ring}<div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0">${bal("1 Grad wärmer (Heizung voll)", x.auf_alt, x.auf_neu)}${bal("1 Grad kühler (0 °C draußen)", x.ab_alt, x.ab_neu)}${g && this._empfehlung(v)[0] === "ok" ? vorl : ""}</div></div>`;
   }
   _empfehlung(v) {
     const m = { annehmen: "ok", beobachten: "abwarten", nein: "nein" };
