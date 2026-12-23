@@ -14,6 +14,7 @@ class Vorschlag:
     daten: dict = field(default_factory=dict)  # was bei Freigabe übernommen wird
     erstellt: str = ""
     sicherheit: int = 0  # 0–100: wie sicher ARES sich ist
+    warten_bis: str = ""  # „Abwarten“: ISO-Datum, bis dahin fragt ARES nicht erneut
 
     def as_dict(self) -> dict:
         return self.__dict__.copy()
@@ -41,6 +42,19 @@ class Vorschlaege:
         if self.abgelehnt.get(v.id) == v.daten:
             return False
         self.offen[v.id] = v
+        return True
+
+    def aktuell(self, jetzt: str) -> list[Vorschlag]:
+        """Offene Vorschläge ohne die, bei denen gerade abgewartet wird (``jetzt`` als ISO-Zeit)."""
+        return [v for v in self.offen.values() if not v.warten_bis or v.warten_bis <= jetzt]
+
+    def abwarten(self, vid: str, bis: str) -> bool:
+        """Vorschlag zurückstellen: bleibt offen, ARES beobachtet weiter und fragt ab ``bis`` wieder.
+        Kommt vorher ein neuer Vorschlag mit anderen Werten, ersetzt er diesen (dann ist ARES sich sicherer)."""
+        v = self.offen.get(vid)
+        if v is None:
+            return False
+        v.warten_bis = bis
         return True
 
     def entscheiden(self, vid: str, ok: bool, wann: str, vorher=None) -> Vorschlag | None:

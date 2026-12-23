@@ -543,6 +543,17 @@ class AresBrain:
         self._dirty()
         return True
 
+    async def async_abwarten(self, vid: str, tage: int = 3) -> bool:
+        """„Abwarten“: Vorschlag nicht annehmen und nicht ablehnen – ARES beobachtet weiter."""
+        bis = (dt_util.now() + timedelta(days=tage)).isoformat(timespec="minutes")
+        ids = list(self.vorschlaege.offen) if vid == "alle" else [vid]
+        erledigt = any([self.vorschlaege.abwarten(i, bis) for i in ids])
+        if erledigt:
+            self._log("freigabe", self.vorschlaege.offen[ids[0]].titel if vid != "alle" else "alle", "wartet ab")
+            await self._save()
+            self._dirty()
+        return erledigt
+
     async def async_abgelehnt_loeschen(self, vid: str) -> bool:
         """Abgelehnten Vorschlag vergessen – ARES darf ihn später wieder vorschlagen."""
         a = self.vorschlaege.abgelehnt.pop(vid, None)

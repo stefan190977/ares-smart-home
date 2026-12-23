@@ -117,7 +117,7 @@ async def ws_optionen(hass: HomeAssistant, connection: websocket_api.ActiveConne
 
 @websocket_api.websocket_command({
     vol.Required("type"): "ares_smart_home/entscheiden", vol.Required("vorschlag"): str,
-    vol.Required("aktion"): vol.In(["ok", "nein", "rueckgaengig", "doch", "loeschen"]),
+    vol.Required("aktion"): vol.In(["ok", "nein", "abwarten", "rueckgaengig", "doch", "loeschen"]),
 })
 @websocket_api.async_response
 async def ws_entscheiden(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
@@ -128,6 +128,8 @@ async def ws_entscheiden(hass: HomeAssistant, connection: websocket_api.ActiveCo
     a, vid = msg["aktion"], msg["vorschlag"]
     if a in ("ok", "nein"):
         ok = await b.async_freigabe(vid, a == "ok")
+    elif a == "abwarten":
+        ok = await b.async_abwarten(vid)
     elif a == "rueckgaengig":
         ok = await b.async_rueckgaengig(vid)
     elif a == "doch":

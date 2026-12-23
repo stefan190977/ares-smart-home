@@ -6,6 +6,7 @@ from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTime
+from homeassistant.util import dt as dt_util
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -102,7 +103,7 @@ class AresStatus(_Base):
 
     @property
     def native_value(self) -> str:
-        n = len(self.brain.vorschlaege.offen)
+        n = len(self.brain.vorschlaege.aktuell(dt_util.now().isoformat(timespec="minutes")))
         if n:
             return "wartet_auf_freigabe"
         return "urlaub" if self.brain.urlaub else "lernt"
@@ -141,7 +142,7 @@ class AresVorschlaege(_Base):
 
     @property
     def native_value(self) -> int:
-        return len(self.brain.vorschlaege.offen)
+        return len(self.brain.vorschlaege.aktuell(dt_util.now().isoformat(timespec="minutes")))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
