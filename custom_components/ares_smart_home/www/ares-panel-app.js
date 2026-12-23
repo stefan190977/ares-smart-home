@@ -1113,7 +1113,13 @@ class AresPanel extends HTMLElement {
       <span style="color:${G}">gelernt</span><div style="height:10px;border-radius:5px;background:${G};width:${Math.max(4, (neu || 0) / max * 100)}%"></div><span style="color:${G};font-weight:600">${this._dauerTxt(neu)}</span></div></div>`;
     const n = +x.messungen || 0, ziel = 300, p = Math.min(1, n / ziel), U = 2 * Math.PI * 26;
     const ring = `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:none" title="Ab ${ziel} Messungen kennt ARES einen Raum gut."><svg width="68" height="68" viewBox="0 0 68 68"><circle cx="34" cy="34" r="26" stroke="#2a2420" stroke-width="7" fill="none"/><circle cx="34" cy="34" r="26" stroke="${p >= 1 ? "#9fe0a8" : G}" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${(U * p).toFixed(1)} ${U.toFixed(1)}" transform="rotate(-90 34 34)"/><text x="34" y="38" text-anchor="middle" fill="${TX}" font-size="14" font-weight="700">${n}</text></svg><span style="font-size:11px;color:${MU2}">Messungen</span></div>`;
-    return `<div style="display:flex;gap:14px;align-items:center;margin:4px 0">${ring}<div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0">${bal("1 Grad wärmer (Heizung voll)", x.auf_alt, x.auf_neu)}${bal("1 Grad kühler (0 °C draußen)", x.ab_alt, x.ab_neu)}</div></div>`;
+    // Wie schnell es bei welchem Vorlauf warm wird – mit Außentemperatur gerechnet (Raum 20 °C, Ventil offen)
+    const g = x.auf_neu > 0 ? 1 / (x.auf_neu * 35) : 0, l = x.ab_neu > 0 ? 1 / (x.ab_neu * 20) : 0, o = this.d?.optionen || {};
+    const num = (e) => { const v = parseFloat(this._h.states[e]?.state); return isNaN(v) ? null : v; };
+    const vl = num(o.flow_sensor), au = num(o.outdoor_sensor) ?? 0;
+    const dauer = (vor) => { const r = g * (vor - 20) - l * (20 - au); return r > 0.02 ? this._dauerTxt(1 / r) : "wird nicht warm"; };
+    const vorl = `<div style="font-size:12px;color:${HE};background:#1f1b23;border-radius:8px;padding:7px 10px;margin-top:2px;line-height:1.5">Bei ${F(au)} °C draußen dauert 1 Grad wärmer: <b style="color:${TX}">${dauer(50)}</b> mit 50 °C Vorlauf · <b style="color:${TX}">${dauer(70)}</b> mit 70 °C${vl != null ? ` · jetzt (${Math.round(vl)} °C): <b style="color:${G}">${dauer(vl)}</b>` : ""}</div>`;
+    return `<div style="display:flex;gap:14px;align-items:center;margin:4px 0">${ring}<div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0">${bal("1 Grad wärmer (Heizung voll)", x.auf_alt, x.auf_neu)}${bal("1 Grad kühler (0 °C draußen)", x.ab_alt, x.ab_neu)}${g ? vorl : ""}</div></div>`;
   }
   _empfehlung(v) {
     const m = { annehmen: "ok", beobachten: "abwarten", nein: "nein" };
