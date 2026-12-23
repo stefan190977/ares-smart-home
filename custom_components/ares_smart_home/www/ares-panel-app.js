@@ -1200,8 +1200,8 @@ class AresPanel extends HTMLElement {
     if (holz.status === "nachlegen") hinweise.push("Holz nachlegen");
     if ((d.offen || []).length) hinweise.push(`${d.offen.length} Vorschlag${d.offen.length > 1 ? "e warten" : " wartet"}`);
     if (!d.aktiv) hinweise.push("Automatik ist pausiert");
-    const kachel = (l, v, sub, c = TX, rot = false) => `<div style="background:${rot ? "#2a1a18" : K1};border:1px solid ${rot ? "#6a3a2e" : LI};border-radius:16px;padding:16px 18px;min-width:0">
-      <div style="font-size:12px;color:${rot ? "#e59a8c" : MU}">${l}</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px;color:${c};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(v)}</div>
+    const kachel = (l, v, sub, c = TX, rot = false, knopf = "") => `<div style="background:${rot ? "#2a1a18" : K1};border:1px solid ${rot ? "#6a3a2e" : LI};border-radius:16px;padding:16px 18px;min-width:0">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-size:12px;color:${rot ? "#e59a8c" : MU}">${l}</span>${knopf}</div><div style="font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:4px;color:${c};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(v)}</div>
       <div style="font-size:13px;color:${rot ? "#e8c4bb" : HE};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}</div></div>`;
     // Heizplan heute als Zeitleiste
     const jetztP = jm / 1440 * 100;
@@ -1240,7 +1240,7 @@ class AresPanel extends HTMLElement {
         ${kachel("Draußen", draussen, wetter && !["unknown", "unavailable"].includes(h.states[wetter].state) ? (WT[h.states[wetter].state] || h.states[wetter].state) : "")}
         ${kachel("Zuhause", pers.length ? `${da.length} ${da.length === 1 ? "Person" : "Personen"}` : "–", pers.length ? (da.length === pers.length ? "alle da" : da.length ? da.map((p) => p.name).join(", ") : "niemand da") + (d.urlaub ? " · Urlaub" : "") : "keine Personen eingerichtet")}
         ${kachel("Wärme", waerme[0], waermeSub, waerme[1])}
-        ${hinweise.length ? kachel("Achtung", `${hinweise.length} Hinweis${hinweise.length > 1 ? "e" : ""}`, hinweise.join(" · "), "#e59a8c", true) : kachel("Hinweise", "alles gut", "ARES passt auf", "#9fe0a8")}</div>
+        ${hinweise.length ? kachel("Achtung", `${hinweise.length} Hinweis${hinweise.length > 1 ? "e" : ""}`, hinweise.join(" · "), "#e59a8c", true, `<button data-hdetails style="background:#3a2420;border:1px solid #6a3a2e;color:#f0c2b6;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer">Details ›</button>`) : kachel("Hinweise", "alles gut", "ARES passt auf", "#9fe0a8")}</div>
       <div class="karte" style="padding:18px 22px;gap:6px;border-radius:18px">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="cap">Heizplan heute</span><span style="font-size:12px;color:${MU2}"><span style="color:#ffb08a">■</span> Heizzeit (warm) &nbsp; <span style="color:#9cc4ff">■</span> abgesenkt &nbsp; <b style="color:${TX}">│</b> jetzt ${String(std).padStart(2, "0")}:${String(jetzt.getMinutes()).padStart(2, "0")}</span></div>
         ${zeilen.length ? `<div style="display:grid;grid-template-columns:170px 1fr 175px;gap:12px;font-size:11px;color:${MU2}"><span></span><span style="display:flex;justify-content:space-between"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></span><span></span></div>${zeilen.join("")}`
@@ -1261,6 +1261,9 @@ class AresPanel extends HTMLElement {
       setTimeout(() => this._seite(), 500);
     };
     if (q("[data-nhende]")) q("[data-nhende]").onclick = async () => { await h.callService("ares_smart_home", "nur_heute_beenden", { entity_id: regler[nhIdx] }); setTimeout(() => this._seite(), 500); };
+    if (q("[data-hdetails]")) q("[data-hdetails]").onclick = () => {
+      const fenster = Object.values(d.raum_status || {}).some((r) => r.fenster);
+      this.reiter = (d.offen || []).length ? "gelernt" : fenster ? "raeume" : "probleme"; if (this.reiter === "gelernt") this.gTab = 0; this._wechsel(); };
     box.querySelectorAll("[data-zuraum]").forEach((b) => b.onclick = () => {
       const th = h.states[b.dataset.zuraum]?.attributes.thermostate || [];
       const i = (this.entwurf?.rooms || []).findIndex((r) => th.includes(r.climate)); if (i >= 0) this.raumIdx = i;
