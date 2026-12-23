@@ -470,7 +470,7 @@
       "fields": {
         "werte": {
           "name": "Values",
-          "description": "e.g. {\"reg_vorlauf_voll\": 55}"
+          "description": "e.g. reg_vorlauf_voll: 55"
         }
       }
     },
