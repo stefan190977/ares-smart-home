@@ -998,10 +998,10 @@ class AresPanel extends HTMLElement {
         return `<div class="box" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;${wartet ? "opacity:.7" : ""}">
           <span style="font-size:22px">${({ komfort: "🌡️", vorheizen: "⏰", heizung: "📈", zeit: "⏰", holz: "🔥", licht: "💡" })[v.quelle] || "💡"}</span>
           <div style="flex:1;min-width:220px"><div style="font-size:15px;font-weight:700">${esc(v.text || v.titel)}</div>
-            <div style="font-size:12px;color:${MU2};margin-top:2px">${esc((v.details || []).join(" · ") || (v.sicherheit ? `Sicherheit ${v.sicherheit} %` : ""))}${wartet ? ` · wartet ab bis ${esc(v.warten_bis.slice(8, 10) + "." + v.warten_bis.slice(5, 7) + ".")}` : ""}</div></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gold k" data-ent="${esc(v.id)}" data-a="ok">Annehmen</button><button class="leise k g" data-ent="${esc(v.id)}" data-a="abwarten">Abwarten</button><button class="leise k" data-ent="${esc(v.id)}" data-a="nein">Nein</button></div></div>`; }).join("")
+            <div style="font-size:12px;color:${MU2};margin-top:2px">${esc((v.details || []).join(" · ") || (v.sicherheit ? `Sicherheit ${v.sicherheit} %` : ""))}${wartet ? ` · beobachtet weiter bis ${esc(v.warten_bis.slice(8, 10) + "." + v.warten_bis.slice(5, 7) + ".")}` : ""}</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="gold k" data-ent="${esc(v.id)}" data-a="ok">Annehmen</button><button class="leise k g" data-ent="${esc(v.id)}" data-a="abwarten">Weiter beobachten</button><button class="leise k" data-ent="${esc(v.id)}" data-a="nein">Nein</button></div></div>`; }).join("")
         : `<div style="font-size:14px;color:${MU}">ARES beobachtet weiter. Sobald es etwas Sicheres gelernt hat, steht es hier – nichts wird ohne dein OK geändert.</div>`}
-      <div style="font-size:12px;color:${MU2}">„Abwarten“: ARES beobachtet weiter und fragt in 3 Tagen wieder – oder früher, wenn es sich sicherer ist.</div></div>`;
+      <div style="font-size:12px;color:${MU2}">„Weiter beobachten“: ARES sammelt noch 3 Tage Messungen und fragt dann noch einmal – mit genaueren Zahlen.</div></div>`;
     // Regelung
     const misch = r.fuehler_mischung || "mittel";
     const regelung = `<div class="karte" style="padding:16px 22px;gap:10px">
@@ -1755,7 +1755,7 @@ class AresPanel extends HTMLElement {
   /* ------------------------------------------------------------------ Seite 4: Gelernt */
   _gelernt(box) {
     const d = this.d, o = d.optionen;
-    const wartet = (d.offen || []).map((v) => ({ id: v.id, raum: this._raumName(v.daten?.raum) || v.titel, wann: (v.erstellt ? "seit " + v.erstellt.slice(0, 6) : "") + (v.warten_bis && v.warten_bis > new Date().toISOString().slice(0, 16) ? ` · wartet ab bis ${v.warten_bis.slice(8, 10)}.${v.warten_bis.slice(5, 7)}.` : ""), q: v.quelle, text: v.text, grund: (v.details || []).join(" · ") || (v.sicherheit ? `Sicherheit ${v.sicherheit} %` : "") }));
+    const wartet = (d.offen || []).map((v) => ({ id: v.id, raum: this._raumName(v.daten?.raum) || v.titel, wann: (v.erstellt ? "seit " + v.erstellt.slice(0, 6) : "") + (v.warten_bis && v.warten_bis > new Date().toISOString().slice(0, 16) ? ` · beobachtet weiter bis ${v.warten_bis.slice(8, 10)}.${v.warten_bis.slice(5, 7)}.` : ""), q: v.quelle, text: v.text, grund: (v.details || []).join(" · ") || (v.sicherheit ? `Sicherheit ${v.sicherheit} %` : "") }));
     const uebernommen = (d.verlauf || []).filter((v) => v.ergebnis === "freigegeben").map((v) => ({ id: v.id, raum: this._raumName(v.raum) || v.titel, wann: v.wann, q: v.quelle, text: v.text || v.titel, grund: v.rueckgaengig ? `Rückgängig gemacht am ${v.rueckgaengig}` : "", kann: !!v.vorschlag && !v.rueckgaengig, weg: !!v.rueckgaengig }));
     const abgelehnt = (d.abgelehnt || []).map((v) => ({ id: v.id, raum: this._raumName(v.daten?.raum) || v.titel, wann: v.abgelehnt_am || "", q: v.quelle, text: v.text || v.titel, grund: "Abgelehnt.", kann: !!v.daten && !!v.text }));
     const wissen = (d.wissen || []).map((w) => ({ id: "raum:" + w.raum, raum: w.name, wann: `aus ${w.lernschritte} Messungen`, q: "heizung",
@@ -1771,7 +1771,7 @@ class AresPanel extends HTMLElement {
     if (!raeume.includes(this.gFilter)) this.gFilter = "Alle";
     const list = t.L.filter((e) => this.gFilter === "Alle" || e.raum === this.gFilter);
     const knopf = (e) => {
-      if (this.gTab === 0) return `<button class="leise k" data-ent="${esc(e.id)}" data-a="nein">Nein danke</button><button class="leise k g" data-ent="${esc(e.id)}" data-a="abwarten">Abwarten</button><button class="gold k" data-ent="${esc(e.id)}" data-a="ok">Übernehmen</button>`;
+      if (this.gTab === 0) return `<button class="leise k" data-ent="${esc(e.id)}" data-a="nein">Nein danke</button><button class="leise k g" data-ent="${esc(e.id)}" data-a="abwarten">Weiter beobachten</button><button class="gold k" data-ent="${esc(e.id)}" data-a="ok">Übernehmen</button>`;
       if (this.gTab === 1) return e.kann ? `<button class="leise k g" data-ent="${esc(e.id)}" data-a="rueckgaengig">Rückgängig</button>` : "";
       if (this.gTab === 2) return `<button class="leise k" data-ent="${esc(e.id)}" data-a="loeschen" data-sicher="Sicher löschen?">Löschen</button>${e.kann ? `<button class="leise k g" data-ent="${esc(e.id)}" data-a="doch">Doch übernehmen</button>` : ""}`;
       return e.id.startsWith("raum:") ? `<button class="leise k g" data-lernen="${esc(e.id)}">Neu lernen</button>` : "";

@@ -661,17 +661,29 @@ class AresBrain:
             return
         name = r.get(CONF_ROOM_NAME, r[CONF_ROOM_ID])
         vid = f"heizung|{r[CONF_ROOM_ID]}"
-        if vid in self.vorschlaege.offen:
+        alt_g, alt_l = (aktiv or {}).get("gain", heizung.DEF_GAIN), (aktiv or {}).get("loss", heizung.DEF_LOSS)
+        if self.en:
+            text = (f"ARES now knows this room ({w.lernschritte} measurements). With the heating fully on it gets "
+                    f"1 degree warmer in about {_dauer(1 / (w.gain * 35), True)}. Without heating, at 0 °C outside, "
+                    f"it cools down 1 degree in about {_dauer(1 / (w.loss * 20), True)}. "
+                    "If you accept, ARES uses this to know when the room will be warm.")
+            details = [f"Assumed so far: warm up 1 degree in {_dauer(1 / (alt_g * 35), True)}, cool down 1 degree in {_dauer(1 / (alt_l * 20), True)}"]
+        else:
+            text = (f"ARES kennt diesen Raum jetzt ({w.lernschritte} Messungen). Läuft die Heizung voll, wird es hier "
+                    f"etwa alle {_dauer(1 / (w.gain * 35))} 1 Grad wärmer. Ohne Heizung kühlt er bei 0 °C draußen "
+                    f"etwa alle {_dauer(1 / (w.loss * 20))} um 1 Grad ab. "
+                    "Nimmst du an, weiß ARES damit genauer, wann der Raum warm ist.")
+            details = [f"Bisher angenommen: 1 Grad wärmer in {_dauer(1 / (alt_g * 35))}, 1 Grad kühler in {_dauer(1 / (alt_l * 20))}"]
+        offen = self.vorschlaege.offen.get(vid)
+        if offen is not None:
+            # schon offen: nur Text und Zahlen aktuell halten
+            offen.text, offen.details = text, details
+            offen.daten = {"raum": r[CONF_ROOM_ID], "wissen": w.as_dict()}
             return
         self._vorschlag(Vorschlag(
             id=vid, quelle="heizung",
             titel=f"{name}: heating behaviour learned" if self.en else f"{name}: Heizverhalten gelernt",
-            text=(f"From {w.lernschritte} observations: the room heats at {w.gain * 100:.2f} and cools at "
-                  f"{w.loss * 100:.2f} (points per kelvin). This makes “warm in …” times more accurate.") if self.en else
-                 (f"Aus {w.lernschritte} Beobachtungen: der Raum heizt mit {w.gain * 100:.2f} und kühlt mit "
-                  f"{w.loss * 100:.2f} (Punkte je Kelvin). Damit werden „warm in …“-Zeiten genauer."),
-            details=[f"{'Heat-up' if self.en else 'Aufheizen'}: {(aktiv or {}).get('gain', heizung.DEF_GAIN) * 100:.2f} → {w.gain * 100:.2f}",
-                     f"{'Cool-down' if self.en else 'Auskühlen'}: {(aktiv or {}).get('loss', heizung.DEF_LOSS) * 100:.2f} → {w.loss * 100:.2f}"],
+            text=text, details=details,
             daten={"raum": r[CONF_ROOM_ID], "wissen": w.as_dict()}, sicherheit=extras.fortschritt(w.lernschritte)))
 
     # ------------------------------------------------------------------ Fenster-Erkennung
@@ -1334,3 +1346,17 @@ class AresBrain:
             "max_starts_stunde": int(self.p(OPT_TAKT_STARTS)),
         }
         self._save_pending = True
+
+
+def _dauer(stunden: float, en: bool = False) -> str:
+    """0.75 → „45 Minuten“, 4.2 → „4 Stunden 10 Minuten“ (für Klartext-Vorschläge)."""
+    if not stunden or stunden != stunden or stunden <= 0:
+        return "?"
+    m = int(round(stunden * 60 / 10.0) * 10) or 10
+    h, m = divmod(m, 60)
+    if en:
+        return " ".join(p for p in (f"{h} h" if h else "", f"{m} min" if m else "") if p)
+    if h >= 48:
+        return f"{round(h / 24)} Tage"
+    teile = [f"{h} Stunde{'n' if h != 1 else ''}" if h else "", f"{m} Minuten" if m else ""]
+    return " ".join(p for p in teile if p)

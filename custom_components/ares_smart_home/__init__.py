@@ -9,7 +9,11 @@ from homeassistant.core import HomeAssistant, ServiceCall
 import homeassistant.helpers.config_validation as cv
 
 from .brain import AresBrain
+import logging
+
 from .const import DOMAIN, SIGNAL_UPDATE, VERSION
+
+_LOGGER = logging.getLogger(__name__)
 
 CARD_BASIS = "/ares_smart_home"
 KARTEN = ("ares-card.js", "ares-energy-card.js", "ares-heizplan-card.js")
@@ -172,12 +176,51 @@ def _live(key: str) -> bool:
     return key in LIVE_KEYS or key.startswith(LIVE_PREFIX)
 
 
+# Raum-Einstellungen, die ein laufender Regler sofort übernimmt (kein Neuladen nötig)
+WEICHE_RAUM_KEYS = {"fuehler_mischung", "schaltabstand_oben", "schaltabstand_unten", "vorrang", "lernen"}
+
+
+def _raeume_weich(alt, neu) -> bool:
+    """True, wenn sich bei den Räumen nur Regel-Feinheiten geändert haben (gleiche Räume, gleiche Geräte)."""
+    if not isinstance(alt, list) or not isinstance(neu, list) or len(alt) != len(neu):
+        return False
+    for a, n in zip(alt, neu):
+        if not isinstance(a, dict) or not isinstance(n, dict):
+            return False
+        for k in set(a) | set(n):
+            if a.get(k) != n.get(k) and k not in WEICHE_RAUM_KEYS:
+                return False
+    return True
+
+
+def _raum_diff(alt, neu) -> str:
+    alt, neu = alt or [], neu or []
+    if len(alt) != len(neu):
+        return f"{len(alt)} → {len(neu)} Räume"
+    teile = []
+    for a, n in zip(alt, neu):
+        ks = sorted(k for k in set(a) | set(n) if a.get(k) != n.get(k))
+        if ks:
+            teile.append(f"{n.get('id')}: {', '.join(ks)}")
+    return "; ".join(teile)[:300]
+
+
 async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
     alt = hass.data.setdefault(DOMAIN + "_optionen", {}).get(entry.entry_id)
     neu = dict(entry.options)
     hass.data[DOMAIN + "_optionen"][entry.entry_id] = neu
     if alt is not None:
         geaendert = {k for k in set(alt) | set(neu) if alt.get(k) != neu.get(k)}
+        if not geaendert:
+            return
+        if "rooms" in geaendert and _raeume_weich(alt.get("rooms"), neu.get("rooms")):
+            geaendert.discard("rooms")
+            if not geaendert or all(_live(k) for k in geaendert):
+                from homeassistant.helpers.dispatcher import async_dispatcher_send
+                async_dispatcher_send(hass, f"{SIGNAL_UPDATE}_{entry.entry_id}")
+                return
+        _LOGGER.warning("ARES lädt neu – geändert: %s", ", ".join(sorted(geaendert))
+                        + ("" if "rooms" not in geaendert else " (" + _raum_diff(alt.get("rooms"), neu.get("rooms")) + ")"))
         if geaendert and all(_live(k) for k in geaendert):
             from homeassistant.helpers.dispatcher import async_dispatcher_send
             async_dispatcher_send(hass, f"{SIGNAL_UPDATE}_{entry.entry_id}")

@@ -111,7 +111,8 @@ async def ws_optionen(hass: HomeAssistant, connection: websocket_api.ActiveConne
     if len(ids) != len(set(ids)):
         connection.send_error(msg["id"], "ungueltig", "Zwei Räume haben dieselbe ID")
         return
-    hass.config_entries.async_update_entry(b.entry, options=neu)
+    if neu != dict(b.entry.options):
+        hass.config_entries.async_update_entry(b.entry, options=neu)
     connection.send_result(msg["id"], {"ok": True})
 
 

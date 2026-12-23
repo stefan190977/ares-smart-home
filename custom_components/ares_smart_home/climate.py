@@ -342,8 +342,17 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         self._geplant = async_call_later(self.hass, 3, _los)
 
     @callback
+    @callback
     def _brain_update(self) -> None:
-        pass
+        # Regel-Feinheiten des Raums (Mischung, Schaltabstand, Vorrang) ohne Neuladen übernehmen
+        for r in self.brain.opt.get("rooms", []) or []:
+            if r.get(CONF_ROOM_ID) == self.rid:
+                if r != self.raum:
+                    self.raum = r
+                    self.mischung = r.get(CONF_MISCHUNG, "mittel")
+                    self.vorrang = bool(r.get(OPT_ROOM_PRIORITY))
+                    self.hass.async_create_task(self._zyklus(sofort=True))
+                break
 
     async def _zyklus_cb(self, _now: Any = None) -> None:
         await self._zyklus()
