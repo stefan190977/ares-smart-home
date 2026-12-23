@@ -1000,7 +1000,7 @@ class AresPanel extends HTMLElement {
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
       ${vor.length ? vor.map((v) => { const wartet = v.warten_bis && v.warten_bis > nun;
         return `<div class="box" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;${wartet ? "opacity:.7" : ""}">
-          <div><div style="font-size:13.5px;font-weight:600;line-height:1.4" title="${esc((v.details || []).join(" · "))}">${esc(v.text || v.titel)}</div>
+          <div>${v.vergleich && v.vergleich.auf_neu != null ? `<div style="font-size:13.5px;font-weight:600">Heizverhalten gelernt – so verändert es sich:</div>${this._vergleich(v)}` : `<div style="font-size:13.5px;font-weight:600;line-height:1.4" title="${esc((v.details || []).join(" · "))}">${esc(v.text || v.titel)}</div>`}
             <div style="font-size:12px;color:${MU2};margin-top:2px">${wartet ? "" : ""}${wartet ? ` · beobachtet weiter bis ${esc(v.warten_bis.slice(8, 10) + "." + v.warten_bis.slice(5, 7) + ".")}` : ""}</div></div>
           ${(() => { const [emp, grund] = this._empfehlung(v);
             const kn = (a, txt, tip) => `<button class="${emp === a ? "gold" : "leise"} k${a === "abwarten" && emp !== a ? " g" : ""}" data-ent="${esc(v.id)}" data-a="${a}"${tip ? ` title="${tip}"` : ""}>${emp === a ? "★ " : ""}${txt}</button>`;
@@ -1092,6 +1092,21 @@ class AresPanel extends HTMLElement {
     if (q("[data-rfinden2]")) q("[data-rfinden2]").onclick = () => { this.reiter = "raeume"; this._wechsel(); this._findenStart(); };
     if (q("[data-hzeiten]")) q("[data-hzeiten]").onclick = () => { this._hpEntity = kid; this.reiter = "heiztabelle"; this._wechsel(); };
     this._entEvents(box);
+  }
+  _dauerTxt(h) {
+    if (h == null || !isFinite(h)) return "?";
+    let m = Math.max(10, Math.round(h * 6) * 10); const st = Math.floor(m / 60); m -= st * 60;
+    return st ? `${st} Std${m ? ` ${m} Min` : ""}` : `${m} Min`;
+  }
+  _vergleich(v) {
+    const x = v.vergleich; if (!x || x.auf_neu == null) return "";
+    const max = Math.max(x.auf_alt || 0, x.auf_neu || 0, x.ab_alt || 0, x.ab_neu || 0, 0.5);
+    const bal = (lab, alt, neu) => `<div style="display:flex;flex-direction:column;gap:3px"><div style="font-size:12.5px;color:${HE}">${lab}</div>
+      <div style="display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;font-size:11.5px"><span style="color:${MU2}">bisher</span><div style="height:10px;border-radius:5px;background:#4a4238;width:${Math.max(4, (alt || 0) / max * 100)}%"></div><span style="color:${MU2}">${this._dauerTxt(alt)}</span>
+      <span style="color:${G}">gelernt</span><div style="height:10px;border-radius:5px;background:${G};width:${Math.max(4, (neu || 0) / max * 100)}%"></div><span style="color:${G};font-weight:600">${this._dauerTxt(neu)}</span></div></div>`;
+    const n = +x.messungen || 0, ziel = 300, p = Math.min(1, n / ziel), U = 2 * Math.PI * 26;
+    const ring = `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:none" title="Ab ${ziel} Messungen kennt ARES einen Raum gut."><svg width="68" height="68" viewBox="0 0 68 68"><circle cx="34" cy="34" r="26" stroke="#2a2420" stroke-width="7" fill="none"/><circle cx="34" cy="34" r="26" stroke="${p >= 1 ? "#9fe0a8" : G}" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${(U * p).toFixed(1)} ${U.toFixed(1)}" transform="rotate(-90 34 34)"/><text x="34" y="38" text-anchor="middle" fill="${TX}" font-size="14" font-weight="700">${n}</text></svg><span style="font-size:11px;color:${MU2}">Messungen</span></div>`;
+    return `<div style="display:flex;gap:14px;align-items:center;margin:4px 0">${ring}<div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0">${bal("1 Grad wärmer (Heizung voll)", x.auf_alt, x.auf_neu)}${bal("1 Grad kühler (0 °C draußen)", x.ab_alt, x.ab_neu)}</div></div>`;
   }
   _empfehlung(v) {
     const m = { annehmen: "ok", beobachten: "abwarten", nein: "nein" };
@@ -1826,7 +1841,7 @@ class AresPanel extends HTMLElement {
           <div style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:${t.bg};color:${t.fg}">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[this.gTab === 2 ? "x" : this.gTab === 1 ? (e.q === "holz" ? "holz" : "ok") : QUELLE_ICON[e.q] || "zeit"]}"></path></svg></div>
           <div style="flex:1;min-width:200px"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span class="cap" style="letter-spacing:1px">${esc(e.raum)}</span><span style="font-size:12px;color:${MU2}">${esc(e.wann)}</span></div>
-            <div style="font-size:15px;line-height:1.4;margin-top:3px">${esc(e.text)}</div>${e.grund ? `<div style="font-size:12px;color:${MU2};margin-top:3px">${esc(e.grund)}</div>` : ""}
+            ${this.gTab === 0 && e.v && e.v.vergleich && e.v.vergleich.auf_neu != null ? `<div style="font-size:15px;margin:3px 0 4px">Heizverhalten gelernt – so verändert es sich:</div><div style="max-width:620px">${this._vergleich(e.v)}</div>` : `<div style="font-size:15px;line-height:1.4;margin-top:3px">${esc(e.text)}</div>${e.grund ? `<div style="font-size:12px;color:${MU2};margin-top:3px">${esc(e.grund)}</div>` : ""}`}
             ${this.gTab === 0 ? (() => { const [emp, grund] = this._empfehlung(e.v || e); return `<div style="margin-top:8px;background:#2a2318;border-radius:8px;padding:7px 10px;font-size:13px"><b style="color:${G}">ARES empfiehlt: ${({ ok: "Übernehmen", abwarten: "Weiter beobachten", nein: "Nein" })[emp]}</b> <span style="color:${HE}">– ${esc(grund)}</span></div>`; })() : ""}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;${this.gTab === 0 ? "flex-basis:100%;justify-content:flex-end" : "flex-shrink:0"}">${knopf(e)}</div></div>`).join("")}
         ${list.length ? "" : `<div style="flex:1;display:flex;align-items:center;justify-content:center;color:${MU2};font-size:15px;min-height:200px">Hier ist gerade nichts.</div>`}</div></div>`;

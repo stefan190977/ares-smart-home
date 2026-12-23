@@ -17,6 +17,7 @@ class Vorschlag:
     warten_bis: str = ""  # „Abwarten“: ISO-Datum, bis dahin fragt ARES nicht erneut
     empfehlung: str = ""  # was ARES selbst raten würde: annehmen | beobachten | nein
     empfehlung_grund: str = ""
+    vergleich: dict = field(default_factory=dict)  # für die Anzeige „bisher → gelernt“ (Stunden je Grad)
 
     def as_dict(self) -> dict:
         return self.__dict__.copy()

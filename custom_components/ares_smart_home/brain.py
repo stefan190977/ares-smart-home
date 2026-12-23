@@ -677,11 +677,15 @@ class AresBrain:
                     "Nimmst du an, weiß ARES damit genauer, wann der Raum warm ist.")
             details = [f"Bisher angenommen: 1 Grad wärmer in {_dauer(1 / (alt_g * 35))}, 1 Grad kühler in {_dauer(1 / (alt_l * 20))}"]
         emp = empfehlung_heizung(w.lernschritte, w.gain, w.loss, self.en)
+        std = lambda x, k: round(1 / (x * k), 2) if x and x > 0 else None  # noqa: E731
+        vergleich = {"auf_alt": std(alt_g, 35), "auf_neu": std(w.gain, 35), "ab_alt": std(alt_l, 20), "ab_neu": std(w.loss, 20),
+                     "messungen": w.lernschritte}
         offen = self.vorschlaege.offen.get(vid)
         if offen is not None:
             # schon offen: nur Text und Zahlen aktuell halten
             offen.text, offen.details = text, details
             offen.empfehlung, offen.empfehlung_grund = emp
+            offen.vergleich, offen.sicherheit = vergleich, extras.fortschritt(w.lernschritte)
             offen.daten = {"raum": r[CONF_ROOM_ID], "wissen": w.as_dict()}
             return
         self._vorschlag(Vorschlag(
@@ -689,7 +693,7 @@ class AresBrain:
             titel=f"{name}: heating behaviour learned" if self.en else f"{name}: Heizverhalten gelernt",
             text=text, details=details,
             daten={"raum": r[CONF_ROOM_ID], "wissen": w.as_dict()}, sicherheit=extras.fortschritt(w.lernschritte),
-            empfehlung=emp[0], empfehlung_grund=emp[1]))
+            empfehlung=emp[0], empfehlung_grund=emp[1], vergleich=vergleich))
 
     # ------------------------------------------------------------------ Fenster-Erkennung
     def _fenster_pruefen(self, rid: str, r: dict, tr: heizung.Trend, now: float, ist: float | None,
