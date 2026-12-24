@@ -674,6 +674,7 @@ class AresBrain:
                 "name": r.get(CONF_ROOM_NAME, rid), "ist": ist, "soll": soll, "trend_k_h": trend,
                 "ventil": ventil, "fenster": bool(fenster), "fenster_vermutet": vermutet,
                 "warm_in_min": heizung.minuten_bis_warm(aktiv, soll, ist, vorlauf, aussen),
+                "plus_1k_min": heizung.minuten_bis_warm(aktiv, ist + 1, ist, vorlauf, aussen) if ist is not None else None,
                 "aufheizen_aktiv": aktiv.gain, "auskuehlen_aktiv": aktiv.loss,
                 "aufheizen_gelernt": w.gain, "auskuehlen_gelernt": w.loss,
                 "lernschritte": w.lernschritte, "fortschritt": extras.fortschritt(w.lernschritte),

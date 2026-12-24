@@ -10,8 +10,8 @@
  */
 const EN = (h) => ((h && (h.locale?.language || h.language)) || "de").startsWith("en");
 const T = {
-  de: { soll: "Soll", heizt: "heizt", warmIn: "warm in ca.", um: "um", warm: "warm", pause: "Pause", aus: "aus", fenster: "Fenster offen – pausiert", vermutet: "gelüftet? – pausiert", boost: "Boost läuft", lueften: "lüften", auto: "Auto", manuell: "Manuell", boostK: "Boost", ausK: "Aus", fehlt: "Entität nicht gefunden", naechst: "ab", test: "Testmodus – ARES rechnet nur mit" },
-  en: { soll: "Target", heizt: "heating", warmIn: "warm in approx.", um: "at", warm: "warm", pause: "Idle", aus: "off", fenster: "Window open – paused", vermutet: "aired? – paused", boost: "Boost running", lueften: "air out", auto: "Auto", manuell: "Manual", boostK: "Boost", ausK: "Off", fehlt: "Entity not found", naechst: "from", test: "Test mode – ARES only simulates" },
+  de: { soll: "Soll", heizt: "heizt", warmIn: "warm in ca.", um: "um", warm: "warm", pause: "Pause", aus: "aus", fenster: "Fenster offen – pausiert", vermutet: "gelüftet? – pausiert", boost: "Boost läuft", lueften: "lüften", plus1: "+1 °C braucht ca.", auto: "Auto", manuell: "Manuell", boostK: "Boost", ausK: "Aus", fehlt: "Entität nicht gefunden", naechst: "ab", test: "Testmodus – ARES rechnet nur mit" },
+  en: { soll: "Target", heizt: "heating", warmIn: "warm in approx.", um: "at", warm: "warm", pause: "Idle", aus: "off", fenster: "Window open – paused", vermutet: "aired? – paused", boost: "Boost running", lueften: "air out", plus1: "+1 °C takes approx.", auto: "Auto", manuell: "Manual", boostK: "Boost", ausK: "Off", fehlt: "Entity not found", naechst: "from", test: "Test mode – ARES only simulates" },
 };
 const F = (v, d = 1) => (v == null || isNaN(v) ? "–" : Number(v).toLocaleString("de-AT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -58,7 +58,11 @@ class AresRaumCard extends HTMLElement {
       satz = `🔥 ${t.heizt}` + (w > 0 ? ` · ${t.warmIn} <b>${this._dauer(w)}</b> · ${t.um} ${new Date(Date.now() + w * 60000).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" })}` : "");
       farbe = "#ffb08a";
     } else if (ist != null && soll != null && ist >= soll) { satz = `✓ ${t.warm}`; farbe = "#9fe0a8"; }
+    else if (a.warm_in_min > 0) { satz = `${t.pause} · ${t.warmIn} <b>${this._dauer(a.warm_in_min)}</b>`; farbe = "#9cc4ff"; }
     else { satz = t.pause; farbe = "#9cc4ff"; }
+    // wie schnell der Raum warm wird (gelernt)
+    const p1 = a.plus_1k_min;
+    const zeit = !heizt && hv !== "off" && p1 > 0 ? `<div class="zeit">⏱ ${t.plus1} <b>${this._dauer(p1)}</b></div>` : "";
     // was ARES gerade regelt
     const komma = (x) => String(x || "").replace(/(\d)\.(\d)/g, "$1,$2");
     const regel = komma(a.grund);
@@ -83,6 +87,7 @@ class AresRaumCard extends HTMLElement {
       .regel{font-size:12px;color:#e3c98f;margin-top:8px;padding:6px 9px;border-radius:9px;background:rgba(0,0,0,.25);line-height:1.45}
       .plan{color:#8f8676;font-size:11.5px}
       @container (max-width:250px){.sg .mu,.chip .lt{display:none}.sg{gap:4px}.pm{width:24px;height:24px}.m{font-size:11.5px}}
+      .zeit{font-size:12px;color:#c9bfae;margin-top:3px}
       .knoepfe{display:flex;gap:6px;margin-top:auto;padding-top:10px}
       .m{flex:1;border:1px solid #3a3228;border-radius:10px;padding:7px 0;font-size:12.5px;background:none;color:#f3ecdf;cursor:pointer}
       .m.on{background:#e3c98f;color:#1a1408;border-color:#e3c98f;font-weight:700}
@@ -92,6 +97,7 @@ class AresRaumCard extends HTMLElement {
       <div class="werte"><span class="ist">${F(ist)}°</span><span class="sg"><span class="mu">${t.soll}</span>
         <button class="pm" data-t="-0.5">−</button><span class="soll">${F(soll)}°</span><button class="pm" data-t="0.5">+</button></span></div>
       <div class="satz" style="color:${farbe}">${satz}</div>
+      ${zeit}
       ${regel || plan ? `<div class="regel">${regel ? `<div>🤖 ARES · ${esc(regel)}</div>` : ""}${plan ? `<div class="plan">${esc(plan)}</div>` : ""}</div>` : ""}
       ${a.testmodus ? `<div class="mu" style="margin-top:4px">🧪 ${t.test}</div>` : ""}
       <div class="knoepfe">${knopf("auto", t.auto, hv === "auto" && !boost)}${knopf("heat", t.manuell, hv === "heat" && !boost)}${knopf("boost", t.boostK, boost)}${knopf("off", t.ausK, hv === "off")}</div>

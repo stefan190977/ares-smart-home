@@ -208,6 +208,7 @@ name: Wohnzimmer   # optional
 Die Karte zeigt:
 - die **Ist-Temperatur** (groß) und das **Soll** mit − / +
 - 🪟 bei offenem Fenster, 💧 nur bei über 65 % Luftfeuchte
+- wie lange der Raum braucht: *warm in ca. X Min* bzw. *+1 °C braucht ca. X Min* (gelernt)
 - eine Statuszeile: *Fenster offen · Boost läuft · aus · heizt – warm in X Min · ✓ warm*
 - die **ARES-Zeile**: was ARES gerade macht und der nächste Wechsel
 - Knöpfe **Auto · Manuell · Boost · Aus**

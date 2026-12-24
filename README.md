@@ -208,6 +208,7 @@ name: Living room   # optional
 The card shows:
 - the **actual temperature** (big) and the **target** with − / +
 - 🪟 when a window is open, 💧 only when humidity is above 65 %
+- how long the room needs: *warm in approx. X min* or *+1 °C takes approx. X min* (learned)
 - one status line: *window open · boost running · off · heating – warm in X min · ✓ warm*
 - the **ARES line**: what ARES is doing right now and the next switch time
 - buttons **Auto · Manual · Boost · Off**

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.4 – 2026-12-24
+- ⏱ Room card shows again how long the room needs to warm up: "warm in approx. X min" while heating or below target, and the learned "+1 °C takes approx. X min" otherwise. New attribute `plus_1k_min`. *Raumkarte zeigt wieder, wie lange der Raum zum Aufheizen braucht.*
+
 ## 2.0.3 – 2026-12-24
 - 🧹 **Old ARES 1.x parts removed**: the old ARES card and dashboard (`custom:ares-card`, `strategy: custom:ares`) and the photo card "ARES Energy" (`custom:ares-energy-card`) are gone – everything now runs through the ARES page in the sidebar and the new room card. Old screenshots removed from the guide. *Alte Teile von ARES 1.x entfernt – alles läuft über die ARES-Seite und die neue Raumkarte.*
 - 🌡 Room card fits narrow grid cells (wall tablets). *Raumkarte passt auch in schmale Spalten.*
