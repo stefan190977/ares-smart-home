@@ -60,7 +60,9 @@ class AresRaumCard extends HTMLElement {
     } else if (ist != null && soll != null && ist >= soll) { satz = `✓ ${t.warm}`; farbe = "#9fe0a8"; }
     else { satz = t.pause; farbe = "#9cc4ff"; }
     // was ARES gerade regelt
-    const regel = [a.grund, a.plan].filter(Boolean).join(" · ");
+    const komma = (x) => String(x || "").replace(/(\d)\.(\d)/g, "$1,$2");
+    const regel = komma(a.grund);
+    const plan = [komma(a.plan).replace(/:\s*Heizzeit bis.*$/, ""), a.naechster_wechsel ? `${EN(h) ? "next change" : "nächster Wechsel"} ${a.naechster_wechsel}` : ""].filter(Boolean).join(" · ");
     const knopf = (k, txt, on) => `<button class="m${on ? " on" : ""}" data-m="${k}">${txt}</button>`;
     const hinweise = [
       a.fenster ? `<span class="chip rot">🪟</span>` : "",
@@ -71,22 +73,24 @@ class AresRaumCard extends HTMLElement {
       .kopf{display:flex;justify-content:space-between;align-items:center;gap:8px}
       .name{font-weight:700;font-size:16px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:7px}.rot{background:#3a2414;color:#ffb08a}.gelb{background:#2e2614;color:#f2c46a}
-      .werte{display:flex;align-items:baseline;gap:10px;margin:6px 0 2px;flex-wrap:wrap}
-      .ist{font-size:42px;font-weight:700;line-height:1}.mu{color:#8f8676;font-size:13px}
+      .werte{display:flex;align-items:center;gap:8px;margin:6px 0 2px;flex-wrap:nowrap}
+      .ist{font-size:clamp(28px,3vw,40px);font-weight:700;line-height:1;margin-right:auto}
+      .sg{display:flex;align-items:center;gap:6px;white-space:nowrap}.mu{color:#8f8676;font-size:13px}
       .pm{width:28px;height:28px;border-radius:8px;border:1px solid #3a3228;background:none;color:#e3c98f;font-size:16px;cursor:pointer;padding:0}
       .soll{font-size:18px;font-weight:700;min-width:52px;text-align:center}
       .satz{font-size:13.5px;margin-top:4px}
-      .regel{font-size:12px;color:#e3c98f;margin-top:8px;padding:6px 9px;border-radius:9px;background:rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .regel{font-size:12px;color:#e3c98f;margin-top:8px;padding:6px 9px;border-radius:9px;background:rgba(0,0,0,.25);line-height:1.45}
+      .plan{color:#8f8676;font-size:11.5px}
       .knoepfe{display:flex;gap:6px;margin-top:10px}
       .m{flex:1;border:1px solid #3a3228;border-radius:10px;padding:7px 0;font-size:12.5px;background:none;color:#f3ecdf;cursor:pointer}
       .m.on{background:#e3c98f;color:#1a1408;border-color:#e3c98f;font-weight:700}
     </style>
     <ha-card>
       <div class="kopf"><span class="name" data-nav title="In ARES öffnen">${esc(name)}</span><span>${hinweise}</span></div>
-      <div class="werte"><span class="ist">${F(ist)}°</span><span class="mu">${t.soll}</span>
-        <button class="pm" data-t="-0.5">−</button><span class="soll">${F(soll)}°</span><button class="pm" data-t="0.5">+</button></div>
+      <div class="werte"><span class="ist">${F(ist)}°</span><span class="sg"><span class="mu">${t.soll}</span>
+        <button class="pm" data-t="-0.5">−</button><span class="soll">${F(soll)}°</span><button class="pm" data-t="0.5">+</button></span></div>
       <div class="satz" style="color:${farbe}">${satz}</div>
-      ${regel ? `<div class="regel" title="${esc(regel)}">🤖 ARES · ${esc(regel)}</div>` : ""}
+      ${regel || plan ? `<div class="regel">${regel ? `<div>🤖 ARES · ${esc(regel)}</div>` : ""}${plan ? `<div class="plan">${esc(plan)}</div>` : ""}</div>` : ""}
       ${a.testmodus ? `<div class="mu" style="margin-top:4px">🧪 ${t.test}</div>` : ""}
       <div class="knoepfe">${knopf("auto", t.auto, hv === "auto" && !boost)}${knopf("heat", t.manuell, hv === "heat" && !boost)}${knopf("boost", t.boostK, boost)}${knopf("off", t.ausK, hv === "off")}</div>
     </ha-card>`;
