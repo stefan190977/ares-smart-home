@@ -69,7 +69,8 @@ class AresRaumCard extends HTMLElement {
       fe != null && fe > 65 ? `<span class="chip gelb">💧 ${Math.round(fe)} % · ${t.lueften}</span>` : "",
     ].join("");
     this.shadowRoot.innerHTML = `<style>
-      ha-card{padding:14px 16px;border-radius:18px;background:var(--ares-card-bg,rgba(26,23,30,.92));border:1px solid ${a.fenster ? "#6a3a2e" : "rgba(227,201,143,.25)"};color:#f3ecdf;font-family:Inter,system-ui,sans-serif}
+      :host{display:block;height:100%}
+      ha-card{height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:14px 16px;border-radius:18px;background:var(--ares-card-bg,rgba(26,23,30,.92));border:1px solid ${a.fenster ? "#6a3a2e" : "rgba(227,201,143,.25)"};color:#f3ecdf;font-family:Inter,system-ui,sans-serif}
       .kopf{display:flex;justify-content:space-between;align-items:center;gap:8px}
       .name{font-weight:700;font-size:16px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:7px}.rot{background:#3a2414;color:#ffb08a}.gelb{background:#2e2614;color:#f2c46a}
@@ -81,7 +82,7 @@ class AresRaumCard extends HTMLElement {
       .satz{font-size:13.5px;margin-top:4px}
       .regel{font-size:12px;color:#e3c98f;margin-top:8px;padding:6px 9px;border-radius:9px;background:rgba(0,0,0,.25);line-height:1.45}
       .plan{color:#8f8676;font-size:11.5px}
-      .knoepfe{display:flex;gap:6px;margin-top:10px}
+      .knoepfe{display:flex;gap:6px;margin-top:auto;padding-top:10px}
       .m{flex:1;border:1px solid #3a3228;border-radius:10px;padding:7px 0;font-size:12.5px;background:none;color:#f3ecdf;cursor:pointer}
       .m.on{background:#e3c98f;color:#1a1408;border-color:#e3c98f;font-weight:700}
     </style>
