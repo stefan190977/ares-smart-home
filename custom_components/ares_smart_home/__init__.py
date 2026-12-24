@@ -16,7 +16,7 @@ from .const import DOMAIN, SIGNAL_UPDATE, VERSION
 _LOGGER = logging.getLogger(__name__)
 
 CARD_BASIS = "/ares_smart_home"
-KARTEN = ("ares-card.js", "ares-energy-card.js", "ares-heizplan-card.js")
+KARTEN = ("ares-card.js", "ares-energy-card.js", "ares-heizplan-card.js", "ares-raum-card.js")
 
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.CLIMATE]
 
