@@ -39,6 +39,17 @@ ARES 2.0 is all about **heating**. Open **ARES** in the Home Assistant sidebar:
 
 Light, solar and power are hidden in 2.0 (preview). Tick *“Licht, PV und Strom anzeigen”* under **Einrichten → Übersicht** to show them.
 
+| | |
+|---|---|
+| ![Heizung → Räume](docs/bilder/ares2-raeume.png) | ![ARES → Heute](docs/bilder/ares2-heute.png) |
+| **Heizung → Räume** – every room on one page: what ARES is doing, suggestions, heating times, control | **ARES → Heute** – today's heating plan of all rooms as a timeline, white line = now |
+| ![Gelernt](docs/bilder/ares2-gelernt.png) | ![Heizzeiten](docs/bilder/ares2-heizzeiten.png) |
+| **ARES → Gelernt** – learned heating behaviour as bars (before / learned) with ARES' own recommendation | **Heizung → Heizzeiten** – several weekly programmes per room, copy days, holiday plan |
+
+![Einrichten](docs/bilder/ares2-einrichten.png)
+**Einrichten** – heat source, rooms and notifications in three steps, or let ARES find your devices.
+
+
 ## Contents
 
 - [Why ARES?](#why-ares)

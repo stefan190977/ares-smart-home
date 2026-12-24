@@ -39,6 +39,17 @@ ARES 2.0 konzentriert sich ganz auf die **Heizung**. Öffne **ARES** in der Seit
 
 Licht, PV und Strom sind in 2.0 noch ausgeblendet (Vorschau). Unter **Einrichten → Übersicht** kannst du sie mit *„Licht, PV und Strom anzeigen“* einblenden.
 
+| | |
+|---|---|
+| ![Heizung → Räume](docs/bilder/ares2-raeume.png) | ![ARES → Heute](docs/bilder/ares2-heute.png) |
+| **Heizung → Räume** – jeder Raum auf einer Seite: was ARES gerade macht, Vorschläge, Heizzeiten, Regelung | **ARES → Heute** – der Heizplan aller Räume als Zeitleiste, weiße Linie = jetzt |
+| ![Gelernt](docs/bilder/ares2-gelernt.png) | ![Heizzeiten](docs/bilder/ares2-heizzeiten.png) |
+| **ARES → Gelernt** – gelerntes Heizverhalten als Balken (bisher / gelernt) mit ARES' eigener Empfehlung | **Heizung → Heizzeiten** – mehrere Wochenprogramme pro Raum, Tage kopieren, Ferienplan |
+
+![Einrichten](docs/bilder/ares2-einrichten.png)
+**Einrichten** – Wärmequelle, Räume und Benachrichtigungen in drei Schritten, oder ARES findet deine Geräte selbst.
+
+
 ## Inhalt
 
 - [Warum ARES?](#warum-ares)
