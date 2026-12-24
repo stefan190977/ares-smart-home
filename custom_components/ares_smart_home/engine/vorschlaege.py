@@ -94,14 +94,26 @@ class Vorschlaege:
         return vid in self.abgelehnt
 
 
-def empfehlung_heizung(lernschritte: int, gain: float, loss: float, en: bool = False) -> tuple[str, str]:
-    """ARES' eigene Empfehlung zu gelerntem Heizverhalten: annehmen, weiter beobachten oder nein."""
+def empfehlung_heizung(lernschritte: int, gain: float, loss: float, en: bool = False,
+                       lueften_7: int = 0, sauber: int = 0) -> tuple[str, str]:
+    """ARES' eigene Empfehlung zu gelerntem Heizverhalten: annehmen, weiter beobachten oder nein.
+
+    lueften_7: wie oft in den letzten 7 Tagen ein Fenster offen war bzw. gelüftet wurde (ARES weiß das selbst)
+    sauber: Messungen, die ohne Fenster/Lüften gelernt wurden
+    """
     if not (0 < gain < 0.08 and 0 < loss < 0.08):
         return "nein", ("The numbers look implausible – probably a sensor problem." if en else
                         "Die Zahlen sehen unplausibel aus – vermutlich ein Fühlerproblem.")
     if loss > 0.035:
-        return "beobachten", ("The room cooled down unusually fast – maybe a window was open. Better keep watching." if en else
-                              "Der Raum ist ungewöhnlich schnell abgekühlt – vielleicht war ein Fenster offen. Besser noch beobachten.")
+        rest = max(0, 150 - sauber)
+        if sauber >= 150:
+            return "annehmen", (f"The room cools down fast even with windows closed ({sauber} clean measurements) – that's how this room is." if en else
+                                f"Der Raum kühlt auch bei geschlossenem Fenster schnell ab ({sauber} saubere Messungen) – das ist bei diesem Raum so, z. B. Außenwand oder wenig Dämmung.")
+        if lueften_7:
+            return "beobachten", (f"A window was open {lueften_7}× in the last 7 days. ARES now leaves those times out – about {rest} more clean measurements and the values are reliable." if en else
+                                  f"Hier war in den letzten 7 Tagen {lueften_7}× ein Fenster offen. ARES rechnet diese Zeiten jetzt heraus – noch etwa {rest} saubere Messungen, dann stimmen die Werte.")
+        return "beobachten", (f"The room cools down fast although no window was open. ARES checks about {rest} more measurements whether that stays so." if en else
+                              f"Der Raum kühlt schnell ab, obwohl kein Fenster offen war. ARES prüft noch etwa {rest} Messungen, ob das so bleibt.")
     if lernschritte < 300:
         return "beobachten", (f"Only {lernschritte} measurements so far – a few more days make it more accurate." if en else
                               f"Erst {lernschritte} Messungen – ein paar Tage mehr machen es genauer.")

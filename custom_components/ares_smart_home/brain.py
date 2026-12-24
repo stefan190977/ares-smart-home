@@ -85,6 +85,35 @@ class AresBrain:
         return er.async_get(self.hass).async_get_entity_id("climate", DOMAIN, f"{self.entry.entry_id}_regler_{rid}")
 
     # ------------------------------------------------------------------ Start/Stopp
+    async def _lueften_nachladen(self) -> None:
+        """Einmalig: offene Fenster der letzten 7 Tage aus der Home-Assistant-Historie holen,
+        damit ARES sofort weiß, wie oft in einem Raum gelüftet wurde."""
+        try:
+            from homeassistant.components.recorder import get_instance, history
+        except Exception:  # noqa: BLE001 – ohne Recorder einfach überspringen
+            return
+        ende = dt_util.utcnow()
+        start = ende - timedelta(days=7)
+        for r in self.opt.get("rooms", []) or []:
+            rd = self.data["raeume"].setdefault(r[CONF_ROOM_ID], {})
+            if "lueften" in rd:
+                continue
+            ids = [f for f in [r.get(CONF_WINDOW)] + list(r.get(CONF_MEHR_FENSTER) or []) if f]
+            zeiten: list[float] = []
+            for f in ids:
+                try:
+                    st = await get_instance(self.hass).async_add_executor_job(
+                        history.state_changes_during_period, self.hass, start, ende, f)
+                except Exception:  # noqa: BLE001
+                    continue
+                zeiten += [x.last_changed.timestamp() for x in st.get(f, []) if x.state == STATE_ON]
+            log: list[int] = []
+            for t in sorted(zeiten):  # mehrmals Auf/Zu innerhalb 30 Min. = einmal gelüftet
+                if not log or t - log[-1] > 1800:
+                    log.append(round(t))
+            rd["lueften"] = log
+            self._save_pending = True
+
     async def async_start(self) -> None:
         self._gestartet_um = dt_util.utcnow()
         stored = await self.store.async_load() or {}
@@ -92,6 +121,7 @@ class AresBrain:
         if self.opt.get("testmodus") and (self.data.get("test") or {}).get("seit") != self.opt.get("testmodus_seit"):
             self.data["test"] = {"seit": self.opt.get("testmodus_seit"), "anzahl": 0, "log": [], "zuletzt": {}}
         self.data.setdefault("raeume", {})
+        self.hass.async_create_task(self._lueften_nachladen())
         self.data.setdefault("komfort", {})
         self.data.setdefault("holz", {"events": [], "burns": []})
         self.data.setdefault("personen", {})
@@ -626,11 +656,18 @@ class AresBrain:
             if zuletzt is None:
                 zuletzt = self._fenster_zuletzt = {}
             # auch ohne Fensterkontakt: plötzlicher Temperatursturz = jemand hat gelüftet (nur fürs Lernen, keine Meldung)
-            if fenster or extras.fenster_sturz(tr.punkte, now, float(self.p(OPT_FENSTER_ABFALL))):
+            gelueftet = bool(fenster) or extras.fenster_sturz(tr.punkte, now, float(self.p(OPT_FENSTER_ABFALL)))
+            if gelueftet:
+                # neues Lüften merken (für die Empfehlung: ARES weiß selbst, wie oft hier ein Fenster offen war)
+                if now - zuletzt.get(rid, 0) > 1800:
+                    log = [t for t in rd.get("lueften", []) if now - t < 14 * 86400] + [round(now)]
+                    rd["lueften"] = log[-200:]
+                    self._save_pending = True
                 zuletzt[rid] = now
             nachlauf = now - zuletzt.get(rid, 0) < 1800
             if not fenster and not nachlauf and r.get(OPT_ROOM_LEARN, True) and heizung.lerne(w, ventil, trend, vorlauf, ist, aussen):
                 rd["lernen"] = w.as_dict()
+                rd["sauber"] = int(rd.get("sauber", 0)) + 1  # Messungen ohne Fenster-/Lüftungseinfluss
                 self._save_pending = True
             aktiv = heizung.RaumWissen.from_dict(rd.get("aktiv") or rd.get("lernen"))
             self.raum_status[rid] = {
@@ -685,7 +722,10 @@ class AresBrain:
                     f"etwa alle {_dauer(1 / (w.loss * 20))} um 1 Grad ab. "
                     "Nimmst du an, weiß ARES damit genauer, wann der Raum warm ist.")
             details = [f"Bisher angenommen: 1 Grad wärmer in {_dauer(1 / (alt_g * 35))}, 1 Grad kühler in {_dauer(1 / (alt_l * 20))}"]
-        emp = empfehlung_heizung(w.lernschritte, w.gain, w.loss, self.en)
+        rdx = self.data["raeume"].get(r[CONF_ROOM_ID], {})
+        jetzt_ts = dt_util.utcnow().timestamp()
+        lueften_7 = sum(1 for t in rdx.get("lueften", []) if jetzt_ts - t < 7 * 86400)
+        emp = empfehlung_heizung(w.lernschritte, w.gain, w.loss, self.en, lueften_7=lueften_7, sauber=int(rdx.get("sauber", 0)))
         std = lambda x, k: round(1 / (x * k), 2) if x and x > 0 else None  # noqa: E731
         vergleich = {"auf_alt": std(alt_g, 35), "auf_neu": std(w.gain, 35), "ab_alt": std(alt_l, 20), "ab_neu": std(w.loss, 20),
                      "messungen": w.lernschritte}

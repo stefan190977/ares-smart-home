@@ -55,3 +55,12 @@ def test_lernen_ignoriert_ausreisser():
     # viel zu schnell abgekühlt (Fenster): ignoriert
     vorher = w.loss
     assert heizung.lerne(w, 0, -1.5, 50, 20, 0) is False and w.loss == vorher
+
+
+def test_empfehlung_weiss_vom_lueften():
+    from custom_components.ares_smart_home.engine.vorschlaege import empfehlung_heizung
+    e, g = empfehlung_heizung(700, 0.015, 0.05, lueften_7=12, sauber=20)
+    assert e == "beobachten" and "12×" in g
+    assert empfehlung_heizung(700, 0.015, 0.05, lueften_7=0, sauber=200)[0] == "annehmen"
+    e, g = empfehlung_heizung(700, 0.015, 0.05)
+    assert e == "beobachten" and "kein Fenster" in g
