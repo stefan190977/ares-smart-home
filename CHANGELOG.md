@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.2 – 2026-12-24
+- 🌡 **New room card** `custom:ares-raum-card` – one compact card per room: actual and target temperature with −/+, window and humidity hint, one status line (heating · warm in X min · ✓ warm), what ARES is doing right now and the next switch time, buttons Auto · Manual · Boost · Off. Loaded automatically, no extra resource needed. *Neue Raumkarte für jeden Raum.*
+
 ## 2.0.1 – 2026-12-24
 - 🪟 ARES now knows itself how often a window was open in a room (window contacts, airing without a contact, history of the last 7 days) and explains its recommendation with it – no more "maybe a window was open". *ARES weiß selbst, wie oft ein Fenster offen war, und begründet damit seine Empfehlung.*
 

@@ -59,6 +59,7 @@ Licht, PV und Strom sind in 2.0 noch ausgeblendet (Vorschau). Unter **Einrichten
 - [Automatische Einrichtung](#automatische-einrichtung)
 - [Das fertige ARES-Dashboard](#das-fertige-ares-dashboard)
 - [Die ARES-Karte](#die-ares-karte)
+- [Die ARES-Raumkarte](#die-ares-raumkarte)
 - [Energie: Solar, Akku & Netz](#energie-solar-akku--netz)
 - [Einstellungen der Integration](#einstellungen-der-integration)
 - [Sicherheit](#sicherheit)
@@ -286,6 +287,25 @@ Die Karte wird **mit der Integration mitgeliefert**, keine weiteren HACS-Karten 
 | `ereignisse_pfad` / `zurueck_pfad` | `ereignisse` / `ares` | Verknüpfung zwischen Zentrale und Ereignisseite |
 
 </details>
+
+## Die ARES-Raumkarte
+
+Eine kompakte Karte für **einen Raum** – ideal fürs Wandtablet. Sie wird mit ARES automatisch geladen, du musst keine Ressource anlegen.
+
+```yaml
+type: custom:ares-raum-card
+entity: climate.ares_wohnzimmer
+name: Wohnzimmer   # optional
+```
+
+Die Karte zeigt:
+- die **Ist-Temperatur** (groß) und das **Soll** mit − / +
+- 🪟 bei offenem Fenster, 💧 nur bei über 65 % Luftfeuchte
+- eine Statuszeile: *Fenster offen · Boost läuft · aus · heizt – warm in X Min · ✓ warm*
+- die **ARES-Zeile**: was ARES gerade macht und der nächste Wechsel
+- Knöpfe **Auto · Manuell · Boost · Aus**
+
+Tipp: Mehrere Raumkarten in eine `grid`-Karte mit 4 Spalten legen.
 
 ## Energie: Solar, Akku & Netz
 

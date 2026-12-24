@@ -59,6 +59,7 @@ Light, solar and power are hidden in 2.0 (preview). Tick *“Licht, PV und Strom
 - [Automatic setup](#automatic-setup)
 - [The ready-made ARES dashboard](#the-ready-made-ares-dashboard)
 - [The ARES card](#the-ares-card)
+- [The ARES room card](#the-ares-room-card)
 - [Energy: solar, battery & grid](#energy-solar-battery--grid)
 - [Integration settings](#integration-settings)
 - [Safety](#safety)
@@ -286,6 +287,25 @@ The card **ships with the integration**, no extra HACS cards needed. In any dash
 | `ereignisse_pfad` / `zurueck_pfad` | `ereignisse` / `ares` | Page links between hub and events |
 
 </details>
+
+## The ARES room card
+
+A compact card for **one room** – ideal for wall tablets. It is loaded automatically with ARES, you don't need to add a resource.
+
+```yaml
+type: custom:ares-raum-card
+entity: climate.ares_living_room
+name: Living room   # optional
+```
+
+The card shows:
+- the **actual temperature** (big) and the **target** with − / +
+- 🪟 when a window is open, 💧 only when humidity is above 65 %
+- one status line: *window open · boost running · off · heating – warm in X min · ✓ warm*
+- the **ARES line**: what ARES is doing right now and the next switch time
+- buttons **Auto · Manual · Boost · Off**
+
+Tip: put several room cards in a `grid` card with 4 columns.
 
 ## Energy: solar, battery & grid
 
