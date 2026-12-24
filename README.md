@@ -22,10 +22,6 @@
 
 ---
 
-<p align="center">
-  <img src="docs/bilder/seite-zentrale-en.png" alt="ARES hub" width="100%">
-</p>
-
 ## What's new in ARES 2.0
 
 ARES 2.0 is all about **heating**. Open **ARES** in the Home Assistant sidebar:
@@ -57,8 +53,6 @@ Light, solar and power are hidden in 2.0 (preview). Tick *“Licht, PV und Strom
 - [What do I need?](#what-do-i-need)
 - [Installation](#installation)
 - [Automatic setup](#automatic-setup)
-- [The ready-made ARES dashboard](#the-ready-made-ares-dashboard)
-- [The ARES card](#the-ares-card)
 - [The ARES room card](#the-ares-room-card)
 - [Energy: solar, battery & grid](#energy-solar-battery--grid)
 - [Integration settings](#integration-settings)
@@ -79,7 +73,7 @@ With most smart homes you have to think up every automation yourself and maintai
 | 🧠 **Learns along** | Heat-up rates, comfort preferences, arrival times, lights, wood boiler |
 | ✋ **Always asks first** | Every rule is a suggestion with a reason and a confidence score. You approve or reject it |
 | 🔍 **Sets itself up** | Finds thermostats, window contacts, sensors, lights and people on its own |
-| 🖼️ **Complete dashboard included** | Hub and events page, ready in one line, no extra HACS cards |
+| 🖼️ **Own ARES page in the sidebar** | Setup, heating, house and ARES in one place, plus a room card for your dashboard – no extra HACS cards |
 | 🌍 **German & English** | Follows your Home Assistant language: settings, card, suggestions, reports |
 | 🛡 **Safe by design** | Pause switch, temperature limits, emergency brake – see [Safety](#safety) |
 | 🪶 **Lightweight** | Runs on a Raspberry Pi next to Home Assistant |
@@ -153,9 +147,9 @@ Then click **Download** (bottom right) and confirm.
 
 Or: **Settings → Devices & services → Add integration → ARES Smart Home**. ARES now looks at your devices and shows what it found ([Automatic setup](#automatic-setup)). Click **Submit** – done.
 
-### Step 4 – Add the dashboard *(optional, recommended)*
+### Step 4 – Open ARES
 
-See [The ready-made ARES dashboard](#the-ready-made-ares-dashboard) – one line of YAML.
+**ARES** appears in the sidebar. For your dashboard there is the [ARES room card](#the-ares-room-card).
 
 ### Step 5 – Get suggestions on your phone *(optional)*
 
@@ -201,93 +195,6 @@ You see a summary and can accept it with one click – or set everything up your
 
 > **Tip:** Assign your devices to areas in Home Assistant. ARES then gets rooms and sensors right straight away.
 
-## The ready-made ARES dashboard
-
-A complete dashboard with two pages – **ARES hub** and **Events & knowledge** – in one line:
-
-1. **Settings → Dashboards → Add dashboard → New dashboard from scratch**, name it "ARES"
-2. Open it → **✏️ Edit** → **⋮** → **Raw configuration editor**
-3. Replace everything with:
-
-```yaml
-strategy:
-  type: custom:ares
-  # optional:
-  # hintergrund: /local/house.jpg   # background photo from your www folder
-  # stil: ha                         # use your theme colours
-```
-
-<p align="center">
-  <img src="docs/bilder/seite-ereignisse-en.png" alt="Events & knowledge" width="100%">
-</p>
-
-The events page shows a filterable timeline (heating, lights, windows, wood, presence, approvals), open suggestions, what ARES learned per room, your comfort changes, the wood boiler and all approved rules.
-
-## The ARES card
-
-The card **ships with the integration**, no extra HACS cards needed. In any dashboard: **Add card → "ARES Smart Home"**. Everything is set in the visual editor, grouped into collapsible sections.
-
-<table>
-  <tr>
-    <td width="45%" valign="top"><img src="docs/bilder/karten-editor.png" alt="Card editor"></td>
-    <td width="55%" valign="top">
-
-| Section | Settings |
-|---|---|
-| ⚙️ **General** | View, title, style, columns, accent colour, background photo, compact, no background |
-| ▭ **Header** | Logo, counters, learning progress ring, weekly report, **any extra values** (outdoor temperature, solar power, energy price …) |
-| ✅ **Suggestions** | Open suggestions, confidence, "Approve all", history |
-| 🌡️ **Rooms** | All or selected rooms, trend, valve bar, learning progress, window hint |
-| 🔥 **Wood boiler** | Thresholds, burn time, latest refills |
-| 🏠 **Lights & presence** | Profile pictures, arrival times, first light, approved rules |
-
-</td>
-  </tr>
-</table>
-
-| View | Shows |
-|---|---|
-| `zentrale` | ARES hub – full page (see top) |
-| `ereignisse` | Events & knowledge – full page |
-| `alles` | Everything in one card |
-| `vorschlaege` · `raeume` · `holz` · `licht` | Single sections, e.g. suggestions on your phone |
-
-<table>
-  <tr>
-    <td width="62%"><img src="docs/bilder/karte-ha-design.png" alt="Card in Home Assistant style"></td>
-    <td width="38%"><img src="docs/bilder/karte-vorschlaege-handy.png" alt="Suggestions on a phone"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Style "Home Assistant"</b>: follows your theme colours</sub></td>
-    <td align="center"><sub><b>Suggestions only</b>: ideal for phones</sub></td>
-  </tr>
-</table>
-
-<details>
-<summary><b>All card options (YAML)</b></summary>
-
-| Option | Default | Meaning |
-|---|---|---|
-| `ansicht` | `alles` | View: `zentrale`, `ereignisse`, `alles`, `vorschlaege`, `raeume`, `holz`, `licht` |
-| `titel` | ARES | Title |
-| `stil` | `champagner` | `champagner` (dark, gold) or `ha` (theme colours) |
-| `spalten` | `auto` | Columns: `auto`, `1`, `2`, `3` |
-| `akzent` | – | Accent colour, e.g. `amber`, `teal` or `#e3c98f` |
-| `hintergrund` | – | Background photo, e.g. `/local/house.jpg` |
-| `kompakt` / `transparent` | `false` | Less spacing / no background |
-| `kopf`, `kopf_zahlen`, `fortschritt`, `bericht` | `true` | Header, counters, progress ring, weekly report |
-| `extra` | `[]` | Extra entities shown in the header |
-| `vorschlaege`, `sicherheit`, `alle_freigeben`, `verlauf` | `true` | Suggestions, confidence, "Approve all", history |
-| `verlauf_anzahl` | `5` | History entries |
-| `raeume`, `trend`, `ventil`, `lernschritte`, `fenster` | `true` | Rooms and their details |
-| `raum_auswahl` | `[]` | Only these room sensors |
-| `holz`, `holz_grenzen` | `true` | Wood boiler assistant |
-| `holz_verlauf` | `3` | Latest refills |
-| `anwesenheit`, `fotos`, `heimkommen`, `erstes_licht`, `licht_regeln` | `true` | Presence, pictures, arrival times, first light, rules |
-| `ereignisse_pfad` / `zurueck_pfad` | `ereignisse` / `ares` | Page links between hub and events |
-
-</details>
-
 ## The ARES room card
 
 A compact card for **one room** – ideal for wall tablets. It is loaded automatically with ARES, you don't need to add a resource.
@@ -309,10 +216,6 @@ Tip: put several room cards in a `grid` card with 4 columns.
 
 ## Energy: solar, battery & grid
 
-<p align="center">
-  <img src="docs/bilder/energie-abend-en.jpg" alt="ARES Energy – evening" width="70%">
-</p>
-
 Got solar panels, a battery or just an energy meter? ARES shows at a glance **who is powering your house right now** – solar, battery or grid – and says it in one sentence: *"Solar 420 W + grid 380 W power the house"*.
 
 **Setup:** Settings → Devices & services → ARES Smart Home → Configure → **⚡ Energy**. Everything is optional, just use the sensors you have:
@@ -329,30 +232,6 @@ Got solar panels, a battery or just an energy meter? ARES shows at a glance **wh
 | Grid import counts from | Smaller values are measurement noise (default 40 W) |
 
 **New sensors:** `sensor.ares_smart_home_energiefluss` (sentence + all values as attributes), `…_hausverbrauch`, `…_akku_nutzbar`, `…_akku_reichweite` (minutes, attribute `text`, e.g. "4 h 50 min") and `…_ersparnis_heute` (€). Expose them to Assist and your voice assistant can answer *"How long will the battery last?"*.
-
-### The photo card "ARES Energy"
-
-```yaml
-type: custom:ares-energy-card
-```
-
-A photo of a house with glowing lines in the colour of the source – **yellow** solar, **green** battery, **red** grid (as an underground cable). The card switches automatically between **day, evening and night images** based on the sun. The battery level is green (40 % and up), yellow (20 % and up) or red.
-
-<details>
-<summary>Your own house photo and all options</summary>
-
-| Option | Default | Meaning |
-|---|---|---|
-| `entity` | `sensor.ares_smart_home_energiefluss` | ARES energy sensor |
-| `bilder` | bundled images | `{tag: …, abend: …, nacht: …}` (day, evening, night) – your own images, e.g. `/local/my-house-day.jpg` |
-| `szenen` | matching the images | Per image `punkt`, `kasten` and `linie` (values 0–1 in the image) – for your own images |
-| `fokus` | `0.75` | Which part of the image stays visible on narrow cards (0 = left, 1 = right) |
-| `rahmen` | `false` | `true` = card with frame, `false` = photo fades softly into the background |
-| `hoehe` | `480px` | Minimum height |
-
-Own images: ideally 16:9, angled view from above. An AI image of your house at three times of day works very well.
-
-</details>
 
 ## Integration settings
 
@@ -399,7 +278,6 @@ Found a security problem? Please report it privately – see [SECURITY.md](SECUR
 ARES speaks **German and English**. By default it follows your Home Assistant language. You can switch it any time:
 
 - **Integration:** *Configure → General, language & safety → Language* – for suggestions, log, announcements, weekly report and the card.
-- **Card:** *Edit card → General → Language* – for one single card.
 - The settings menus themselves follow the language in your Home Assistant **profile**.
 
 ## Blueprints

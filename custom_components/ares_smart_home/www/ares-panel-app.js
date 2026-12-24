@@ -136,7 +136,7 @@ const ICON = {
 const QUELLE_ICON = { heizung: "temp", komfort: "zeit", vorheizen: "zeit", holz: "holz", licht: "licht", zeit: "licht" };
 
 let geladen = null;
-const laden = () => geladen || (geladen = Promise.all(["ares-card", "ares-heizplan-card"].map((d) =>
+const laden = () => geladen || (geladen = Promise.all(["ares-heizplan-card"].map((d) =>
   customElements.get(d) ? null : import(`${BASIS}/${d}.js`).catch(() => null))));
 
 class AresPanel extends HTMLElement {

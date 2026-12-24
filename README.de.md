@@ -22,10 +22,6 @@
 
 ---
 
-<p align="center">
-  <img src="docs/bilder/seite-zentrale-de.png" alt="ARES-Zentrale" width="100%">
-</p>
-
 ## Neu in ARES 2.0
 
 ARES 2.0 konzentriert sich ganz auf die **Heizung**. Öffne **ARES** in der Seitenleiste von Home Assistant:
@@ -57,8 +53,6 @@ Licht, PV und Strom sind in 2.0 noch ausgeblendet (Vorschau). Unter **Einrichten
 - [Was brauche ich?](#was-brauche-ich)
 - [Installation](#installation)
 - [Automatische Einrichtung](#automatische-einrichtung)
-- [Das fertige ARES-Dashboard](#das-fertige-ares-dashboard)
-- [Die ARES-Karte](#die-ares-karte)
 - [Die ARES-Raumkarte](#die-ares-raumkarte)
 - [Energie: Solar, Akku & Netz](#energie-solar-akku--netz)
 - [Einstellungen der Integration](#einstellungen-der-integration)
@@ -79,7 +73,7 @@ Die meisten Automationen musst du dir selbst ausdenken und von Hand pflegen. ARE
 | 🧠 **Lernt mit** | Aufheizraten, Komfortwünsche, Heimkommzeiten, Licht, Holzkessel |
 | ✋ **Fragt immer zuerst** | Jede Regel ist ein Vorschlag mit Begründung und Sicherheit. Du gibst frei oder lehnst ab |
 | 🔍 **Richtet sich selbst ein** | Findet Thermostate, Fensterkontakte, Fühler, Lichter und Personen von allein |
-| 🖼️ **Komplettes Dashboard dabei** | Zentrale und Ereignisseite mit einer Zeile, keine weiteren HACS-Karten |
+| 🖼️ **Eigene ARES-Seite in der Seitenleiste** | Einrichten, Heizung, Haus und ARES an einem Ort, dazu die Raumkarte fürs Dashboard – keine weiteren HACS-Karten |
 | 🌍 **Deutsch & Englisch** | Richtet sich nach der Sprache von Home Assistant: Einstellungen, Karte, Vorschläge, Berichte |
 | 🛡 **Sicher gebaut** | Pause-Schalter, Temperaturgrenzen, Notbremse – siehe [Sicherheit](#sicherheit) |
 | 🪶 **Leichtgewicht** | Läuft auf einem Raspberry Pi neben Home Assistant |
@@ -153,9 +147,9 @@ Dann unten rechts auf **Herunterladen** klicken und bestätigen.
 
 Oder: **Einstellungen → Geräte & Dienste → Integration hinzufügen → ARES Smart Home**. ARES schaut sich jetzt deine Geräte an und zeigt, was es gefunden hat ([Automatische Einrichtung](#automatische-einrichtung)). Auf **Absenden** klicken – fertig.
 
-### Schritt 4 – Dashboard anlegen *(optional, empfohlen)*
+### Schritt 4 – ARES öffnen
 
-Siehe [Das fertige ARES-Dashboard](#das-fertige-ares-dashboard) – eine Zeile YAML.
+In der Seitenleiste erscheint **ARES**. Für dein Dashboard gibt es die [ARES-Raumkarte](#die-ares-raumkarte).
 
 ### Schritt 5 – Vorschläge aufs Handy *(optional)*
 
@@ -201,93 +195,6 @@ Du siehst eine Zusammenfassung und übernimmst sie mit einem Klick – oder rich
 
 > **Tipp:** Ordne deine Geräte in Home Assistant Bereichen (Räumen) zu. Dann erkennt ARES Räume und Fühler sofort richtig.
 
-## Das fertige ARES-Dashboard
-
-Ein komplettes Dashboard mit zwei Seiten – **ARES-Zentrale** und **Ereignisse & Wissen** – mit einer Zeile:
-
-1. **Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von Grund auf**, Name „ARES“
-2. Öffnen → **✏️ Bearbeiten** → **⋮** → **Raw-Konfigurationseditor**
-3. Alles ersetzen durch:
-
-```yaml
-strategy:
-  type: custom:ares
-  # optional:
-  # hintergrund: /local/haus.jpg   # Hintergrundfoto aus deinem www-Ordner
-  # stil: ha                        # Farben deines Themes
-```
-
-<p align="center">
-  <img src="docs/bilder/seite-ereignisse-de.png" alt="Ereignisse & Wissen" width="100%">
-</p>
-
-Die Ereignisseite zeigt eine filterbare Zeitleiste (Heizung, Licht, Fenster, Holz, Anwesenheit, Freigaben), offene Vorschläge, das Gelernte je Raum, deine Komfort-Änderungen, den Holzkessel und alle freigegebenen Regeln.
-
-## Die ARES-Karte
-
-Die Karte wird **mit der Integration mitgeliefert**, keine weiteren HACS-Karten nötig. In jedem Dashboard: **Karte hinzufügen → „ARES Smart Home“**. Alles wird im grafischen Editor eingestellt, aufgeteilt in aufklappbare Bereiche.
-
-<table>
-  <tr>
-    <td width="45%" valign="top"><img src="docs/bilder/karten-editor.png" alt="Karten-Editor"></td>
-    <td width="55%" valign="top">
-
-| Bereich | Einstellungen |
-|---|---|
-| ⚙️ **Allgemein** | Ansicht, Titel, Stil, Spalten, Akzentfarbe, Hintergrundfoto, kompakt, ohne Hintergrund |
-| ▭ **Kopfzeile** | Logo, Zähler, Lernfortschritt-Ring, Wochenbericht, **beliebige eigene Werte** (Außentemperatur, PV, Strompreis …) |
-| ✅ **Vorschläge** | Offene Vorschläge, Sicherheit, „Alle freigeben“, Verlauf |
-| 🌡️ **Räume** | Alle oder ausgewählte Räume, Trend, Ventilbalken, Lernfortschritt, Fensterhinweis |
-| 🔥 **Holz-Assistent** | Grenzen, Brenndauer, letzte Nachlegevorgänge |
-| 🏠 **Licht & Anwesenheit** | Personenfotos, Heimkommzeiten, erstes Licht, freigegebene Regeln |
-
-</td>
-  </tr>
-</table>
-
-| Ansicht | Zeigt |
-|---|---|
-| `zentrale` | ARES-Zentrale – ganze Seite (siehe oben) |
-| `ereignisse` | Ereignisse & Wissen – ganze Seite |
-| `alles` | Alles in einer Karte |
-| `vorschlaege` · `raeume` · `holz` · `licht` | Einzelne Bereiche, z. B. Vorschläge fürs Handy |
-
-<table>
-  <tr>
-    <td width="62%"><img src="docs/bilder/karte-ha-design.png" alt="Karte im Home-Assistant-Design"></td>
-    <td width="38%"><img src="docs/bilder/karte-vorschlaege-handy.png" alt="Vorschläge auf dem Handy"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Stil „Home-Assistant-Design“</b>: übernimmt die Farben deines Themes</sub></td>
-    <td align="center"><sub><b>Nur Vorschläge</b>: ideal fürs Handy</sub></td>
-  </tr>
-</table>
-
-<details>
-<summary><b>Alle Kartenoptionen (YAML)</b></summary>
-
-| Option | Standard | Bedeutung |
-|---|---|---|
-| `ansicht` | `alles` | `zentrale`, `ereignisse`, `alles`, `vorschlaege`, `raeume`, `holz`, `licht` |
-| `titel` | ARES | Überschrift |
-| `stil` | `champagner` | `champagner` (dunkel, gold) oder `ha` (Theme-Farben) |
-| `spalten` | `auto` | `auto`, `1`, `2`, `3` |
-| `akzent` | – | Akzentfarbe, z. B. `amber`, `teal` oder `#e3c98f` |
-| `hintergrund` | – | Hintergrundfoto, z. B. `/local/haus.jpg` |
-| `kompakt` / `transparent` | `false` | Weniger Abstand / ohne Hintergrund |
-| `kopf`, `kopf_zahlen`, `fortschritt`, `bericht` | `true` | Kopfzeile, Zähler, Fortschrittsring, Wochenbericht |
-| `extra` | `[]` | Eigene Entitäten als Werte in der Kopfzeile |
-| `vorschlaege`, `sicherheit`, `alle_freigeben`, `verlauf` | `true` | Vorschläge, Sicherheit, „Alle freigeben“, Verlauf |
-| `verlauf_anzahl` | `5` | Einträge im Verlauf |
-| `raeume`, `trend`, `ventil`, `lernschritte`, `fenster` | `true` | Räume und ihre Details |
-| `raum_auswahl` | `[]` | Nur diese Raumsensoren |
-| `holz`, `holz_grenzen` | `true` | Holz-Assistent |
-| `holz_verlauf` | `3` | Letzte Nachlegevorgänge |
-| `anwesenheit`, `fotos`, `heimkommen`, `erstes_licht`, `licht_regeln` | `true` | Anwesenheit, Fotos, Heimkommzeiten, erstes Licht, Regeln |
-| `ereignisse_pfad` / `zurueck_pfad` | `ereignisse` / `ares` | Verknüpfung zwischen Zentrale und Ereignisseite |
-
-</details>
-
 ## Die ARES-Raumkarte
 
 Eine kompakte Karte für **einen Raum** – ideal fürs Wandtablet. Sie wird mit ARES automatisch geladen, du musst keine Ressource anlegen.
@@ -309,11 +216,6 @@ Tipp: Mehrere Raumkarten in eine `grid`-Karte mit 4 Spalten legen.
 
 ## Energie: Solar, Akku & Netz
 
-<p align="center">
-  <img src="docs/bilder/energie-tag-de.jpg" alt="ARES Energie – Tag" width="49%">
-  <img src="docs/bilder/energie-nacht-de.jpg" alt="ARES Energie – Nacht" width="49%">
-</p>
-
 Hast du eine PV-Anlage, einen Balkonkraftwerk-Speicher oder einfach einen Stromzähler? Dann zeigt dir ARES auf einen Blick, **wer dein Haus gerade versorgt** – Sonne, Akku oder Netz – und erklärt es in einem Satz: *„Sonne 420 W + Netz 380 W versorgen das Haus“*.
 
 **Einrichten:** Einstellungen → Geräte & Dienste → ARES Smart Home → Konfigurieren → **⚡ Energie**. Alles ist optional, nimm einfach die Sensoren, die du hast:
@@ -330,30 +232,6 @@ Hast du eine PV-Anlage, einen Balkonkraftwerk-Speicher oder einfach einen Stromz
 | Netzbezug zählt ab | Kleinere Werte sind Messrauschen (Standard 40 W) |
 
 **Neue Sensoren:** `sensor.ares_smart_home_energiefluss` (Satz + alle Werte als Attribute), `…_hausverbrauch`, `…_akku_nutzbar`, `…_akku_reichweite` (Minuten, Attribut `text` z. B. „4 h 50 min“) und `…_ersparnis_heute` (€). Gibst du sie für Assist frei, beantwortet dein Sprachassistent Fragen wie *„Wie lange reicht der Akku noch?“*.
-
-### Die Foto-Karte „ARES Energie“
-
-```yaml
-type: custom:ares-energy-card
-```
-
-Ein Hausfoto mit leuchtenden Leitungen in den Farben der Quelle – **gelb** Sonne, **grün** Akku, **rot** Netz (als Erdkabel über den Boden). Die Karte wechselt nach Sonnenstand automatisch zwischen **Tag-, Abend- und Nachtbild**. Der Akku-Ladestand ist grün (ab 40 %), gelb (ab 20 %) oder rot.
-
-<details>
-<summary>Eigenes Hausbild und alle Optionen</summary>
-
-| Option | Standard | Bedeutung |
-|---|---|---|
-| `entity` | `sensor.ares_smart_home_energiefluss` | Energie-Sensor von ARES |
-| `bilder` | mitgelieferte Bilder | `{tag: …, abend: …, nacht: …}` – eigene Bilder, z. B. `/local/mein-haus-tag.jpg` |
-| `szenen` | passend zu den Bildern | Je Bild `punkt`, `kasten` und `linie` (Werte 0–1 im Bild) – für eigene Bilder |
-| `fokus` | `0.75` | Welcher Bildteil bei schmaler Karte sichtbar bleibt (0 = links, 1 = rechts) |
-| `rahmen` | `false` | `true` = Karte mit Rahmen, `false` = Foto läuft weich in den Hintergrund aus |
-| `hoehe` | `480px` | Mindesthöhe |
-
-Eigene Bilder: am besten 16:9, Schrägansicht von oben. Ein KI-Bild deines Hauses in drei Tageszeiten funktioniert sehr gut.
-
-</details>
 
 ## Einstellungen der Integration
 
@@ -400,7 +278,6 @@ Sicherheitsproblem gefunden? Bitte vertraulich melden – siehe [SECURITY.md](SE
 ARES spricht **Deutsch und Englisch**. Standardmäßig richtet es sich nach der Sprache von Home Assistant. Umstellen geht jederzeit:
 
 - **Integration:** *Konfigurieren → Allgemein, Sprache & Sicherheit → Sprache* – für Vorschläge, Protokoll, Ansagen, Wochenbericht und die Karte.
-- **Karte:** *Karte bearbeiten → Allgemein → Sprache* – nur für diese eine Karte.
 - Die Einstellungsmenüs selbst folgen der Sprache in deinem Home-Assistant-**Profil**.
 
 ## Blueprints
