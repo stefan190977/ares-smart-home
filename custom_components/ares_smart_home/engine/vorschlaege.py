@@ -95,7 +95,7 @@ class Vorschlaege:
 
 
 def empfehlung_heizung(lernschritte: int, gain: float, loss: float, en: bool = False,
-                       lueften_7: int = 0, sauber: int = 0) -> tuple[str, str]:
+                       lueften_7: int = 0, sauber: int = 0, hat_kontakt: bool = True) -> tuple[str, str]:
     """ARES' eigene Empfehlung zu gelerntem Heizverhalten: annehmen, weiter beobachten oder nein.
 
     lueften_7: wie oft in den letzten 7 Tagen ein Fenster offen war bzw. gelüftet wurde (ARES weiß das selbst)
@@ -112,6 +112,9 @@ def empfehlung_heizung(lernschritte: int, gain: float, loss: float, en: bool = F
         if lueften_7:
             return "beobachten", (f"A window was open {lueften_7}× in the last 7 days. ARES now leaves those times out – about {rest} more clean measurements and the values are reliable." if en else
                                   f"Hier war in den letzten 7 Tagen {lueften_7}× ein Fenster offen. ARES rechnet diese Zeiten jetzt heraus – noch etwa {rest} saubere Messungen, dann stimmen die Werte.")
+        if not hat_kontakt:
+            return "beobachten", (f"The room cools down fast. It has no window contact, so ARES detects airing by sudden temperature drops – about {rest} more measurements to be sure." if en else
+                                  f"Der Raum kühlt schnell ab. Er hat keinen Fensterkontakt, deshalb erkennt ARES Lüften am plötzlichen Temperatursturz – noch etwa {rest} Messungen, dann ist es sicher.")
         return "beobachten", (f"The room cools down fast although no window was open. ARES checks about {rest} more measurements whether that stays so." if en else
                               f"Der Raum kühlt schnell ab, obwohl kein Fenster offen war. ARES prüft noch etwa {rest} Messungen, ob das so bleibt.")
     if lernschritte < 300:

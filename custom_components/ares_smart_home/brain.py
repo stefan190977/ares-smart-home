@@ -725,7 +725,8 @@ class AresBrain:
         rdx = self.data["raeume"].get(r[CONF_ROOM_ID], {})
         jetzt_ts = dt_util.utcnow().timestamp()
         lueften_7 = sum(1 for t in rdx.get("lueften", []) if jetzt_ts - t < 7 * 86400)
-        emp = empfehlung_heizung(w.lernschritte, w.gain, w.loss, self.en, lueften_7=lueften_7, sauber=int(rdx.get("sauber", 0)))
+        emp = empfehlung_heizung(w.lernschritte, w.gain, w.loss, self.en, lueften_7=lueften_7, sauber=int(rdx.get("sauber", 0)),
+                                  hat_kontakt=bool(r.get(CONF_WINDOW) or r.get(CONF_MEHR_FENSTER)))
         std = lambda x, k: round(1 / (x * k), 2) if x and x > 0 else None  # noqa: E731
         vergleich = {"auf_alt": std(alt_g, 35), "auf_neu": std(w.gain, 35), "ab_alt": std(alt_l, 20), "ab_neu": std(w.loss, 20),
                      "messungen": w.lernschritte}
