@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.0 – 2026-12-24
+ARES 2.0 concentrates on **heating**. *ARES 2.0 konzentriert sich ganz auf die Heizung.*
+- 🔥 **Own ARES panel in the sidebar** with four areas: **Einrichten · Heizung · Haus · ARES**. *Eigene ARES-Seite in der Seitenleiste.*
+- 🏠 **Heizung → Räume**: every room on one page – what ARES is doing right now, ARES suggestions, heating times, control settings; devices in a pop-up. *Alle Räume auf einer Seite.*
+- 🎚 **Per-room control**: regulate on the mean of all sensors, only the room sensor, only the thermostat sensors, the coldest or the warmest; separate switching gaps above/below the set point. *Regelung pro Raum.*
+- 🗓 **Heating times**: several weekly programmes per room, holiday and bank-holiday plans. *Heizzeiten mit mehreren Wochenprogrammen.*
+- 🧠 **Suggestions in plain language** with ARES' own recommendation (**Accept · Keep watching · No**), before/after bars and a measurement ring. *Vorschläge in Klartext mit Empfehlung.*
+- 🪟 **Smarter learning**: open windows (all contacts), airing without a contact and the 30 minutes afterwards are ignored; flow and outdoor temperature are taken into account. *Lernen ignoriert offene Fenster und Lüften.*
+- 📅 **ARES → Heute**: day timeline of all rooms with a "now" line, hints in a pop-up where you can decide right away. *Tages-Zeitleiste aller Räume.*
+- ⚡ Room tweaks are applied live – no more reloading of the whole integration. *Raum-Einstellungen ohne Neuladen.*
+- ⏱ Boost duration adjustable on Heute and Räume. *Boost-Dauer einstellbar.*
+- 👀 Light, solar and power are hidden for now (preview) – switch them on under *Einrichten → Übersicht*. *Licht, PV und Strom vorerst ausgeblendet.*
+
 ## 1.0.0 Beta 2 – 2026-12-11
 - ⚡ **Energy: solar, battery & grid** – new settings page, five new sensors (energy flow in one sentence, house consumption, usable battery energy, battery runtime, savings today) that Assist can answer questions about
 - 🏡 **Photo card "ARES Energy"** (`custom:ares-energy-card`) – house photo with live lines in the colour of the source (yellow solar, green battery, red grid cable), automatic day / evening / night images, battery level in green/yellow/red, own photos possible

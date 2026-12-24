@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge" alt="HACS Custom"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.10%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2024.10+">
-  <a href="https://github.com/stefan190977/ares-smart-home/releases"><img src="https://img.shields.io/badge/Version-1.0%20Beta-d4b478?style=for-the-badge" alt="Version 1.0 Beta"></a>
+  <a href="https://github.com/stefan190977/ares-smart-home/releases"><img src="https://img.shields.io/badge/Version-2.0-d4b478?style=for-the-badge" alt="Version 2.0"></a>
   <a href="https://github.com/stefan190977/ares-smart-home/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/stefan190977/ares-smart-home/validate.yml?style=for-the-badge&label=Checks" alt="Checks"></a>
   <img src="https://img.shields.io/badge/License-MIT-5a8f3c?style=for-the-badge" alt="MIT">
 </p>
@@ -25,6 +25,19 @@
 <p align="center">
   <img src="docs/bilder/seite-zentrale-en.png" alt="ARES hub" width="100%">
 </p>
+
+## What's new in ARES 2.0
+
+ARES 2.0 is all about **heating**. Open **ARES** in the Home Assistant sidebar:
+
+| Area | What you do there |
+|---|---|
+| **Einrichten** (setup) | Heat source, notifications – or let ARES find your devices |
+| **Heizung** (heating) | All rooms on one page, heating times, heat source & system, test mode |
+| **Haus** (house) | Your own settings page, announcements |
+| **ARES** | Today's timeline, what ARES learned (accept · keep watching · no), history, health check |
+
+Light, solar and power are hidden in 2.0 (preview). Tick *“Licht, PV und Strom anzeigen”* under **Einrichten → Übersicht** to show them.
 
 ## Contents
 

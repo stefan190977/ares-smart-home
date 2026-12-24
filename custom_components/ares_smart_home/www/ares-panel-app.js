@@ -123,7 +123,9 @@ const HILFE = {
 };
 const SCHRITTE = ["Wärmequelle", "Räume", "Heizzeiten", "Licht", "Solar", "Benachrichtigungen"];
 // Räume und Heizzeiten liegen unter „Heizung“ – in der Einrichtung nur noch diese Schritte
-const SICHTBAR = [1, 4, 5, 6];
+const SICHTBAR_ALLE = [1, 4, 5, 6];
+// Licht, PV und Strom sind in ARES 2.0 ausgeblendet (Vorschau) – über eine Option wieder einblendbar
+const EXTRA_GRUPPEN = ["licht", "pv", "strom"], EXTRA_REITER = ["licht", "solar", "strom", "e4", "e5"];
 // zusammengelegte Reiter: alte Namen führen auf die neue Seite
 const ALT_REITER = { e2: "raeume", e3: "heiztabelle", lernt: "gelernt", ereignisse: "woche", teilen: "probleme" };
 const ICON = {
@@ -249,12 +251,12 @@ class AresPanel extends HTMLElement {
     </style>
     <div class="top"><ha-menu-button></ha-menu-button><div class="logo">A</div>
       <div class="name">ARES Smart Home<small>lernt dein Zuhause kennen · fragt immer zuerst</small></div>
-      <div class="tabs">${GRUPPEN.map(([g, n, l]) => `<button class="tab ${g === GRUPPE_VON[this.reiter] ? "on" : ""}" data-g="${g}">${n}${g === "ares" && this._offenAktiv().length ? `<span class="zahl">${this._offenAktiv().length}</span>` : ""}</button>`).join("")}</div></div>
-    <div class="unter">${(GRUPPEN.find(([g]) => g === GRUPPE_VON[this.reiter]) || GRUPPEN[0])[2].map(([k, n]) => `<button class="utab ${k === this.reiter ? "on" : ""}" data-r="${k}">${n}${k === "gelernt" && this._offenAktiv().length ? `<span class="zahl">${this._offenAktiv().length}</span>` : ""}</button>`).join("")}</div>
+      <div class="tabs">${this._gruppen().map(([g, n, l]) => `<button class="tab ${g === GRUPPE_VON[this.reiter] ? "on" : ""}" data-g="${g}">${n}${g === "ares" && this._offenAktiv().length ? `<span class="zahl">${this._offenAktiv().length}</span>` : ""}</button>`).join("")}</div></div>
+    <div class="unter">${(this._gruppen().find(([g]) => g === GRUPPE_VON[this.reiter]) || this._gruppen()[0])[2].map(([k, n]) => `<button class="utab ${k === this.reiter ? "on" : ""}" data-r="${k}">${n}${k === "gelernt" && this._offenAktiv().length ? `<span class="zahl">${this._offenAktiv().length}</span>` : ""}</button>`).join("")}</div>
     <div class="seite" id="seite"></div>`;
     const m = r.querySelector("ha-menu-button"); m.hass = this._h; m.narrow = this._narrow;
     r.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => {
-      const g = GRUPPEN.find(([x]) => x === b.dataset.g); if (GRUPPE_VON[this.reiter] === g[0]) return;
+      const g = this._gruppen().find(([x]) => x === b.dataset.g); if (GRUPPE_VON[this.reiter] === g[0]) return;
       this.reiter = (this._letzter || {})[g[0]] || g[2][0][0]; this._wechsel();
     });
     r.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => { this.reiter = b.dataset.r; this._wechsel(); });
@@ -262,6 +264,7 @@ class AresPanel extends HTMLElement {
   }
   _wechsel() {
     if (ALT_REITER[this.reiter]) this.reiter = ALT_REITER[this.reiter];
+    if (this.d && !this._extras() && EXTRA_REITER.includes(this.reiter)) this.reiter = "einrichten";
     (this._letzter = this._letzter || {})[GRUPPE_VON[this.reiter]] = this.reiter;
     if (/^e\d$/.test(this.reiter)) {
       this.schritt = +this.reiter[1]; this._finden = null;
@@ -498,8 +501,8 @@ class AresPanel extends HTMLElement {
   _kopf(n) {
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:14px"><div class="logo" style="width:44px;height:44px;font-size:20px">A</div>
-      <div><div style="font-family:'Space Grotesk';font-weight:700;font-size:20px">ARES Smart Home einrichten</div><div style="font-size:13px;color:${MU}">Schritt ${SICHTBAR.indexOf(n) + 1} von ${SICHTBAR.length} · ${SCHRITTE[n - 1]}</div></div></div>
-      <div style="display:flex;gap:6px">${SICHTBAR.map((nr, i) => [nr, SCHRITTE[nr - 1]]).map(([nr, s], i) => `<button data-sprung="${nr}" aria-label="Schritt ${i + 1}: ${s}" title="${s}" style="width:40px;height:16px;border:0;padding:5px 0;background:transparent"><span style="display:block;height:6px;border-radius:3px;background:${nr <= n ? G : LI}"></span></button>`).join("")}</div></div>
+      <div><div style="font-family:'Space Grotesk';font-weight:700;font-size:20px">ARES Smart Home einrichten</div><div style="font-size:13px;color:${MU}">Schritt ${this._sichtbar().indexOf(n) + 1} von ${this._sichtbar().length} · ${SCHRITTE[n - 1]}</div></div></div>
+      <div style="display:flex;gap:6px">${this._sichtbar().map((nr, i) => [nr, SCHRITTE[nr - 1]]).map(([nr, s], i) => `<button data-sprung="${nr}" aria-label="Schritt ${i + 1}: ${s}" title="${s}" style="width:40px;height:16px;border:0;padding:5px 0;background:transparent"><span style="display:block;height:6px;border-radius:3px;background:${nr <= n ? G : LI}"></span></button>`).join("")}</div></div>
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}`;
   }
   _fuss(n, weiterText = "Weiter") {
@@ -508,19 +511,19 @@ class AresPanel extends HTMLElement {
       <button class="gold" data-weiter>${weiterText}</button></div>`;
   }
   _zuSchritt(n) {
-    if (!SICHTBAR.includes(n)) { const vor = n > this.schritt; n = vor ? (SICHTBAR.find((x) => x > n) ?? SICHTBAR[SICHTBAR.length - 1]) : ([...SICHTBAR].reverse().find((x) => x < n) ?? 1); }
+    if (!this._sichtbar().includes(n)) { const vor = n > this.schritt; n = vor ? (this._sichtbar().find((x) => x > n) ?? this._sichtbar()[this._sichtbar().length - 1]) : ([...this._sichtbar()].reverse().find((x) => x < n) ?? 1); }
     this.schritt = n;
     if (/^e\d$/.test(this.reiter)) { this.reiter = `e${n}`; (this._letzter = this._letzter || {})[GRUPPE_VON[this.reiter]] = this.reiter; history.replaceState(null, "", "#" + this.reiter); this.render(); }
     else this._seite();
   }
   _schrittEvents(box, speichern) {
     box.querySelectorAll("[data-sprung]").forEach((b) => b.onclick = async () => { if (await speichern()) this._zuSchritt(+b.dataset.sprung); });
-    const z = box.querySelector("[data-zurueck]"); if (z) z.onclick = async () => { if (await speichern()) this._zuSchritt([...SICHTBAR].reverse().find((x) => x < this.schritt) ?? 1); };
+    const z = box.querySelector("[data-zurueck]"); if (z) z.onclick = async () => { if (await speichern()) this._zuSchritt([...this._sichtbar()].reverse().find((x) => x < this.schritt) ?? 1); };
     const zs = box.querySelector("[data-zurstart]"); if (zs) zs.onclick = async () => { if (await speichern()) { this.reiter = "einrichten"; this._wechsel(); } };
     const w = box.querySelector("[data-weiter]"); if (w) w.onclick = async () => {
       w.disabled = true; w.textContent = "Speichert …";
       if (await speichern()) {
-        const naechst = SICHTBAR.find((x) => x > this.schritt);
+        const naechst = this._sichtbar().find((x) => x > this.schritt);
         if (naechst) return this._zuSchritt(naechst);
         this.reiter = "raeume"; this.raumIdx = 0; this._wechsel(); this._msg = ["ok", "Fertig ✓ – ARES ist eingerichtet. Hier stellst du jetzt jeden Raum ein."]; this._seite();
       } else { w.disabled = false; w.textContent = "Weiter"; }
@@ -542,12 +545,13 @@ class AresPanel extends HTMLElement {
       ["e5", "Solar & Akku", "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2", "#9fe0a8", solarN ? `${solarN} Sensoren` : "nicht eingerichtet (optional)", solarN > 0],
       ["e6", "Benachrichtigungen", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4", "#9cc4ff", `${ziel} · Ruhezeit ${String(o.ruhe_von || "22:00").slice(0, 5)}–${String(o.ruhe_bis || "07:00").slice(0, 5)}`, true],
     ];
+    if (!this._extras()) for (let i = K.length - 1; i >= 0; i--) if (EXTRA_REITER.includes(K[i][0])) K.splice(i, 1);
     const fertig = K.filter((k) => k[5]).length;
     box.innerHTML = `<div style="width:1100px;max-width:100%;display:flex;flex-direction:column;gap:18px">
       <div class="karte" style="padding:28px 32px;gap:14px;flex-direction:row;align-items:center;flex-wrap:wrap">
         <div class="logo" style="width:56px;height:56px;font-size:26px;border-radius:14px">A</div>
         <div style="flex:1;min-width:260px"><h1 style="font-size:30px">ARES Smart Home einrichten</h1>${this._msg ? `<div class="msg ${this._msg[0]}" style="margin-top:8px">${esc(this._msg[1])}</div>` : ""}
-          <div style="font-size:15px;color:${HE};margin-top:4px;line-height:1.5">Heizung, Räume, Licht, Solar und Benachrichtigungen – alles an einer Stelle. ARES sucht deine Geräte selbst, du hakst nur an. ${fertig} von ${K.length} Bereichen sind schon eingerichtet.</div></div>
+          <div style="font-size:15px;color:${HE};margin-top:4px;line-height:1.5">${this._extras() ? "Heizung, Räume, Licht, Solar und Benachrichtigungen" : "Heizung, Räume und Benachrichtigungen"} – alles an einer Stelle. ARES sucht deine Geräte selbst, du hakst nur an. ${fertig} von ${K.length} Bereichen sind schon eingerichtet.</div></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="leise g" data-efinden>Geräte automatisch finden</button><button class="gold" data-ealles>Der Reihe nach einrichten</button></div></div>
       <div class="drei" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">${K.map(([k, n, ic, c, txt, ok], i) => `
         <button data-eschritt="${k}" style="text-align:left;background:${K1};border:1px solid ${ok ? "#3a4a30" : LI};border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;color:${TX};min-height:150px">
@@ -560,11 +564,14 @@ class AresPanel extends HTMLElement {
       <div class="box" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:${HE}">
         <span style="flex:1;min-width:240px">Erst mal ausprobieren, ohne dass sich an der Heizung etwas ändert? Im <b style="color:${TX}">Testmodus</b> rechnet ARES nur mit.</span>
         <button class="leise k g" data-etest>Zum Testmodus</button>
-        <button class="leise k" data-eexperte>Experten-Einstellungen</button></div></div>`;
+        <button class="leise k" data-eexperte>Experten-Einstellungen</button></div>
+      <label class="box" style="display:flex;gap:10px;align-items:center;font-size:14px;color:${HE};cursor:pointer"><input type="checkbox" data-extras ${this._extras() ? "checked" : ""}>
+        <span><b style="color:${TX}">Licht, PV und Strom anzeigen</b> – Vorschau, noch in Arbeit. Ohne Haken konzentriert sich ARES ganz auf die Heizung.</span></label></div>`;
     box.querySelectorAll("[data-eschritt]").forEach((b) => b.onclick = () => { this.reiter = b.dataset.eschritt; this._wechsel(); });
     box.querySelector("[data-ealles]").onclick = () => { this.reiter = "e1"; this._wechsel(); };
     box.querySelector("[data-efinden]").onclick = () => { this.reiter = "raeume"; this._wechsel(); this._findenStart(); };
     box.querySelector("[data-etest]").onclick = () => { this.reiter = "test"; this._wechsel(); };
+    box.querySelector("[data-extras]").onchange = async (e) => { await this._speichern({ zeige_licht_pv_strom: e.target.checked }); this.render(); this._wechsel(); };
     box.querySelector("[data-eexperte]").onclick = () => { history.pushState(null, "", "/config/integrations/integration/ares_smart_home"); window.dispatchEvent(new CustomEvent("location-changed")); };
   }
 
@@ -1195,6 +1202,12 @@ class AresPanel extends HTMLElement {
     for (let i = 0; i < 7; i++) { const v = p.tage[String(d)]; if (v !== "=") return { p, z: v || [] }; d = (d + 6) % 7; }
     return { p, z: [] };
   }
+  _extras() { return !!(this.d?.optionen || {}).zeige_licht_pv_strom; }
+  _gruppen() {
+    if (this._extras()) return GRUPPEN;
+    return GRUPPEN.filter(([g]) => !EXTRA_GRUPPEN.includes(g)).map(([g, n, l]) => [g, n, l.filter(([k]) => !EXTRA_REITER.includes(k))]);
+  }
+  _sichtbar() { return this._extras() ? SICHTBAR_ALLE : SICHTBAR_ALLE.filter((x) => x !== 4 && x !== 5); }
   _boostMin() { const v = parseFloat((this.d?.optionen || {}).reg_boost_minuten); return isNaN(v) ? 15 : v; }
   _boostStepper() {
     return `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:${MU}" title="Wie lange Boost die Thermostate ganz aufmacht – gilt für alle Räume">Boost-Dauer

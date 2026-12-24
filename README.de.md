@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge" alt="HACS Custom"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.10%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2024.10+">
-  <a href="https://github.com/stefan190977/ares-smart-home/releases"><img src="https://img.shields.io/badge/Version-1.0%20Beta-d4b478?style=for-the-badge" alt="Version 1.0 Beta"></a>
+  <a href="https://github.com/stefan190977/ares-smart-home/releases"><img src="https://img.shields.io/badge/Version-2.0-d4b478?style=for-the-badge" alt="Version 2.0"></a>
   <a href="https://github.com/stefan190977/ares-smart-home/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/stefan190977/ares-smart-home/validate.yml?style=for-the-badge&label=Pr%C3%BCfung" alt="Prüfung"></a>
   <img src="https://img.shields.io/badge/Lizenz-MIT-5a8f3c?style=for-the-badge" alt="MIT">
 </p>
@@ -25,6 +25,19 @@
 <p align="center">
   <img src="docs/bilder/seite-zentrale-de.png" alt="ARES-Zentrale" width="100%">
 </p>
+
+## Neu in ARES 2.0
+
+ARES 2.0 konzentriert sich ganz auf die **Heizung**. Öffne **ARES** in der Seitenleiste von Home Assistant:
+
+| Bereich | Was du dort machst |
+|---|---|
+| **Einrichten** | Wärmequelle, Benachrichtigungen – oder ARES findet deine Geräte selbst |
+| **Heizung** | Alle Räume auf einer Seite, Heizzeiten, Wärmequelle & Anlage, Testmodus |
+| **Haus** | Deine eigene Einstellungsseite, Ansagen |
+| **ARES** | Heute als Zeitleiste, was ARES gelernt hat (Annehmen · Weiter beobachten · Nein), Verlauf, „Läuft alles?“ |
+
+Licht, PV und Strom sind in 2.0 noch ausgeblendet (Vorschau). Unter **Einrichten → Übersicht** kannst du sie mit *„Licht, PV und Strom anzeigen“* einblenden.
 
 ## Inhalt
 
