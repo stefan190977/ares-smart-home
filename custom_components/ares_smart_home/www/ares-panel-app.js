@@ -1003,7 +1003,8 @@ class AresPanel extends HTMLElement {
         <div><div class="cap" style="color:${MU}">Soll</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700">${F(a.temperature)}°</div></div>
         <div><div class="cap" style="color:${MU}">Ventil</div><div style="font-family:'Space Grotesk';font-size:32px;font-weight:700;color:${a.ventil > 0 ? "#ffb08a" : TX}">${a.ventil ?? "–"} %</div></div>
         <div style="grid-column:1/-1;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="cap" style="color:${MU}">Was ARES macht</span><span style="font-size:16px;font-weight:700">${esc(a.grund || (a.hvac_action === "heating" ? "Heizt" : "Ruht"))}</span><span style="font-size:13px;color:${MU}">${esc(a.plan || "")}</span></div></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${seg("data-rhvac", [["auto", "Automatik"], ["heat", "Heizen"], ["off", "Aus"], ["boost", "Boost"]], hv)}${this._boostStepper()}
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${seg("data-rhvac", [["auto", "Automatik"], ["heat", "Manuell"], ["off", "Aus"], ["boost", "Boost"]], hv)}${hv === "heat" ? `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:${MU}" title="Im Manuell-Betrieb hält ARES diese Temperatur fest – ohne Heizzeiten">Fest auf
+            <button class="x" data-rsoll="-0.5" aria-label="kälter" style="width:30px;height:30px;min-height:30px">−</button><b style="color:${TX};min-width:48px;text-align:center">${F(a.temperature)}°</b><button class="x" data-rsoll="0.5" aria-label="wärmer" style="width:30px;height:30px;min-height:30px">+</button></span>` : ""}${this._boostStepper()}
           </div>`
         : `<div style="font-size:14px;color:${HE}">Für diesen Raum gibt es noch kein ARES-Thermostat. Stell oben auf „ARES regelt“ oder „Testen“ – dann erscheint es nach dem Speichern.</div>`}</div>`;
     // Vorschläge für diesen Raum
@@ -1056,7 +1057,9 @@ class AresPanel extends HTMLElement {
       <div style="font-size:12px;color:${MU2}">Der erste Temperatur-Fühler ist der Raumfühler, alle weiteren zählen als Thermostat-Fühler. Ist ein Fenster offen, gehen alle Thermostate im Raum zu.</div>
       <div style="display:flex;justify-content:space-between;align-items:center">${z.loeschen ? `<button class="leise k" data-rweg style="color:#e59a8c;border-color:#6a3a2e">Wirklich löschen?</button>` : `<button class="leise k" data-rweg>Raum löschen</button>`}<button class="gold k" data-gx>Fertig</button></div></div></div>`;
     box.innerHTML = `<div class="gl" style="display:flex;gap:18px;width:1280px;max-width:100%;align-items:flex-start">
-      <div style="width:210px;display:flex;flex-direction:column;gap:8px;flex:none">${liste}
+      <div style="width:210px;display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:${MU2}">Alle Räume
+          <div style="display:flex;gap:6px"><button class="leise k" data-alle="auto" style="flex:1;min-height:32px;padding:4px 8px;font-size:12.5px">Automatik</button><button class="leise k" data-alle="heat" style="flex:1;min-height:32px;padding:4px 8px;font-size:12.5px">Manuell</button></div></div>${this._msg && this._msg[1].startsWith("Alle Räume") ? `<div class="msg ${this._msg[0]}" style="font-size:12px">${esc(this._msg[1])}</div>` : ""}${liste}
         ${z.neuRaum ? `<div style="display:flex;gap:6px"><input type="text" data-neuname placeholder="Name" style="flex:1;min-width:0"><button class="gold k" data-neuok>OK</button></div>` : `<button class="add" data-rneu>+ Raum</button>`}
         <button class="leise k g" data-rfinden2 style="margin-top:6px">Geräte automatisch finden</button></div>
       <div class="zwei" style="flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;min-width:0">
@@ -1071,6 +1074,12 @@ class AresPanel extends HTMLElement {
     };
     alle("[data-rw]").forEach((b) => b.onclick = () => { this.raumIdx = +b.dataset.rw; this.zusatz = {}; this._msg = null; this._seite(); });
     alle("[data-rmodus]").forEach((b) => b.onclick = () => { const k = b.dataset.rmodus; r.ares_regelt = k !== "aus"; if (k === "test") r.ares_test = true; else delete r.ares_test; speichern(); });
+    alle("[data-rsoll]").forEach((b) => b.onclick = () => { if (!kid) return;
+      const t = Math.max(5, Math.min(30, (+a.temperature || 20) + +b.dataset.rsoll)); this._h.callService("climate", "set_temperature", { entity_id: kid, temperature: t }); });
+    alle("[data-alle]").forEach((b) => b.onclick = () => {
+      const ids = this._regler(); if (!ids.length) return;
+      this._h.callService("climate", "set_hvac_mode", { entity_id: ids, hvac_mode: b.dataset.alle });
+      this._msg = ["ok", b.dataset.alle === "heat" ? "Alle Räume stehen auf Manuell – ARES hält die jetzige Temperatur, ohne Heizzeiten." : "Alle Räume laufen wieder nach ihren Heizzeiten (Automatik)."]; setTimeout(() => this._seite(), 600); });
     alle("[data-rhvac]").forEach((b) => b.onclick = () => {
       if (!kid) return; const k = b.dataset.rhvac;
       if (k === "boost") this._h.callService("climate", "set_preset_mode", { entity_id: kid, preset_mode: a.preset_mode === "boost" ? "none" : "boost" });
