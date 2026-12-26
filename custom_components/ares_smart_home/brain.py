@@ -121,6 +121,7 @@ class AresBrain:
         if self.opt.get("testmodus") and (self.data.get("test") or {}).get("seit") != self.opt.get("testmodus_seit"):
             self.data["test"] = {"seit": self.opt.get("testmodus_seit"), "anzahl": 0, "log": [], "zuletzt": {}}
         self.data.setdefault("raeume", {})
+        self._wissen_je_quelle()
         self.hass.async_create_task(self._lueften_nachladen())
         self.data.setdefault("komfort", {})
         self.data.setdefault("holz", {"events": [], "burns": []})
@@ -199,6 +200,31 @@ class AresBrain:
     @property
     def erzeuger(self) -> str:
         return str(self.p(OPT_ERZEUGER) or "holz")
+
+    def _wissen_je_quelle(self) -> None:
+        """Gelerntes (Aufheizen/Auskühlen) je Wärmequelle getrennt halten.
+
+        Wurde umgeschaltet (z. B. Holz → Gas), legt ARES die Werte der alten Quelle beiseite und holt die der
+        neuen zurück. Gibt es für die neue Quelle noch nichts, lernt ARES von den bisherigen Werten aus weiter."""
+        from .select import quelle_von
+        q = quelle_von(self.opt)
+        for rid, rd in self.data["raeume"].items():
+            alt = rd.get("quelle") or self.opt.get("wissen_war_quelle") or q
+            if alt != q:
+                je = rd.setdefault("je_quelle", {})
+                je[alt] = {k: rd[k] for k in ("lernen", "aktiv", "sauber") if rd.get(k) is not None}
+                gespeichert = je.get(q)
+                if gespeichert:
+                    for k in ("lernen", "aktiv", "sauber"):
+                        if k in gespeichert:
+                            rd[k] = gespeichert[k]
+                        else:
+                            rd.pop(k, None)
+                self._log("heizung", rd.get("name") or rid,
+                          (f"Heat source {alt} → {q}: " + ("learned values restored" if gespeichert else "keeps learning"))
+                          if self.en else (f"Wärmequelle {alt} → {q}: " + ("Gelerntes zurückgeholt" if gespeichert else "lernt weiter")))
+                self._save_pending = True
+            rd["quelle"] = q
 
     @property
     def aktiv(self) -> bool:

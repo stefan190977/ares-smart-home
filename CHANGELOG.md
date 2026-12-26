@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0 – 2026-12-26
+- 🔥 **Switch the heat source with one tap**: new entity `select.ares_smart_home_waermequelle` (wood, gas, oil, pellets, heat pump, buffer, district heating). Put it on any dashboard. *Wärmequelle mit einem Tipp umschalten.*
+- 🧠 **Learning per heat source**: ARES keeps warm-up/cool-down values separately for each heat source. Switch from wood to gas and back – the wood values are still there. *Gelerntes je Wärmequelle getrennt.*
+
 ## 2.0.5 – 2026-12-26
 - 🗂 **Haus → Ansagen** shows all announcement settings on one page (times, morning, windows, weather, warnings) plus the latest announcements – no third menu level. Other Haus pages can optionally get a sub-menu. *Alle Ansagezeiten auf einer Seite unter Haus → Ansagen.*
 - ⏳ ARES asks less often: after you decide on a suggestion (accept, keep watching or no), ARES waits at least **24 hours** before asking the same thing again. New numbers for an open suggestion only update it quietly – no new message. Option `vorschlag_pause_h` (default 24). *ARES fragt nach einer Entscheidung frühestens nach 24 Stunden wieder.*

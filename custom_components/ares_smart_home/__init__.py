@@ -18,7 +18,7 @@ _LOGGER = logging.getLogger(__name__)
 CARD_BASIS = "/ares_smart_home"
 KARTEN = ("ares-heizplan-card.js", "ares-raum-card.js")
 
-PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.CLIMATE]
+PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.CLIMATE, Platform.SELECT]
 
 SCHEMA_FREIGABE = vol.Schema({vol.Required("id"): cv.string, vol.Required("ok"): cv.boolean})
 SCHEMA_REGEL = vol.Schema({vol.Required("art"): vol.In(["ankunft", "zeit", "vorheizen"]), vol.Required("schluessel"): cv.string})

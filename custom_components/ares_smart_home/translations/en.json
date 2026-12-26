@@ -354,6 +354,11 @@
       "ferien": {
         "name": "School holidays"
       }
+    },
+    "select": {
+      "waermequelle": {
+        "name": "Heat source"
+      }
     }
   },
   "services": {
