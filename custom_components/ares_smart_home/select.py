@@ -57,7 +57,8 @@ class AresWaermequelle(SelectEntity):
     @property
     def options(self) -> list[str]:
         akt = quelle_von(self.brain.opt)
-        keys = list(QUELLEN) if akt in QUELLEN else [akt, *QUELLEN]
+        wahl = [k for k in (self.brain.opt.get("waermequellen_auswahl") or []) if k in QUELLEN] or list(QUELLEN)
+        keys = wahl if akt in wahl else [akt, *wahl]  # Option „waermequellen_auswahl“: nur die eigenen Quellen zeigen
         return [self._label(k) for k in keys]
 
     @property

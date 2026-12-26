@@ -1,7 +1,7 @@
 # Changelog
 
 ## 2.1.0 – 2026-12-26
-- 🔥 **Switch the heat source with one tap**: new entity `select.ares_smart_home_waermequelle` (wood, gas, oil, pellets, heat pump, buffer, district heating). Put it on any dashboard. *Wärmequelle mit einem Tipp umschalten.*
+- 🔥 **Switch the heat source with one tap**: new entity `select.ares_smart_home_waermequelle` (wood, gas, oil, pellets, heat pump, buffer, district heating). Put it on any dashboard; option `waermequellen_auswahl` (e.g. `["holz", "kessel:gas"]`) limits the choice to your own sources. *Wärmequelle mit einem Tipp umschalten.*
 - 🧠 **Learning per heat source**: ARES keeps warm-up/cool-down values separately for each heat source. Switch from wood to gas and back – the wood values are still there. *Gelerntes je Wärmequelle getrennt.*
 
 ## 2.0.5 – 2026-12-26
