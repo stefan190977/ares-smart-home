@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2.1.0 – 2026-12-26
+- 🎒 **Own holidays per room**: pick a calendar per room (e.g. school holidays of another state for a child's room). While it is "on", the room runs its holiday/free-day programme – even without the house-wide holiday switch. *Eigene Ferien je Raum (z. B. Kinderzimmer mit Schulferien-Kalender).*
 - 🔥 **Switch the heat source with one tap**: new entity `select.ares_smart_home_waermequelle` (wood, gas, oil, pellets, heat pump, buffer, district heating). Put it on any dashboard; option `waermequellen_auswahl` (e.g. `["holz", "kessel:gas"]`) limits the choice to your own sources. *Wärmequelle mit einem Tipp umschalten.*
 - 🧠 **Learning per heat source**: ARES keeps warm-up/cool-down values separately for each heat source. Switch from wood to gas and back – the wood values are still there. *Gelerntes je Wärmequelle getrennt.*
 

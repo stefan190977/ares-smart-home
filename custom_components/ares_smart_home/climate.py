@@ -365,6 +365,15 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         await self._zyklus()
 
     # ------------------------------------------------------------------ Heiztabelle
+    def _ferien(self) -> bool:
+        """Ferien für diesen Raum: der ARES-Ferien-Schalter oder ein eigener Ferien-Kalender des Raums
+        (z. B. Schulferien eines anderen Bundeslands fürs Kinderzimmer)."""
+        if self.brain.data.get("ferien"):
+            return True
+        kal = self.raum.get("ferien_kalender")
+        st = self.hass.states.get(kal) if kal else None
+        return bool(st and st.state == "on")
+
     def _werktag(self, tag) -> bool:
         heute = dt_util.now().date()
         if tag == heute:
@@ -377,7 +386,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         return f"{s['programm_id']}|{s['heizzeit']}|{s['bis']}"
 
     def _plan_info(self, jetzt: datetime) -> dict:
-        return HP.soll_jetzt(self.plan, jetzt, self._werktag(jetzt.date()), bool(self.brain.data.get("ferien")),
+        return HP.soll_jetzt(self.plan, jetzt, self._werktag(jetzt.date()), self._ferien(),
                              bool(self.brain.urlaub))
 
     def _plan_soll_berechnen(self) -> tuple[float, str]:
@@ -405,7 +414,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             grund += f" · Komfort {off:+.1f} °C".replace(".", ",")
         # früher starten: so früh, dass es zu Beginn der Heizzeit warm ist
         if not info["heizzeit"] and self.brain.p(OPT_FRUEHER):
-            nxt = HP.naechste_heizzeit(self.plan, jetzt, self._werktag, bool(self.brain.data.get("ferien")),
+            nxt = HP.naechste_heizzeit(self.plan, jetzt, self._werktag, self._ferien(),
                                        bool(self.brain.urlaub), tage=1)
             if nxt and nxt[1] > t:
                 rd = self.brain.data.get("raeume", {}).get(self.rid, {})
@@ -548,7 +557,7 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
             "lernschritte": (self.brain.raum_status.get(self.rid) or {}).get("lernschritte"),
             "testmodus_alle": self.brain.testmodus, "waermequelle": quelle, "fenster": pause, "vorrang": self.vorrang,
             "trend_k_h": trend, "fuehler": {e: self._f(e) for e in self.fuehler}, "mischung": self.mischung,
-            "thermostate": self.trvs, "heizplan": self.plan, "ferien": bool(b.data.get("ferien")),
+            "thermostate": self.trvs, "heizplan": self.plan, "ferien": self._ferien(), "ferien_kalender": self.raum.get("ferien_kalender"),
             "aktualisiert": dt_util.now().strftime("%H:%M:%S"),
         }
         self.async_write_ha_state()

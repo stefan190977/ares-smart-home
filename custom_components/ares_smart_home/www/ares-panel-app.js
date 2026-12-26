@@ -1059,7 +1059,10 @@ class AresPanel extends HTMLElement {
         <label style="display:flex;align-items:center;gap:8px;font-size:14px">Unter Soll anfangen <input type="text" inputmode="decimal" data-hyst="schaltabstand_unten" value="${r.schaltabstand_unten == null ? "" : String(r.schaltabstand_unten).replace(".", ",")}" placeholder="${this._hystAllg()}" style="width:52px"> K</label></div>
       <div style="display:flex;gap:22px;flex-wrap:wrap;font-size:14px">
         <label style="display:flex;align-items:center;gap:8px" title="bekommt Wärme zuerst, wenn sie knapp ist"><input type="checkbox" data-rflag="vorrang" ${r.vorrang ? "checked" : ""}> Vorrang-Raum</label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-rflag="lernen" ${r.lernen !== false ? "checked" : ""}> In diesem Raum lernen</label></div></div>`;
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-rflag="lernen" ${r.lernen !== false ? "checked" : ""}> In diesem Raum lernen</label></div>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;flex-wrap:wrap" title="Ist dieser Kalender gerade „an“ (z. B. Schulferien), gelten in diesem Raum die Ferien-Programme – auch ohne den Ferien-Schalter.">Eigene Ferien
+        <select data-rkal style="min-width:220px"><option value="">– wie das ganze Haus –</option>${Object.keys(this._h.states).filter((e) => e.startsWith("calendar.")).sort().map((e) => `<option value="${e}" ${r.ferien_kalender === e ? "selected" : ""}>${esc(this._n(e))}</option>`).join("")}</select>
+        ${r.ferien_kalender ? `<span style="font-size:12px;color:${this._h.states[r.ferien_kalender]?.state === "on" ? "#9fe0a8" : MU2}">${this._h.states[r.ferien_kalender]?.state === "on" ? "gerade Ferien" : "gerade Schule"}</span>` : ""}</label></div>`;
     // Geräte
     const th = [r.climate, ...(r.weitere_thermostate || [])].filter(Boolean);
     const temp = [r.temperature_sensor, ...(r.weitere_fuehler || [])].filter(Boolean), fen = [r.window_sensor, ...(r.weitere_fenster || [])].filter(Boolean);
@@ -1115,6 +1118,7 @@ class AresPanel extends HTMLElement {
     alle("[data-hyst]").forEach((inp) => { inp.onfocus = () => this._tippt = true; inp.onblur = () => this._tippt = false;
       inp.onchange = () => { const k = inp.dataset.hyst, v = inp.value.trim().replace(",", "."); if (v === "") delete r[k]; else { const n = parseFloat(v); if (isNaN(n)) return; r[k] = Math.round(Math.max(0, Math.min(2, n)) * 10) / 10; } this._tippt = false; speichern(); }; });
     alle("[data-rflag]").forEach((c) => c.onchange = () => { r[c.dataset.rflag] = c.checked; speichern(); });
+    alle("[data-rkal]").forEach((c) => c.onchange = () => { if (c.value) r.ferien_kalender = c.value; else delete r.ferien_kalender; speichern(); });
     if (q("[data-um]")) q("[data-um]").onclick = () => { this.zusatz = { umbenennen: 1 }; this._seite(); };
     if (q("[data-umok]")) { const ok = () => { const v = q("[data-umname]").value.trim(); if (v) r.name = v; this.zusatz = {}; speichern(); }; q("[data-umok]").onclick = ok; q("[data-umname]").onkeydown = (e) => { if (e.key === "Enter") ok(); }; q("[data-umname]").focus(); this._tippt = true; }
     alle("[data-thx]").forEach((b) => b.onclick = () => { const l = [r.climate, ...(r.weitere_thermostate || [])].filter(Boolean); if (l.length <= 1) { this._msg = ["err", "Ein Raum braucht mindestens ein Thermostat."]; return this._seite(); } l.splice(+b.dataset.thx, 1); r.climate = l[0]; r.weitere_thermostate = l.slice(1); speichern(); });
