@@ -425,7 +425,7 @@ class AresPanel extends HTMLElement {
     const zeilen = rub ? (rub.zeilen || []) : [];
     // Untermenü: jede Überschrift wird ein eigener Unterpunkt (plus „Verlauf“ für Ansagen-Rubriken)
     const unter = !!rub?.untermenue, gruppen = [];
-    if (unter) zeilen.forEach((z, i) => { if (z.typ === "kopf" || !gruppen.length) gruppen.push({ n: z.kurz || z.n || "Allgemein", paare: [] }); gruppen[gruppen.length - 1].paare.push([z, i]); });
+    if (unter) zeilen.forEach((z, i) => { if (z.typ === "kopf" || !gruppen.length) gruppen.push({ n: z.kurz || z.n || "Allgemein", roh: !!z.kurz, paare: [] }); gruppen[gruppen.length - 1].paare.push([z, i]); });
     const mitVerlauf = unter && /ansage/i.test(rub?.name || "");
     if (this._hsUnter == null || this._hsUnter > gruppen.length - (mitVerlauf ? 0 : 1)) this._hsUnter = 0;
     const zeigVerlauf = mitVerlauf && this._hsUnter === gruppen.length;
@@ -436,7 +436,7 @@ class AresPanel extends HTMLElement {
     if (teil < 1) teil = paare.length > 8 ? Math.ceil(paare.length / 2) : paare.length;
     const spalte = (von, bis) => `<div class="karte" style="padding:18px 20px;border-radius:16px;gap:0">${paare.slice(von, bis).map(([z, i]) => zeile(z, i)).join("") || `<div style="color:${MU2};font-size:14px">Noch leer.</div>`}</div>`;
     const kurz = (t) => { const x = String(t).split(/\s[–-]\s/)[0].toLowerCase(); return x.replace(/(^|[\s&\/])(\S)/g, (m, a, b) => a + b.toUpperCase()); };
-    const unterBar = unter ? `<div style="display:flex;gap:6px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid ${LI}">${gruppen.map((g, i) => `<button class="utab ${i === this._hsUnter ? "on" : ""}" style="padding:6px 14px;font-size:14px" data-hunt="${i}">${esc(kurz(g.n))}</button>`).join("")}${mitVerlauf ? `<button class="utab ${zeigVerlauf ? "on" : ""}" style="padding:6px 14px;font-size:14px" data-hunt="${gruppen.length}">Verlauf</button>` : ""}</div>` : "";
+    const unterBar = unter ? `<div style="display:flex;gap:6px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid ${LI}">${gruppen.map((g, i) => `<button class="utab ${i === this._hsUnter ? "on" : ""}" style="padding:6px 14px;font-size:14px" data-hunt="${i}">${esc(g.roh ? g.n : kurz(g.n))}</button>`).join("")}${mitVerlauf ? `<button class="utab ${zeigVerlauf ? "on" : ""}" style="padding:6px 14px;font-size:14px" data-hunt="${gruppen.length}">Verlauf</button>` : ""}</div>` : "";
     const inhalt = zeigVerlauf ? `<div class="karte" style="padding:16px 20px;border-radius:16px;gap:0">${this._ansagenListe().html}</div>`
       : paare.length <= 6 ? `<div style="display:grid;grid-template-columns:minmax(0,1fr);max-width:700px;gap:14px">${spalte(0, paare.length)}</div>`
       : `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start">${spalte(0, teil)}${spalte(teil, paare.length)}</div>`;
