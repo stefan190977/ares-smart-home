@@ -423,12 +423,23 @@ class AresPanel extends HTMLElement {
       return `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid ${LI}"><div style="min-width:0"><div style="font-size:15px">${nm}</div>${sub}</div><div style="display:flex;align-items:center">${ctl}${weg}</div></div>`;
     };
     const zeilen = rub ? (rub.zeilen || []) : [];
-    const mitte = Math.ceil(zeilen.length / 2);
-    const gew = (z) => z.typ === "chips" ? 1 + Math.ceil((z.items || []).length / 4) : 1, summe = zeilen.reduce((a, z) => a + gew(z), 0);
+    // Untermenü: jede Überschrift wird ein eigener Unterpunkt (plus „Verlauf“ für Ansagen-Rubriken)
+    const unter = !!rub?.untermenue, gruppen = [];
+    if (unter) zeilen.forEach((z, i) => { if (z.typ === "kopf" || !gruppen.length) gruppen.push({ n: z.kurz || z.n || "Allgemein", paare: [] }); gruppen[gruppen.length - 1].paare.push([z, i]); });
+    const mitVerlauf = unter && /ansage/i.test(rub?.name || "");
+    if (this._hsUnter == null || this._hsUnter > gruppen.length - (mitVerlauf ? 0 : 1)) this._hsUnter = 0;
+    const zeigVerlauf = mitVerlauf && this._hsUnter === gruppen.length;
+    const paare = unter ? (zeigVerlauf ? [] : gruppen[this._hsUnter]?.paare || []).filter(([z], j) => !(j === 0 && z.typ === "kopf")) : zeilen.map((z, i) => [z, i]);
+    const gew = ([z]) => z.typ === "chips" ? 1 + Math.ceil((z.items || []).length / 4) : 1, summe = paare.reduce((a, p) => a + gew(p), 0);
     let teil = -1, best = 1e9, lauf = 0;
-    zeilen.forEach((z, i) => { if (i > 0 && z.typ === "kopf" && Math.abs(lauf - summe / 2) < best) { best = Math.abs(lauf - summe / 2); teil = i; } lauf += gew(z); });
-    if (teil < 1) teil = zeilen.length > 8 ? mitte : zeilen.length;
-    const spalte = (von, bis) => `<div class="karte" style="padding:18px 20px;border-radius:16px;gap:0">${zeilen.slice(von, bis).map((z, j) => zeile(z, von + j)).join("") || `<div style="color:${MU2};font-size:14px">Noch leer.</div>`}</div>`;
+    paare.forEach((p, j) => { if (j > 0 && p[0].typ === "kopf" && Math.abs(lauf - summe / 2) < best) { best = Math.abs(lauf - summe / 2); teil = j; } lauf += gew(p); });
+    if (teil < 1) teil = paare.length > 8 ? Math.ceil(paare.length / 2) : paare.length;
+    const spalte = (von, bis) => `<div class="karte" style="padding:18px 20px;border-radius:16px;gap:0">${paare.slice(von, bis).map(([z, i]) => zeile(z, i)).join("") || `<div style="color:${MU2};font-size:14px">Noch leer.</div>`}</div>`;
+    const kurz = (t) => { const x = String(t).split(/\s[–-]\s/)[0].toLowerCase(); return x.replace(/(^|[\s&\/])(\S)/g, (m, a, b) => a + b.toUpperCase()); };
+    const unterBar = unter ? `<div style="display:flex;gap:6px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid ${LI}">${gruppen.map((g, i) => `<button class="utab ${i === this._hsUnter ? "on" : ""}" style="padding:6px 14px;font-size:14px" data-hunt="${i}">${esc(kurz(g.n))}</button>`).join("")}${mitVerlauf ? `<button class="utab ${zeigVerlauf ? "on" : ""}" style="padding:6px 14px;font-size:14px" data-hunt="${gruppen.length}">Verlauf</button>` : ""}</div>` : "";
+    const inhalt = zeigVerlauf ? `<div class="karte" style="padding:16px 20px;border-radius:16px;gap:0">${this._ansagenListe().html}</div>`
+      : paare.length <= 6 ? `<div style="display:grid;grid-template-columns:minmax(0,1fr);max-width:700px;gap:14px">${spalte(0, paare.length)}</div>`
+      : `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start">${spalte(0, teil)}${spalte(teil, paare.length)}</div>`;
     const kandidaten = Object.keys(h.states).filter((e) => /^(automation|input_boolean|input_number|input_datetime|input_select|script|switch|number|select)\./.test(e)).sort();
     box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:16px">
       <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
@@ -437,10 +448,10 @@ class AresPanel extends HTMLElement {
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
       <div style="display:flex;gap:8px;flex-wrap:wrap">${seiten.map((r, i) => `<button class="utab ${i === this._hsWahl ? "on" : ""}" data-hrub="${i}">${esc(r.name)}</button>`).join("")}${ed ? `<button class="utab" data-hneu="1">+ Rubrik</button>` : ""}</div>
       ${!seiten.length ? `<div class="box" style="color:${HE};font-size:14px">Noch keine Rubriken. Tippe „Anpassen“ und dann „+ Rubrik“.</div>` : `
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start">${spalte(0, teil)}${spalte(teil, zeilen.length)}</div>`}
+      ${unterBar}${inhalt}`}
       ${ed && rub ? `<div class="box" style="display:flex;flex-direction:column;gap:10px;font-size:14px;color:${HE}">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Rubrik</span><input id="hrn" value="${esc(rub.name)}" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:10px;padding:7px 10px;font-size:14px">
-          <button class="utab" data-hren="1">Umbenennen</button><button class="utab" data-hmov="-1">◀</button><button class="utab" data-hmov="1">▶</button><button class="utab" data-hrdel="1" style="color:#f08a7a">Rubrik entfernen</button></div>
+          <button class="utab" data-hren="1">Umbenennen</button><button class="utab ${unter ? "on" : ""}" data-hunter="1">Untermenü ${unter ? "an" : "aus"}</button><button class="utab" data-hmov="-1">◀</button><button class="utab" data-hmov="1">▶</button><button class="utab" data-hrdel="1" style="color:#f08a7a">Rubrik entfernen</button></div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Neue Einstellung</span>
           <select id="hne" style="max-width:340px"><option value="">Entität wählen …</option>${kandidaten.map((e) => `<option value="${e}">${esc(h.states[e].attributes.friendly_name || e)} · ${e}</option>`).join("")}</select>
           <input id="hnn" placeholder="Name (optional)" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:10px;padding:7px 10px;font-size:14px">
@@ -451,7 +462,8 @@ class AresPanel extends HTMLElement {
     const sv = async (neu) => { await this._speichern({ einstellungen_seiten: neu }); this._seite(); };
     const kp = () => kopie(seiten);
     const call = (d, sv_, data) => h.callService(d, sv_, data).catch((e) => { this._msg = ["err", e.message || String(e)]; this._seite(); });
-    box.querySelectorAll("[data-hrub]").forEach((b) => b.onclick = () => { this._hsWahl = +b.dataset.hrub; this._seite(); });
+    box.querySelectorAll("[data-hrub]").forEach((b) => b.onclick = () => { this._hsWahl = +b.dataset.hrub; this._hsUnter = 0; this._seite(); });
+    box.querySelectorAll("[data-hunt]").forEach((b) => b.onclick = () => { this._hsUnter = +b.dataset.hunt; this._seite(); });
     box.querySelector("[data-hedit]").onclick = () => { this._hsEdit = !ed; this._msg = null; this._seite(); };
     box.querySelectorAll("[data-htgl],[data-htgl2]").forEach((c) => {
       const e = c.dataset.htgl || c.dataset.htgl2, dom = e.split(".")[0];
@@ -471,6 +483,7 @@ class AresPanel extends HTMLElement {
     box.querySelector("[data-hneu]")?.addEventListener("click", () => { const n = kp(); n.push({ name: "Neue Rubrik", zeilen: [] }); this._hsWahl = n.length - 1; sv(n); });
     box.querySelectorAll("[data-hdel]").forEach((b) => b.onclick = () => { const n = kp(); n[this._hsWahl].zeilen.splice(+b.dataset.hdel, 1); sv(n); });
     if (!rub) return;
+    box.querySelector("[data-hunter]").onclick = () => { const n = kp(); n[this._hsWahl].untermenue = !unter; this._hsUnter = 0; sv(n); };
     box.querySelector("[data-hren]").onclick = () => { const n = kp(); n[this._hsWahl].name = box.querySelector("#hrn").value.trim() || rub.name; sv(n); };
     box.querySelectorAll("[data-hmov]").forEach((b) => b.onclick = () => { const n = kp(), i = this._hsWahl, j = i + +b.dataset.hmov; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; this._hsWahl = j; sv(n); });
     box.querySelector("[data-hrdel]").onclick = () => { const n = kp(); n.splice(this._hsWahl, 1); this._hsWahl = 0; sv(n); };
@@ -478,6 +491,12 @@ class AresPanel extends HTMLElement {
     box.querySelector("[data-hkopf]").onclick = () => { const t = box.querySelector("#hnk").value.trim(); if (!t) return; const n = kp(); n[this._hsWahl].zeilen.push({ typ: "kopf", n: t.toUpperCase() }); sv(n); };
   }
   _ansagenSeite(box) {
+    const { html, nh, n } = this._ansagenListe();
+    box.innerHTML = `<div style="width:1000px;max-width:100%;display:flex;flex-direction:column;gap:16px">
+      <div><h1 style="font-size:32px">Was angesagt wurde</h1><div style="font-size:14px;color:${MU};margin-top:4px">Heute ${nh} Ansage${nh === 1 ? "" : "n"} · gespeichert werden die letzten ${n}</div></div>
+      <div class="karte" style="padding:16px 20px;border-radius:16px;gap:0">${html}</div></div>`;
+  }
+  _ansagenListe() {
     const s = this._h.states["sensor.ares_ansagen"] || Object.values(this._h.states).find((x) => x.entity_id.startsWith("sensor.") && Array.isArray(x.attributes.liste) && /ansage/i.test(x.entity_id));
     let L = s?.attributes.liste || []; if (typeof L === "string") { try { L = JSON.parse(L); } catch (e) { L = []; } }
     const iso = (d) => d.toISOString().slice(0, 10), heute = iso(new Date(Date.now() - new Date().getTimezoneOffset() * 6e4)), gestern = iso(new Date(Date.now() - 864e5 - new Date().getTimezoneOffset() * 6e4));
@@ -485,9 +504,7 @@ class AresPanel extends HTMLElement {
     let tag = "", html = "";
     L.forEach((e) => { if (e.d !== tag) { tag = e.d; html += `<div class="cap" style="margin-top:12px">${lab(e.d)}</div>`; } html += `<div style="display:flex;gap:16px;padding:9px 0;border-top:1px solid ${LI};font-size:15px"><b style="font-family:'Space Grotesk';color:${G};min-width:50px">${esc((e.z || "").slice(-5))}</b><span style="color:${TX}">${esc(e.t).replace(/\n/g, " ")}</span></div>`; });
     const nh = L.filter((e) => e.d === heute).length;
-    box.innerHTML = `<div style="width:1000px;max-width:100%;display:flex;flex-direction:column;gap:16px">
-      <div><h1 style="font-size:32px">Was angesagt wurde</h1><div style="font-size:14px;color:${MU};margin-top:4px">Heute ${nh} Ansage${nh === 1 ? "" : "n"} · gespeichert werden die letzten ${L.length}</div></div>
-      <div class="karte" style="padding:16px 20px;border-radius:16px;gap:0">${html || `<div style="color:${MU2};font-size:14px">Noch keine Ansagen.</div>`}</div></div>`;
+    return { html: html || `<div style="color:${MU2};font-size:14px">Noch keine Ansagen.</div>`, nh, n: L.length };
   }
   _selectFrei(art, wert, attrs, leer) {
     const l = this._liste(art); if (wert && !l.includes(wert)) l.unshift(wert);
