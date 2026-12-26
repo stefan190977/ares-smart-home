@@ -1,7 +1,7 @@
 # Changelog
 
 ## 2.0.5 – 2026-12-26
-- 🗂 Haus pages can have a **sub-menu**: every heading becomes its own sub-tab (switch on with *Anpassen → Untermenü*). Announcement pages also get a **Verlauf** sub-tab with what was announced. *Haus-Rubriken mit Untermenü, Ansagen mit Verlauf.*
+- 🗂 **Haus → Ansagen** shows all announcement settings on one page (times, morning, windows, weather, warnings) plus the latest announcements – no third menu level. Other Haus pages can optionally get a sub-menu. *Alle Ansagezeiten auf einer Seite unter Haus → Ansagen.*
 - ⏳ ARES asks less often: after you decide on a suggestion (accept, keep watching or no), ARES waits at least **24 hours** before asking the same thing again. New numbers for an open suggestion only update it quietly – no new message. Option `vorschlag_pause_h` (default 24). *ARES fragt nach einer Entscheidung frühestens nach 24 Stunden wieder.*
 
 ## 2.0.4 – 2026-12-24

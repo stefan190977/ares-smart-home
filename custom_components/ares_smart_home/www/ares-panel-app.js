@@ -116,7 +116,7 @@ const HILFE = {
     "Hausakkus (Solar) und Handys zählen nicht als Batterie."],
   haus: ["Haus – Einstellungen", "Deine Haus-Einstellungen an einem Ort: Ansagezeiten, Lüften, Warnungen, Kamera und mehr. Es sind dieselben Schalter und Werte wie auf deinem Tablet – änderst du hier etwas, gilt es dort sofort auch.",
     ["Oben die Rubrik wählen.", "Schalter: an/aus · Zahlen: mit − und + · Uhrzeiten: antippen und Zeit wählen.", "„Anpassen“: Rubriken und Einstellungen hinzufügen, umbenennen oder entfernen."], "Jede Home-Assistant-Automation, jeder Helfer (Zahl, Schalter, Uhrzeit, Auswahl) und jedes Skript lässt sich hier einhängen."],
-  ansagen: ["Ansagen", "Alles, was im Haus angesagt wurde (Tablet, Lautsprecher) – mit Uhrzeit, nach Tagen sortiert.", ["Die Liste merkt sich die letzten 40 Ansagen, auch nach einem Neustart."], "ARES schreibt jede Sprachausgabe (TTS) mit, egal, welche Automation sie ausgelöst hat."],
+  ansagen: ["Ansagen", "Alles zu Ansagen auf einer Seite: Sprechzeit, Morgenansage, Fenster, Wetter, Warnungen – und was zuletzt angesagt wurde. Dieselben Schalter wie am Tablet.", ["Uhrzeiten antippen und ändern.", "Glocke an = dieses Fenster wird angesagt.", "„Anpassen“: Einstellungen hinzufügen oder entfernen."], "Gibt es in Haus-Einstellungen eine Rubrik mit „Ansage“ im Namen, erscheint sie hier statt dort."],
   ereignisse: ["Ereignisse", "Alles, was ARES bemerkt und getan hat – die letzten 150 Einträge.", ["Links nach Art filtern."], "Hilfreich, wenn du wissen willst, warum etwas passiert ist."],
   teilen: ["Teilen", "Ein Wochenprogramm als Code weitergeben oder eines übernehmen.",
     ["Programm wählen, „Code kopieren“ und weitergeben.", "Code einfügen, Raum wählen, „Als neues Programm übernehmen“."], "Raumnamen und Geräte werden nicht mitgeschickt."],
@@ -168,7 +168,7 @@ class AresPanel extends HTMLElement {
       if (sig !== this._fsig) { this._fsig = sig; this._seite(); }
     }
     if (["haus", "ansagen"].includes(this.reiter) && this.d && !this._tippt && !this._hsEdit) {
-      const sig = this.reiter === "ansagen" ? h.states["sensor.ares_ansagen"]?.last_updated : (this.d.optionen.einstellungen_seiten || []).flatMap((r) => (r.zeilen || []).flatMap((z) => [z.e, ...(z.items || []).flatMap((x) => [x[0], x[2]])])).map((e) => e && (h.states[e]?.state + (h.states[e]?.attributes.friendly_name || ""))).join();
+      const sig = (this.reiter === "ansagen" ? h.states["sensor.ares_ansagen"]?.last_updated : "") + (this.d.optionen.einstellungen_seiten || []).flatMap((r) => (r.zeilen || []).flatMap((z) => [z.e, ...(z.items || []).flatMap((x) => [x[0], x[2]])])).map((e) => e && (h.states[e]?.state + (h.states[e]?.attributes.friendly_name || ""))).join();
       if (sig !== this._hsig) { this._hsig = sig; this._seite(); }
     }
     if (this.reiter === "licht" && this.d && !this._tippt) {
@@ -341,7 +341,7 @@ class AresPanel extends HTMLElement {
     if (this.reiter === "lernt") return this._lerntNoch(box);
     if (this.reiter === "ereignisse") return this._ereignisse(box);
     if (this.reiter === "haus") return this._hausSeite(box);
-    if (this.reiter === "ansagen") return this._ansagenSeite(box);
+    if (this.reiter === "ansagen") return (this.d.optionen.einstellungen_seiten || []).some((r) => /ansage/i.test(r.name || "")) ? this._hausSeite(box) : this._ansagenSeite(box);
     if (this.reiter === "einrichten") return this._einrichtenStart(box);
     if (/^e\d$/.test(this.reiter)) { this.schritt = +this.reiter[1]; }
     return this._einrichten(box);
@@ -390,8 +390,12 @@ class AresPanel extends HTMLElement {
   }
   _hausSeite(box) {
     const h = this._h, o = this.d.optionen, seiten = Array.isArray(o.einstellungen_seiten) ? o.einstellungen_seiten : [];
-    if (this._hsWahl == null || this._hsWahl >= seiten.length) this._hsWahl = 0;
-    const rub = seiten[this._hsWahl], ed = !!this._hsEdit;
+    // Die Ansagen-Rubrik hat ihre eigene Seite (Haus → Ansagen) – keine dritte Ebene unter „Einstellungen“
+    const ansIdx = seiten.findIndex((r) => /ansage/i.test(r.name || "")), modusAns = this.reiter === "ansagen" && ansIdx >= 0;
+    const sicht = seiten.map((r, i) => i).filter((i) => modusAns ? i === ansIdx : i !== ansIdx);
+    if (modusAns) this._hsWahlAns = ansIdx; else if (this._hsWahl == null || !sicht.includes(this._hsWahl)) this._hsWahl = sicht[0] ?? 0;
+    const wahl = modusAns ? ansIdx : this._hsWahl;
+    const rub = seiten[wahl], ed = !!this._hsEdit;
     const st = (e) => h.states[e]?.state;
     const zeile = (z, i) => {
       const s = h.states[z.e], dom = (z.e || "").split(".")[0], fehlt = !s && z.typ !== "kopf";
@@ -424,7 +428,7 @@ class AresPanel extends HTMLElement {
     };
     const zeilen = rub ? (rub.zeilen || []) : [];
     // Untermenü: jede Überschrift wird ein eigener Unterpunkt (plus „Verlauf“ für Ansagen-Rubriken)
-    const unter = !!rub?.untermenue, gruppen = [];
+    const unter = !!rub?.untermenue && !modusAns, gruppen = [];
     if (unter) zeilen.forEach((z, i) => { if (z.typ === "kopf" || !gruppen.length) gruppen.push({ n: z.kurz || z.n || "Allgemein", roh: !!z.kurz, paare: [] }); gruppen[gruppen.length - 1].paare.push([z, i]); });
     const mitVerlauf = unter && /ansage/i.test(rub?.name || "");
     if (this._hsUnter == null || this._hsUnter > gruppen.length - (mitVerlauf ? 0 : 1)) this._hsUnter = 0;
@@ -437,21 +441,24 @@ class AresPanel extends HTMLElement {
     const spalte = (von, bis) => `<div class="karte" style="padding:18px 20px;border-radius:16px;gap:0">${paare.slice(von, bis).map(([z, i]) => zeile(z, i)).join("") || `<div style="color:${MU2};font-size:14px">Noch leer.</div>`}</div>`;
     const kurz = (t) => { const x = String(t).split(/\s[–-]\s/)[0].toLowerCase(); return x.replace(/(^|[\s&\/])(\S)/g, (m, a, b) => a + b.toUpperCase()); };
     const unterBar = unter ? `<div style="display:flex;gap:6px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid ${LI}">${gruppen.map((g, i) => `<button class="utab ${i === this._hsUnter ? "on" : ""}" style="padding:6px 14px;font-size:14px" data-hunt="${i}">${esc(g.roh ? g.n : kurz(g.n))}</button>`).join("")}${mitVerlauf ? `<button class="utab ${zeigVerlauf ? "on" : ""}" style="padding:6px 14px;font-size:14px" data-hunt="${gruppen.length}">Verlauf</button>` : ""}</div>` : "";
-    const inhalt = zeigVerlauf ? `<div class="karte" style="padding:16px 20px;border-radius:16px;gap:0">${this._ansagenListe().html}</div>`
+    const karten = () => { const g = []; zeilen.forEach((z, i) => { if (z.typ === "kopf" || !g.length) g.push([]); g[g.length - 1].push([z, i]); });
+      return `<div style="columns:2 420px;column-gap:14px">${g.map((pp) => `<div class="karte" style="padding:16px 20px;border-radius:16px;gap:0;break-inside:avoid;margin-bottom:14px">${pp.map(([z, i]) => zeile(z, i)).join("")}</div>`).join("")}
+        <div class="karte" style="padding:16px 20px;border-radius:16px;gap:0;break-inside:avoid;margin-bottom:14px"><span class="cap">ZULETZT ANGESAGT</span>${this._ansagenListe(8).html}</div></div>`; };
+    const inhalt = modusAns ? karten() : zeigVerlauf ? `<div class="karte" style="padding:16px 20px;border-radius:16px;gap:0">${this._ansagenListe().html}</div>`
       : paare.length <= 6 ? `<div style="display:grid;grid-template-columns:minmax(0,1fr);max-width:700px;gap:14px">${spalte(0, paare.length)}</div>`
       : `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start">${spalte(0, teil)}${spalte(teil, paare.length)}</div>`;
     const kandidaten = Object.keys(h.states).filter((e) => /^(automation|input_boolean|input_number|input_datetime|input_select|script|switch|number|select)\./.test(e)).sort();
     box.innerHTML = `<div style="width:1200px;max-width:100%;display:flex;flex-direction:column;gap:16px">
       <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
-        <div><h1 style="font-size:32px">Haus-Einstellungen</h1><div style="font-size:14px;color:${MU};margin-top:4px">Dieselben Schalter und Werte wie am Tablet – eine Änderung gilt überall.</div></div>
+        <div><h1 style="font-size:32px">${modusAns ? "Ansagen" : "Haus-Einstellungen"}</h1><div style="font-size:14px;color:${MU};margin-top:4px">${modusAns ? "Was angesagt wird und wann – alles auf einer Seite. Dieselben Schalter wie am Tablet." : "Dieselben Schalter und Werte wie am Tablet – eine Änderung gilt überall."}</div></div>
         <button class="utab ${ed ? "on" : ""}" data-hedit="1">${ed ? "✓ Fertig" : "✎ Anpassen"}</button></div>
       ${this._msg ? `<div class="msg ${this._msg[0]}">${esc(this._msg[1])}</div>` : ""}
-      <div style="display:flex;gap:8px;flex-wrap:wrap">${seiten.map((r, i) => `<button class="utab ${i === this._hsWahl ? "on" : ""}" data-hrub="${i}">${esc(r.name)}</button>`).join("")}${ed ? `<button class="utab" data-hneu="1">+ Rubrik</button>` : ""}</div>
+      ${modusAns ? "" : `<div style="display:flex;gap:8px;flex-wrap:wrap">${sicht.map((i) => `<button class="utab ${i === wahl ? "on" : ""}" data-hrub="${i}">${esc(seiten[i].name)}</button>`).join("")}${ed ? `<button class="utab" data-hneu="1">+ Rubrik</button>` : ""}</div>`}
       ${!seiten.length ? `<div class="box" style="color:${HE};font-size:14px">Noch keine Rubriken. Tippe „Anpassen“ und dann „+ Rubrik“.</div>` : `
       ${unterBar}${inhalt}`}
       ${ed && rub ? `<div class="box" style="display:flex;flex-direction:column;gap:10px;font-size:14px;color:${HE}">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Rubrik</span><input id="hrn" value="${esc(rub.name)}" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:10px;padding:7px 10px;font-size:14px">
-          <button class="utab" data-hren="1">Umbenennen</button><button class="utab ${unter ? "on" : ""}" data-hunter="1">Untermenü ${unter ? "an" : "aus"}</button><button class="utab" data-hmov="-1">◀</button><button class="utab" data-hmov="1">▶</button><button class="utab" data-hrdel="1" style="color:#f08a7a">Rubrik entfernen</button></div>
+          <button class="utab" data-hren="1">Umbenennen</button>${modusAns ? "" : `<button class="utab ${unter ? "on" : ""}" data-hunter="1">Untermenü ${unter ? "an" : "aus"}</button>`}${modusAns ? "" : `<button class="utab" data-hmov="-1">◀</button><button class="utab" data-hmov="1">▶</button><button class="utab" data-hrdel="1" style="color:#f08a7a">Rubrik entfernen</button>`}</div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Neue Einstellung</span>
           <select id="hne" style="max-width:340px"><option value="">Entität wählen …</option>${kandidaten.map((e) => `<option value="${e}">${esc(h.states[e].attributes.friendly_name || e)} · ${e}</option>`).join("")}</select>
           <input id="hnn" placeholder="Name (optional)" style="background:${K3};color:${TX};border:1px solid ${LI};border-radius:10px;padding:7px 10px;font-size:14px">
@@ -481,14 +488,15 @@ class AresPanel extends HTMLElement {
     box.querySelectorAll("[data-hrun]").forEach((b) => b.onclick = () => { const e = b.dataset.hrun, dom = e.split(".")[0]; call(dom, dom === "script" ? "toggle" : "press", { entity_id: e }); });
     if (!ed) return;
     box.querySelector("[data-hneu]")?.addEventListener("click", () => { const n = kp(); n.push({ name: "Neue Rubrik", zeilen: [] }); this._hsWahl = n.length - 1; sv(n); });
-    box.querySelectorAll("[data-hdel]").forEach((b) => b.onclick = () => { const n = kp(); n[this._hsWahl].zeilen.splice(+b.dataset.hdel, 1); sv(n); });
+    box.querySelectorAll("[data-hdel]").forEach((b) => b.onclick = () => { const n = kp(); n[wahl].zeilen.splice(+b.dataset.hdel, 1); sv(n); });
     if (!rub) return;
-    box.querySelector("[data-hunter]").onclick = () => { const n = kp(); n[this._hsWahl].untermenue = !unter; this._hsUnter = 0; sv(n); };
-    box.querySelector("[data-hren]").onclick = () => { const n = kp(); n[this._hsWahl].name = box.querySelector("#hrn").value.trim() || rub.name; sv(n); };
-    box.querySelectorAll("[data-hmov]").forEach((b) => b.onclick = () => { const n = kp(), i = this._hsWahl, j = i + +b.dataset.hmov; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; this._hsWahl = j; sv(n); });
-    box.querySelector("[data-hrdel]").onclick = () => { const n = kp(); n.splice(this._hsWahl, 1); this._hsWahl = 0; sv(n); };
-    box.querySelector("[data-hadd]").onclick = () => { const e = box.querySelector("#hne").value; if (!e) return; const n = kp(), z = { e }; const nn = box.querySelector("#hnn").value.trim(), ss = box.querySelector("#hns").value.trim(); if (nn) z.n = nn; if (ss) z.s = ss; n[this._hsWahl].zeilen.push(z); sv(n); };
-    box.querySelector("[data-hkopf]").onclick = () => { const t = box.querySelector("#hnk").value.trim(); if (!t) return; const n = kp(); n[this._hsWahl].zeilen.push({ typ: "kopf", n: t.toUpperCase() }); sv(n); };
+    box.querySelector("[data-hunter]")?.addEventListener("click", () => { const n = kp(); n[wahl].untermenue = !unter; this._hsUnter = 0; sv(n); });
+    if (false) box.querySelector("[data-hunter]").onclick = () => { const n = kp(); n[wahl].untermenue = !unter; this._hsUnter = 0; sv(n); };
+    box.querySelector("[data-hren]").onclick = () => { const n = kp(); n[wahl].name = box.querySelector("#hrn").value.trim() || rub.name; sv(n); };
+    box.querySelectorAll("[data-hmov]").forEach((b) => b.onclick = () => { const n = kp(), i = wahl, j = i + +b.dataset.hmov; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; this._hsWahl = j; sv(n); });
+    if (box.querySelector("[data-hrdel]")) box.querySelector("[data-hrdel]").onclick = () => { const n = kp(); n.splice(this._hsWahl, 1); this._hsWahl = 0; sv(n); };
+    box.querySelector("[data-hadd]").onclick = () => { const e = box.querySelector("#hne").value; if (!e) return; const n = kp(), z = { e }; const nn = box.querySelector("#hnn").value.trim(), ss = box.querySelector("#hns").value.trim(); if (nn) z.n = nn; if (ss) z.s = ss; n[wahl].zeilen.push(z); sv(n); };
+    box.querySelector("[data-hkopf]").onclick = () => { const t = box.querySelector("#hnk").value.trim(); if (!t) return; const n = kp(); n[wahl].zeilen.push({ typ: "kopf", n: t.toUpperCase() }); sv(n); };
   }
   _ansagenSeite(box) {
     const { html, nh, n } = this._ansagenListe();
@@ -496,9 +504,10 @@ class AresPanel extends HTMLElement {
       <div><h1 style="font-size:32px">Was angesagt wurde</h1><div style="font-size:14px;color:${MU};margin-top:4px">Heute ${nh} Ansage${nh === 1 ? "" : "n"} · gespeichert werden die letzten ${n}</div></div>
       <div class="karte" style="padding:16px 20px;border-radius:16px;gap:0">${html}</div></div>`;
   }
-  _ansagenListe() {
+  _ansagenListe(max = 0) {
     const s = this._h.states["sensor.ares_ansagen"] || Object.values(this._h.states).find((x) => x.entity_id.startsWith("sensor.") && Array.isArray(x.attributes.liste) && /ansage/i.test(x.entity_id));
     let L = s?.attributes.liste || []; if (typeof L === "string") { try { L = JSON.parse(L); } catch (e) { L = []; } }
+    if (max) L = L.slice(0, max);
     const iso = (d) => d.toISOString().slice(0, 10), heute = iso(new Date(Date.now() - new Date().getTimezoneOffset() * 6e4)), gestern = iso(new Date(Date.now() - 864e5 - new Date().getTimezoneOffset() * 6e4));
     const lab = (d) => d === heute ? "Heute" : d === gestern ? "Gestern" : (d || "").slice(8, 10) + "." + (d || "").slice(5, 7) + ".";
     let tag = "", html = "";
