@@ -322,6 +322,7 @@ Gemessen: Ein Raum-Lernschritt dauert 0,03 ms am Desktop (ca. 0,3 ms auf einem P
 | `sensor.ares_smart_home_holz` | Holzkessel oder Pufferspeicher: Status, Restzeit, Grenzen |
 | `sensor.ares_smart_home_erzeuger` | Wärmepumpe / Kessel: läuft, aus, taktet, Starts, Laufzeit |
 | `switch.ares_smart_home_automatik` | Pause-Schalter – aus = ARES lernt und schlägt nur vor |
+| `select.ares_smart_home_waermequelle` | Wärmequelle mit einem Tipp umschalten (z. B. Holz ↔ Gas). ARES merkt sich das Gelernte je Wärmequelle getrennt |
 | `sensor.ares_smart_home_anwesenheit` | Wer ist zu Hause, Heimkommzeiten, erstes Licht |
 
 | Ereignis | Wann |

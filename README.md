@@ -321,6 +321,7 @@ Measured: learning one room takes 0.03 ms on a desktop (about 0.3 ms on a Pi 4),
 | `sensor.ares_smart_home_raum_<room>` | Minutes until warm, learned rates, progress, open-window suspicion, comfort details |
 | `sensor.ares_smart_home_holz` | Wood boiler or buffer tank: status, time left, thresholds |
 | `sensor.ares_smart_home_erzeuger` | Heat pump / boiler: running, off, short-cycling, starts, runtime |
+| `select.ares_smart_home_waermequelle` | Switch the heat source with one tap (e.g. wood ↔ gas). ARES keeps learned values separately per heat source |
 | `switch.ares_smart_home_automatik` | Pause switch – off = ARES only learns and suggests |
 | `sensor.ares_smart_home_anwesenheit` | People at home, arrival times, first light |
 
