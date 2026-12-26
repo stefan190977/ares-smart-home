@@ -1,7 +1,7 @@
 """Konstanten für ARES Smart Home."""
 DOMAIN = "ares_smart_home"
 NAME = "ARES Smart Home"
-VERSION = "2.0.4"
+VERSION = "2.0.5"
 STORE_VERSION = 1
 
 # Konfiguration (Optionen)
@@ -79,6 +79,7 @@ OPT_TTS = "tts_entity"
 OPT_PLAYER = "media_player"
 OPT_ANSAGE_VORSCHLAG = "ansage_vorschlag"
 OPT_ANSAGE_HOLZ = "ansage_holz"
+OPT_VORSCHLAG_PAUSE_H = "vorschlag_pause_h"  # so lange fragt ARES nach einer Entscheidung nicht erneut dasselbe
 OPT_RUHE_VON = "ruhe_von"
 OPT_RUHE_BIS = "ruhe_bis"
 OPT_VORHEIZEN_AN = "vorheizen_lernen"
@@ -121,7 +122,7 @@ DEFAULTS = {
     OPT_LICHT_AN: True, OPT_LICHT_FENSTER: 10, OPT_LICHT_TREFFER: 3,
     OPT_ZEIT_AN: True, OPT_ZEIT_TAGE: 4, OPT_ZEIT_TOL: 30,
     OPT_DUNKEL: 3.0, OPT_NUR_JEMAND: True,
-    OPT_ANSAGE_VORSCHLAG: False, OPT_ANSAGE_HOLZ: False, OPT_RUHE_VON: "22:00:00", OPT_RUHE_BIS: "07:00:00",
+    OPT_VORSCHLAG_PAUSE_H: 24, OPT_ANSAGE_VORSCHLAG: False, OPT_ANSAGE_HOLZ: False, OPT_RUHE_VON: "22:00:00", OPT_RUHE_BIS: "07:00:00",
     OPT_VORHEIZEN_AN: True, OPT_VORHEIZ_ZIEL: 21.0,
     OPT_FENSTER_AN: True, OPT_FENSTER_ABFALL: 0.6,
     OPT_URLAUB_STD: 24, OPT_SIMULIEREN: False,

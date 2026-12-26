@@ -139,3 +139,18 @@ def test_vorschlaege_freigabe_und_ablehnung():
     vs.entscheiden("x", True, "heute")
     d = vorschlaege.Vorschlaege(vs.as_dict())
     assert [h["ergebnis"] for h in d.verlauf] == ["abgelehnt", "freigegeben"]
+
+
+def test_vorschlag_pause_24h():
+    vs = vorschlaege.Vorschlaege()
+    V = lambda d: vorschlaege.Vorschlag(id="h", quelle="heizung", titel="T", text="", daten=d)  # noqa: E731
+    P = 24 * 3600
+    assert vs.neu(V({"a": 1}), 0, P)
+    # schon offen, neue Zahlen: still aktualisieren, keine neue Meldung, Abwarten bleibt
+    vs.abwarten("h", "2099-01-01T00:00")
+    assert not vs.neu(V({"a": 2}), 100, P)
+    assert vs.offen["h"].daten == {"a": 2} and vs.offen["h"].warten_bis == "2099-01-01T00:00"
+    vs.entscheiden("h", True, "x", jetzt=1000)
+    assert not vs.neu(V({"a": 3}), 1000 + P - 1, P)   # innerhalb 24 h: nicht fragen
+    assert vs.neu(V({"a": 3}), 1000 + P + 1, P)       # danach wieder
+    assert vorschlaege.Vorschlaege(vs.as_dict()).entschieden["h"] == 1000

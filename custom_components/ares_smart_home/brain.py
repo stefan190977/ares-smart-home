@@ -20,7 +20,7 @@ from .const import (
     DEFAULTS, DOMAIN, EVENT_BERICHT, EVENT_FENSTER, EVENT_LEARNED, EVENT_PROPOSAL, EVENT_URLAUB,
     CONF_ERZEUGER_LAEUFT, CONF_PUFFER_MITTE, CONF_PUFFER_OBEN, CONF_PUFFER_UNTEN, EVENT_SCHUTZ, EVENT_TAKTEN, OPT_ERZEUGER, OPT_LEISTUNG_AN, OPT_MAX_AKTIONEN,
     OPT_PUFFER_MIN, OPT_SPRACHE, OPT_T_MAX, OPT_T_MIN, OPT_TAKT_STARTS,
-    OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG, OPT_BERICHT_AN, OPT_BERICHT_ZEIT, OPT_FENSTER_ABFALL, OPT_FENSTER_AN,
+    OPT_ANSAGE_HOLZ, OPT_ANSAGE_VORSCHLAG, OPT_VORSCHLAG_PAUSE_H, OPT_BERICHT_AN, OPT_BERICHT_ZEIT, OPT_FENSTER_ABFALL, OPT_FENSTER_AN,
     OPT_SIMULIEREN, OPT_URLAUB_STD, OPT_VORHEIZ_ZIEL, OPT_VORHEIZEN_AN,
     OPT_DUNKEL, OPT_HOLZ_VOLL, OPT_KOMFORT_AN, OPT_KOMFORT_BLOCK, OPT_KOMFORT_MAX, OPT_KOMFORT_TAGE, OPT_LICHT_AN,
     OPT_LICHT_FENSTER, OPT_LICHT_TREFFER, OPT_NUR_JEMAND, OPT_PLAYER, OPT_ROOM_LEARN, OPT_RUHE_BIS, OPT_RUHE_VON,
@@ -434,7 +434,8 @@ class AresBrain:
         v.erstellt = dt_util.now().strftime("%d.%m.%Y %H:%M")
         if not v.empfehlung:
             v.empfehlung, v.empfehlung_grund = empfehlung_allgemein(v.sicherheit, self.en)
-        if self.vorschlaege.neu(v):
+        pause_h = float(self.p(OPT_VORSCHLAG_PAUSE_H) or 0)
+        if self.vorschlaege.neu(v, dt_util.utcnow().timestamp(), pause_h * 3600):
             self._zaehle("vorschlaege")
             self._log("vorschlag", v.titel, "New suggestion" if self.en else "Neuer Vorschlag")
             self.hass.bus.async_fire(EVENT_PROPOSAL, {"id": v.id, "quelle": v.quelle, "titel": v.titel, "text": v.text,
@@ -489,7 +490,7 @@ class AresBrain:
         for i in ids:
             vor = self.vorschlaege.offen.get(i)
             vorher = self._zustand_holen(vor) if (ok and vor) else None
-            v = self.vorschlaege.entscheiden(i, ok, dt_util.now().strftime("%d.%m. %H:%M"), vorher)
+            v = self.vorschlaege.entscheiden(i, ok, dt_util.now().strftime("%d.%m. %H:%M"), vorher, dt_util.utcnow().timestamp())
             if v is None:
                 continue
             erledigt = True
@@ -568,7 +569,7 @@ class AresBrain:
         v = Vorschlag(**felder)
         vorher = self._zustand_holen(v)
         self._uebernehmen(v)
-        self.vorschlaege.eintragen(v, True, dt_util.now().strftime("%d.%m. %H:%M"), vorher)
+        self.vorschlaege.eintragen(v, True, dt_util.now().strftime("%d.%m. %H:%M"), vorher, dt_util.utcnow().timestamp())
         self._zaehle("freigegeben")
         self._log("freigabe", v.titel, "approved" if self.en else "doch übernommen")
         await self._save()

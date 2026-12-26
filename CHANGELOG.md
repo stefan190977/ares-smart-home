@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.5 – 2026-12-26
+- ⏳ ARES asks less often: after you decide on a suggestion (accept, keep watching or no), ARES waits at least **24 hours** before asking the same thing again. New numbers for an open suggestion only update it quietly – no new message. Option `vorschlag_pause_h` (default 24). *ARES fragt nach einer Entscheidung frühestens nach 24 Stunden wieder.*
+
 ## 2.0.4 – 2026-12-24
 - ⏱ Room card shows again how long the room needs to warm up: "warm in approx. X min" while heating or below target, and the learned "+1 °C takes approx. X min" otherwise. New attribute `plus_1k_min`. *Raumkarte zeigt wieder, wie lange der Raum zum Aufheizen braucht.*
 

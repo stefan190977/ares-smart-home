@@ -35,17 +35,31 @@ class Vorschlaege:
         self.abgelehnt: dict[str, dict] = data.get("abgelehnt", {})
         # ganzer Vorschlag zu jedem abgelehnten – damit „Doch übernehmen“ geht
         self.abgelehnt_info: dict[str, dict] = data.get("abgelehnt_info", {})
+        # wann zuletzt über einen Vorschlag entschieden wurde (Unix-Zeit) – für die Pause bis zur nächsten Frage
+        self.entschieden: dict[str, float] = data.get("entschieden", {})
 
     def as_dict(self) -> dict:
         return {"offen": {k: v.as_dict() for k, v in self.offen.items()},
-                "verlauf": self.verlauf[-50:], "abgelehnt": self.abgelehnt, "abgelehnt_info": self.abgelehnt_info}
+                "verlauf": self.verlauf[-50:], "abgelehnt": self.abgelehnt, "abgelehnt_info": self.abgelehnt_info,
+                "entschieden": self.entschieden}
 
-    def neu(self, v: Vorschlag) -> bool:
-        """Vorschlag aufnehmen. False, wenn schon offen oder genau so abgelehnt."""
+    def neu(self, v: Vorschlag, jetzt: float | None = None, pause_s: float = 0) -> bool:
+        """Vorschlag aufnehmen. False, wenn schon offen oder genau so abgelehnt.
+
+        Mit ``pause_s``: nach einer Entscheidung fragt ARES so lange nicht erneut, und ein schon offener
+        Vorschlag wird nur still aktualisiert (keine neue Meldung, „Abwarten“ bleibt bestehen)."""
         if v.id in self.offen and self.offen[v.id].daten == v.daten:
             return False
         if self.abgelehnt.get(v.id) == v.daten:
             return False
+        if pause_s and jetzt is not None:
+            alt = self.offen.get(v.id)
+            if alt is not None:
+                v.erstellt, v.warten_bis = alt.erstellt, alt.warten_bis
+                self.offen[v.id] = v
+                return False
+            if v.id in self.entschieden and jetzt - self.entschieden[v.id] < pause_s:
+                return False
         self.offen[v.id] = v
         return True
 
@@ -62,14 +76,18 @@ class Vorschlaege:
         v.warten_bis = bis
         return True
 
-    def entscheiden(self, vid: str, ok: bool, wann: str, vorher=None) -> Vorschlag | None:
+    def entscheiden(self, vid: str, ok: bool, wann: str, vorher=None, jetzt: float | None = None) -> Vorschlag | None:
         v = self.offen.pop(vid, None)
         if v is None:
             return None
-        self.eintragen(v, ok, wann, vorher)
+        self.eintragen(v, ok, wann, vorher, jetzt)
         return v
 
-    def eintragen(self, v: Vorschlag, ok: bool, wann: str, vorher=None) -> None:
+    def eintragen(self, v: Vorschlag, ok: bool, wann: str, vorher=None, jetzt: float | None = None) -> None:
+        if jetzt is not None:
+            self.entschieden[v.id] = jetzt
+            for k in list(self.entschieden)[:-200]:
+                self.entschieden.pop(k, None)
         if ok:
             self.abgelehnt.pop(v.id, None)
             self.abgelehnt_info.pop(v.id, None)
