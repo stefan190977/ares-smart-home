@@ -16,6 +16,21 @@ const T = {
 const F = (v, d = 1) => (v == null || isNaN(v) ? "–" : Number(v).toLocaleString("de-AT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+// Welches Programm läuft gerade? Rückgabe: Symbol, Name, warum, Farbe
+const laeuft = (st, en) => {
+  const a = st.attributes, L = (d, e) => (en ? e : d);
+  if (st.state === "off") return { i: "⏻", n: L("Aus", "Off"), w: "", f: "#a89c86" };
+  if (a.preset_mode === "boost") return { i: "🚀", n: "Boost", w: "", f: "#ffb08a" };
+  if (st.state === "heat") return { i: "✋", n: L("Manuell", "Manual"), w: L("kein Programm", "no program"), f: "#a0c8eb" };
+  if (a.nur_heute) return { i: "📌", n: L("Nur heute", "Only today"), w: `${L("bis", "until")} ${a.nur_heute.bis}`, f: "#e3c98f" };
+  const plan = a.heizplan || {}, p = (plan.programme || []).find((x) => x.id === a.programm_id), tag = new Date().getDay();
+  const hand = plan.aktiv && plan.aktiv !== "auto", wann = p && p.wann;
+  const w = hand ? L("von Hand gewählt", "chosen by hand") : wann === "urlaub" ? L("alle weg", "everyone away")
+    : a.ferien ? L("Ferien", "Holidays") : wann === "frei" ? (tag === 0 || tag === 6 ? L("Wochenende", "Weekend") : L("Feiertag", "Public holiday"))
+    : wann === "werktags" ? L("Werktag", "Workday") : "";
+  return { i: a.ferien && !hand ? "🏖" : "📅", n: String(a.programm || "–").trim(), w, f: a.ferien && !hand ? "#8fd3c8" : "#e3c98f" };
+};
+
 class AresRaumCard extends HTMLElement {
   setConfig(c) {
     if (!c || !c.entity) throw new Error("entity: climate.ares_… fehlt");
@@ -66,7 +81,8 @@ class AresRaumCard extends HTMLElement {
     // was ARES gerade regelt
     const komma = (x) => String(x || "").replace(/(\d)\.(\d)/g, "$1,$2");
     const regel = komma(a.grund);
-    const plan = [komma(a.plan).replace(/:\s*Heizzeit bis.*$/, ""), a.naechster_wechsel ? `${EN(h) ? "next change" : "nächster Wechsel"} ${a.naechster_wechsel}` : ""].filter(Boolean).join(" · ");
+    const jl = laeuft(st, EN(h)), plan = `${jl.i} ${jl.n}`;
+    const bis = hv === "auto" && !boost ? (a.nur_heute ? jl.w : a.naechster_wechsel ? `${EN(h) ? "until" : "bis"} ${a.naechster_wechsel}` : "") : "";
     const knopf = (k, txt, on) => `<button class="m${on ? " on" : ""}" data-m="${k}">${txt}</button>`;
     const hinweise = [
       a.fenster ? `<span class="chip rot">🪟</span>` : "",
@@ -85,7 +101,7 @@ class AresRaumCard extends HTMLElement {
       .soll{font-size:18px;font-weight:700;min-width:52px;text-align:center}
       .satz{font-size:13.5px;margin-top:4px}
       .regel{font-size:12px;color:#e3c98f;margin-top:8px;padding:6px 9px;border-radius:9px;background:rgba(0,0,0,.25);line-height:1.45}
-      .plan{color:#8f8676;font-size:11.5px}
+      .plan{display:flex;justify-content:space-between;gap:8px;font-weight:600}.plan span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plan i{font-style:normal;font-weight:400;color:#a89c86;white-space:nowrap}
       @container (max-width:250px){.sg .mu,.chip .lt{display:none}.sg{gap:4px}.pm{width:24px;height:24px}.m{font-size:11.5px}}
       .zeit{font-size:12px;color:#c9bfae;margin-top:3px}
       .knoepfe{display:flex;gap:6px;margin-top:auto;padding-top:10px}
@@ -98,7 +114,7 @@ class AresRaumCard extends HTMLElement {
         <button class="pm" data-t="-0.5">−</button><span class="soll">${F(soll)}°</span><button class="pm" data-t="0.5">+</button></span></div>
       <div class="satz" style="color:${farbe}">${satz}</div>
       ${zeit}
-      ${regel || plan ? `<div class="regel">${regel ? `<div>🤖 ARES · ${esc(regel)}</div>` : ""}${plan ? `<div class="plan">${esc(plan)}</div>` : ""}</div>` : ""}
+      ${regel || plan ? `<div class="regel">${regel ? `<div>🤖 ARES · ${esc(regel)}</div>` : ""}${plan ? `<div class="plan" style="color:${jl.f}"><span>${esc(plan)}</span><i>${esc(bis)}</i></div>` : ""}</div>` : ""}
       ${a.testmodus ? `<div class="mu" style="margin-top:4px">🧪 ${t.test}</div>` : ""}
       <div class="knoepfe">${knopf("auto", t.auto, hv === "auto" && !boost)}${knopf("heat", t.manuell, hv === "heat" && !boost)}${knopf("boost", t.boostK, boost)}${knopf("off", t.ausK, hv === "off")}</div>
     </ha-card>`;
