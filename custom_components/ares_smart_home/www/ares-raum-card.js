@@ -28,7 +28,7 @@ const laeuft = (st, en) => {
   const w = hand ? L("von Hand gewählt", "chosen by hand") : wann === "urlaub" ? L("alle weg", "everyone away")
     : a.ferien ? L("Ferien", "Holidays") : wann === "frei" ? (tag === 0 || tag === 6 ? L("Wochenende", "Weekend") : L("Feiertag", "Public holiday"))
     : wann === "werktags" ? L("Werktag", "Workday") : "";
-  return { i: a.ferien && !hand ? "🏖" : "📅", n: String(a.programm || "–").trim(), w, f: a.ferien && !hand ? "#8fd3c8" : "#e3c98f" };
+  return { i: a.ferien && !hand ? "🏖️" : "📅", n: String(a.programm || "–").trim(), w, f: a.ferien && !hand ? "#8fd3c8" : "#e3c98f" };
 };
 
 class AresRaumCard extends HTMLElement {
@@ -101,7 +101,7 @@ class AresRaumCard extends HTMLElement {
       .soll{font-size:18px;font-weight:700;min-width:52px;text-align:center}
       .satz{font-size:13.5px;margin-top:4px}
       .regel{font-size:12px;color:#e3c98f;margin-top:8px;padding:6px 9px;border-radius:9px;background:rgba(0,0,0,.25);line-height:1.45}
-      .plan{display:flex;justify-content:space-between;gap:8px;font-weight:600}.plan span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plan i{font-style:normal;font-weight:400;color:#a89c86;white-space:nowrap}
+      .plan{display:flex;flex-wrap:wrap;height:1.45em;overflow:hidden;justify-content:space-between;column-gap:8px;font-weight:600}.plan span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plan i{font-style:normal;font-weight:400;color:#a89c86;white-space:nowrap}
       @container (max-width:250px){.sg .mu,.chip .lt{display:none}.sg{gap:4px}.pm{width:24px;height:24px}.m{font-size:11.5px}}
       .zeit{font-size:12px;color:#c9bfae;margin-top:3px}
       .knoepfe{display:flex;gap:6px;margin-top:auto;padding-top:10px}

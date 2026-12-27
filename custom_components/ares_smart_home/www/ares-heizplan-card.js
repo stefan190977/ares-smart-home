@@ -40,7 +40,7 @@ const laeuft = (st, en) => {
   const w = hand ? L("von Hand gewählt", "chosen by hand") : wann === "urlaub" ? L("alle weg", "everyone away")
     : a.ferien ? L("Ferien", "Holidays") : wann === "frei" ? (tag === 0 || tag === 6 ? L("Wochenende", "Weekend") : L("Feiertag", "Public holiday"))
     : wann === "werktags" ? L("Werktag", "Workday") : "";
-  return { i: a.ferien && !hand ? "🏖" : "📅", n: String(a.programm || "–").trim(), w, f: a.ferien && !hand ? "#8fd3c8" : "#e3c98f" };
+  return { i: a.ferien && !hand ? "🏖️" : "📅", n: String(a.programm || "–").trim(), w, f: a.ferien && !hand ? "#8fd3c8" : "#e3c98f" };
 };
 const m2 = (s) => { const [h, m] = String(s).split(":").map(Number); return h * 60 + (m || 0); };
 const hm = (x) => `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
@@ -201,7 +201,7 @@ class AresHeizplanCard extends HTMLElement {
     };
     r.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => {
       if (this._dirty && b.dataset.raum !== this.sel) { this._hinweis = true; return this.render(); }
-      this.sel = b.dataset.raum; this.edit = null; this._plan_laden(); this.render();
+      this.sel = b.dataset.raum; this.edit = null; this.prog = null; this._plan_laden(); this.render();
     });
     const sp = r.querySelector("[data-speichern]"); if (sp) sp.onclick = () => this._jetztSpeichern();
     const vw = r.querySelector("[data-verwerfen]"); if (vw) vw.onclick = () => this._verwerfen();
