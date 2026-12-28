@@ -74,21 +74,22 @@ class Haus3dCard extends HTMLElement {
     this._b.style.width = W + "px"; this._b.style.height = H + "px"; this._b.style.transform = `translate(${(w - W * s) / 2}px,${(h - H * s) / 2}px) scale(${s})`;
     const g = (id, x, y) => { const e = this.shadowRoot.getElementById(id); if (e) e.style.transform = `translate(${x}px,${y}px)`; };
     g("hinten", dx / 2, dy / 2); g("vorne", dx / 2, dy / 2); g("links", 0, dy / 2); g("rechts", dx, dy / 2); g("unten", 0, dy);
-    for (const id of ["nav", "li"]) { const e = this.shadowRoot.getElementById(id); if (e) e.style.width = W - 44 + "px"; }
+    const li = this.shadowRoot.getElementById("li"), nv = this.shadowRoot.getElementById("nav"); if (li) li.style.width = W - 44 + "px";
+    if (nv) { nv.style.left = 26 / s + "px"; nv.style.top = 8 / s + "px"; nv.style.width = W * s - 52 + "px"; nv.style.transformOrigin = "0 0"; nv.style.transform = `scale(${1 / s})`; }
   }
   async _bau() {
     const B = this.c.bild, v = "?v=" + (this.c.bv || V);
-    const rl = this.c.raeume.map((r, i) => { const [x0, x1, y0, y1] = FL[r.platz]; return ["h"].map((z) => `<div class="a t" id="r${z}${i}" style="left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px;opacity:0;background:url(${B}${z}.svg${v}) ${RB.x - x0}px ${RB.y - y0}px/${RB.w}px ${RB.h}px no-repeat"></div>`).join(""); }).join("");
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><div id="b"><div id="hinten" class="eb" style="pointer-events:none"><img class="voll" src="${B}abend_breit.svg${v}"><img class="voll t" id="tag" style="opacity:0" src="${B}tag_breit.svg${v}">${rl}
+    const rl = this.c.raeume.map((r, i) => { const [x0, x1, y0, y1] = FL[r.platz]; return ["h", "hd"].map((z) => `<div class="a t" id="r${z}${i}" style="left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px;opacity:0;background:url(${B}${z}_b2.svg${v}) ${RB.x - x0}px ${RB.y - y0}px/${RB.w}px ${RB.h}px no-repeat"></div>`).join(""); }).join("");
+    this.shadowRoot.innerHTML = `<style>${CSS}</style><div id="b"><div id="hinten" class="eb" style="pointer-events:none"><img class="voll" src="${B}abend_b2.svg${v}"><img class="voll t" id="tag" style="opacity:0" src="${B}tag_b2.svg${v}">${rl}
 <div class="voll t" id="nacht" style="opacity:0;background:rgba(5,6,14,.42);clip-path:${AUSSEN}"></div><div class="voll" id="wx" style="clip-path:${AUSSEN};pointer-events:none"></div>
 <div class="a t" id="glut" style="left:395px;top:590px;width:150px;height:130px;opacity:0;background:radial-gradient(circle at 50% 45%,rgba(255,140,40,.55),transparent 65%);pointer-events:none"></div></div>
 <div class="a" style="inset:0;background:linear-gradient(90deg,rgba(6,5,4,.5),transparent 24%,transparent 78%,rgba(6,5,4,.4));pointer-events:none"></div>
 <div id="vorne" class="eb"><div id="mu"></div><div id="dach"></div><div id="rm"></div><div id="ke"></div><div class="a k" data-a="solar" style="left:1000px;top:360px;width:210px;height:162px"></div></div>
 <div class="a" id="nav" style="left:22px;top:2px;width:1236px;height:46px"></div>
-<div id="links" class="eb"><div class="a" id="gr" style="left:24px;top:60px;width:300px"></div><div class="a r" id="ci" style="left:22px;top:154px;gap:7px;flex-wrap:wrap;width:262px;row-gap:6px"></div>
+<div id="links" class="eb"><div class="a" id="gr" style="left:24px;top:67px;width:300px"></div><div class="a r" id="ci" style="left:22px;top:160px;gap:7px;flex-wrap:wrap;width:262px;row-gap:6px"></div>
 <div class="a gl c k" id="we" data-a="wetter" style="left:22px;top:258px;width:236px;height:158px;padding:11px 13px;justify-content:space-between"></div>
 <div class="a gl c" id="hi" style="left:22px;top:588px;width:250px;height:138px;padding:4px 13px"></div>
-</div><div id="rechts" class="eb"><div class="a gl k" id="cam" data-a="kamera" style="left:1028px;top:60px;width:230px;height:128px"></div>
+</div><div id="rechts" class="eb"><div class="a gl k" id="cam" data-a="kamera" style="left:1028px;top:68px;width:230px;height:120px"></div>
 <div class="a gl c k" id="sr" data-a="strom" style="left:1052px;top:198px;width:206px;height:150px;padding:9px 13px;justify-content:space-between"></div>
 <div class="a gl c" id="so" style="left:1008px;top:588px;width:250px;height:138px;padding:4px 13px"></div></div>
 <div id="unten" class="eb"><div class="a r" id="li" style="left:22px;top:741px;width:1236px;height:46px;align-items:stretch;gap:9px"></div></div><div id="fr"></div></div>`;
@@ -122,7 +123,7 @@ class Haus3dCard extends HTMLElement {
     this._set("gr", `<span class="hd">${TL[jz.getDay()]} · ${jz.getDate()}. ${MO[jz.getMonth()]}</span><h1>${hh < 11 ? "Guten Morgen" : hh < 18 ? "Guten Tag" : "Guten Abend"},<br>${esc(this.c.namen)}</h1>`);
     /* Licht und Himmel */
     const el = at("sun.sun", "elevation") ?? 0, w = st(E.wetter) || "", nass = st(E.regen) === "raining";
-    this._op("tag", Math.max(0, Math.min(1, (el + 1) / 7)).toFixed(2)); this._op("nacht", Math.max(0, Math.min(1, (-3 - el) / 6)).toFixed(2));
+    const tl = Math.max(0, Math.min(1, (el + 1) / 7)).toFixed(2); this._op("tag", tl); this._op("nacht", Math.max(0, Math.min(1, (-3 - el) / 6)).toFixed(2));
     this._set("wx", /snow/.test(w) ? '<div class="voll sn1"></div><div class="voll sn2"></div>' : nass || /rain|pour/.test(w) ? '<div class="voll re"></div>' : w === "fog" ? '<div class="voll ne"></div>' : "");
     /* Räume */
     let rm = ""; const unter = [], feucht = [];
@@ -130,7 +131,7 @@ class Haus3dCard extends HTMLElement {
       const [x0, , y0, y1] = FL[r.platz], ist = r.ist ? n(r.ist) : at(r.klima, "current_temperature"), so = at(r.klima, "temperature"), hu = r.feuchte ? n(r.feuchte) : at(r.klima, "current_humidity");
       const vl = r.ventil ? n(r.ventil) : parseFloat(at(r.klima, "ventil_ist") ?? at(r.klima, "ventil")), heizt = vl > 0, win = at(r.klima, "window_open") || (r.fenster || []).some((e) => st(e) === "on"), aus = st(r.klima) === "off", lu = hu > 65, kalt = so - ist >= 1;
       if (kalt && !r.nebenraum) unter.push(r.name); if (lu) feucht.push(r.kurz || r.name);
-      this._op("rh" + i, heizt && !win ? 1 : 0);
+      this._op("rh" + i, heizt && !win ? 1 : 0); this._op("rhd" + i, heizt && !win ? tl : 0);
       const rand = win ? "#ff9e8a" : heizt ? O : "rgba(232,204,140,.6)";
       const z = win ? ic("window-open-variant", 18, "#ffb3a3") : heizt ? `<span style="font-size:13px;letter-spacing:0;color:#ffc27a">${Math.round(vl)} %</span>${FL[r.platz][1] - x0 < 150 ? "" : ic("fire", 17, O)}` : aus ? '<span style="font-size:13px;letter-spacing:0;color:#d7c9ad">Aus</span>' : ic("check", 17, G);
       rm += `<div class="tp k" data-a="heizung" style="left:${x0 + 9}px;top:${y0 + (y0 < 300 ? 8 : 6)}px;border-color:${rand}"><div class="z"${heizt ? ' style="color:#ff6a58"' : ""}>${F(ist)}°${z}</div><div class="n">${esc(r.name)}<em style="color:${lu ? "#ff6a58" : "#fff"}">${ic("water", 13, BL)}${hu == null || isNaN(hu) ? "–" : Math.round(hu)} %</em></div><div style="font-size:12px;line-height:1.2;font-weight:400;color:#d6caaa">Soll ${F(so)}°</div></div>`;
@@ -153,7 +154,7 @@ class Haus3dCard extends HTMLElement {
     const cl = [unter.length ? chip(unter.length > 1 ? unter.length + " Räume kühl" : unter[0] + " kühl", "thermometer-low", R, 1) : chip("Heizung auf Soll", "check-circle", G)];
     let zus = ""; if (holz) zus = chip("Holz nachlegen", "fire", R, 1); else if (heute.length) zus = chip("Heute " + heute.join(", "), "trash-can-outline", R, 1); else if (mo.length) zus = chip("Morgen " + mo.join(", "), "trash-can-outline", O); else if (st(E.starkregen) === "ja") zus = chip("Starkregen in der Nähe", "weather-pouring", BL, 1);
     this._set("ci", cl[0] + `<span class="gl ch gold k" data-a="bericht">${ic("account-voice", 15, "#17110a")}Lagebericht</span>` + zus);
-    const dr = mt.map((m, i) => [...m, i]).filter((m) => m[1] <= 1 && m[1] >= 0), jt = dr.filter((m) => m[1] === 0), sg = jt.length ? jt : dr, bi = this.c.bild + "tag_breit.svg?v=" + (this.c.bv || V);
+    const dr = mt.map((m, i) => [...m, i]).filter((m) => m[1] <= 1 && m[1] >= 0), jt = dr.filter((m) => m[1] === 0), sg = jt.length ? jt : dr, bi = this.c.bild + "tag_b2.svg?v=" + (this.c.bv || V);
     const licht = dr.map(([, d, c, i]) => { const x = 56.5 + i * 61 - 43; return `<div class="tl${d ? "" : " an"}" style="left:${x}px;background:url(${bi}) ${-220 - x}px ${-80 - 436}px/1720px 960px no-repeat;filter:brightness(1.3) saturate(1.25);-webkit-mask:radial-gradient(ellipse 50% 52% at 50% 50%,#000 62%,transparent);mask:radial-gradient(ellipse 50% 52% at 50% 50%,#000 62%,transparent)"></div>`; }).join("");
     const schild = sg.length ? `<div class="ts${sg.length > 1 ? " mz" : ""}" style="left:${sg.length > 1 ? 146 : Math.max(87, 56.5 + sg[0][3] * 61)}px;background:${sg[0][2]};border-color:${sg[0][2]}">${ic("trash-can", 16, "#17110a")}${esc(sg.map((m) => m[0]).join(" + "))} ${sg[0][1] ? "morgen" : "heute"}!</div>` : "";
     this._set("mu", licht + schild + mt.map(([nm, d, c], i) => `<div class="a c" style="left:${26 + i * 61}px;top:548px;width:61px;align-items:center;line-height:1.15${dr.length && !(d <= 1) ? ";opacity:.6" : ""}"><span style="font-size:14px;font-weight:600;color:${c}">${esc(nm)}</span><span class="s" style="font-size:12.5px;${d <= 1 ? "background:" + c + ";color:#17110a;font-weight:600;border-radius:8px;padding:1px 7px" : ""}">${isNaN(d) ? "fehlt" : d === 0 ? "heute" : d === 1 ? "morgen" : d + " Tage"}</span></div>`).join(""));
