@@ -1,0 +1,173 @@
+/* Haus-Übersicht: 3D-Haus mit Live-Werten. Zeichenfläche 1280 × 800, wird auf den Bildschirm skaliert. */
+(() => {
+const V = "1";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const F = (v, d = 1) => v == null || isNaN(v) ? "–" : Number(v).toLocaleString("de-AT", { minimumFractionDigits: d, maximumFractionDigits: d });
+const ic = (n, s = 20, c = "#e3c98f") => `<ha-icon icon="mdi:${n}" style="--mdc-icon-size:${s}px;width:${s}px;height:${s}px;color:${c};flex:none"></ha-icon>`;
+const G = "#8fd39a", R = "#ffab9a", O = "#f2b160", BL = "#8cc4e8";
+const WT = { "clear-night": "Klar", cloudy: "Bewölkt", exceptional: "Unwetter", fog: "Nebel", hail: "Hagel", lightning: "Gewitter", "lightning-rainy": "Gewitter", partlycloudy: "Teils bewölkt", pouring: "Starkregen", rainy: "Regen", snowy: "Schnee", "snowy-rainy": "Schneeregen", sunny: "Sonnig", windy: "Windig", "windy-variant": "Windig" };
+const WI = { "clear-night": "weather-night", cloudy: "weather-cloudy", exceptional: "alert-outline", fog: "weather-fog", hail: "weather-hail", lightning: "weather-lightning", "lightning-rainy": "weather-lightning-rainy", partlycloudy: "weather-partly-cloudy", pouring: "weather-pouring", rainy: "weather-rainy", snowy: "weather-snowy", "snowy-rainy": "weather-snowy-rainy", sunny: "weather-sunny", windy: "weather-windy", "windy-variant": "weather-windy" };
+const TG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const TL = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"], MO = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const uhr = (x) => x ? new Date(x).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : "–";
+/* Raumflächen im Bild: [x0, x1, y0, y1] */
+const FL = { o1: [297, 469, 250, 385], o2: [469, 640, 250, 385], o3: [640, 811, 250, 385], o4: [811, 983, 250, 385], e1: [297, 503, 408, 543], e2: [503, 686, 408, 543], e3: [686, 823, 408, 543], e4: [823, 983, 408, 543] };
+const RB = { x: 274.667, y: 240, w: 730.667, h: 320 };
+const AUSSEN = "polygon(evenodd,0 0,1720px 0,1720px 625px,0 625px,0 0,860px 132px,1252px 342px,1220px 342px,1220px 625px,501px 625px,501px 342px,468px 342px,860px 132px)";
+if (!document.getElementById("h3d-font")) { const l = document.createElement("link"); l.id = "h3d-font"; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap"; document.head.appendChild(l); }
+const punkte = (r, n, w, h, z) => { const o = []; for (let k = 0; k < n; k++) o.push(`radial-gradient(${r}px ${r}px at ${(k * 67 + z) % w}px ${(k * 113 + z) % h}px,rgba(255,255,255,.95),rgba(255,255,255,0))`); return o.join(","); };
+const CSS = `
+:host{display:block;position:relative;width:100%;height:100vh;height:100dvh;background:#0b0908;overflow:hidden}
+#b{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;font:500 15px Inter,'Segoe UI',Roboto,sans-serif;line-height:1.25;color:#f3ecdc;user-select:none;-webkit-user-select:none}
+#b *{box-sizing:border-box}
+.a{position:absolute}.voll{position:absolute;left:-220px;top:-80px;width:1720px;height:960px}.voll>.voll{left:0;top:0}
+.eb{position:absolute;left:0;top:0;width:1280px;height:800px;pointer-events:none}.eb>*{pointer-events:auto}#b{overflow:hidden}
+.t{transition:opacity 2.5s}
+.gl{background:linear-gradient(150deg,rgba(34,26,16,.74),rgba(10,8,7,.82));border:1.5px solid rgba(232,204,140,.55);border-radius:14px}
+.k{cursor:pointer}.k:active{filter:brightness(1.3)}
+.r{display:flex;align-items:center;gap:10px}.c{display:flex;flex-direction:column}.sb{justify-content:space-between}
+.hd{font-size:11px;letter-spacing:.17em;text-transform:uppercase;color:#d8c08a;font-weight:600;white-space:nowrap}
+.s{color:#d6caaa;font-size:12.5px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t15{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln{border-top:1px solid rgba(232,204,140,.2)}
+h1{margin:3px 0 0;font:500 29px/1.14 'Playfair Display',Georgia,serif;color:#f7edd5}
+.tp{position:absolute;background:rgba(12,9,7,.76);border:1px solid rgba(232,204,140,.6);border-radius:11px;padding:4px 8px 6px;white-space:nowrap;transition:border-color 1s}
+.tp .z{display:flex;align-items:center;gap:7px;line-height:1.15;font-size:25px;letter-spacing:-.7px}
+.tp .n{display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.2;font-weight:600;color:#f0d9a2;letter-spacing:-.1px}
+.tp .n i{font-style:normal;font-weight:400;color:#d6caaa}.tp .n em{font-style:normal;color:#b5dcf5;display:flex;align-items:center;gap:2px}
+.st{position:absolute;height:20px;display:flex;align-items:center;gap:7px;font-size:12px;color:#efe3c6;white-space:nowrap}
+.st b{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:#e3c98f;font-weight:600}
+.ch{display:flex;align-items:center;gap:5px;padding:6px 10px;font-size:12.5px;white-space:nowrap}
+.gold{background:#e3c98f;color:#17110a;border-color:#e3c98f}
+.bt{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;font-size:14px;white-space:nowrap}
+.bt.an{border-color:#f3e3bd;background:linear-gradient(150deg,rgba(150,112,48,.92),rgba(98,70,28,.92));box-shadow:0 0 14px rgba(240,200,120,.45)}.bt.off{opacity:.5}
+.puls{animation:pu 2s ease-in-out infinite}@keyframes pu{50%{opacity:.45}}
+.sn1{background-image:${punkte(3.5, 9, 300, 260, 0)};background-size:300px 260px;animation:fa 14s linear infinite}
+.sn2{background-image:${punkte(2.4, 7, 210, 190, 20)};background-size:210px 190px;opacity:.75;animation:fb 22s linear infinite}
+@keyframes fa{to{background-position:60px 520px}}@keyframes fb{to{background-position:42px 380px}}
+.re{background-image:radial-gradient(1px 16px at 20px 30px,rgba(200,220,255,.6),transparent),radial-gradient(1px 14px at 90px 110px,rgba(200,220,255,.5),transparent),radial-gradient(1px 18px at 150px 60px,rgba(200,220,255,.55),transparent),radial-gradient(1px 12px at 200px 170px,rgba(200,220,255,.45),transparent);background-size:230px 200px;animation:rg .9s linear infinite}
+@keyframes rg{to{background-position:-20px 200px}}
+.ne{background:radial-gradient(60% 30% at 20% 70%,rgba(230,230,235,.3),transparent 70%),radial-gradient(50% 25% at 80% 60%,rgba(230,230,235,.26),transparent 70%)}
+#cam{overflow:hidden}#cam>*{display:block;width:100%;height:100%}
+#cam>#cd{position:absolute;width:auto;height:auto;display:block;left:8px;bottom:7px;padding:3px 9px;font-size:12px;border-radius:12px;background:rgba(17,13,10,.8);pointer-events:none}
+#fr{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}`;
+class Haus3dCard extends HTMLElement {
+  setConfig(c) { if (!c || !c.raeume) throw new Error("raeume fehlt"); this.c = c; this._alt = {}; if (this.shadowRoot) { this.shadowRoot.innerHTML = ""; this._bau(); } }
+  getCardSize() { return 14; }
+  connectedCallback() {
+    if (!this.shadowRoot) { this.attachShadow({ mode: "open" }); this.shadowRoot.addEventListener("click", (e) => this._klick(e)); }
+    if (!this._b) this._bau();
+    this._ro = new ResizeObserver(() => this._skal()); this._ro.observe(this); this._skal();
+    this._u = setInterval(() => this._neu(), 20000); this._abo(); if (this._h) this._neu();
+  }
+  disconnectedCallback() { this._ro?.disconnect(); clearInterval(this._u); if (this._unsub) { this._unsub.then((f) => f()).catch(() => {}); this._unsub = null; } }
+  set hass(h) {
+    this._h = h; for (const k of this._kd || []) k.hass = h; this._abo();
+    const j = Date.now(); if (!this._lz || j - this._lz > 900) { this._lz = j; this._neu(); }
+    else if (!this._w) this._w = setTimeout(() => { this._w = null; this._lz = Date.now(); this._neu(); }, 900);
+  }
+  _abo() { if (this._unsub || !this._h || !this.isConnected) return; this._unsub = this._h.connection.subscribeMessage((m) => { this._fc = m.forecast; this._neu(); }, { type: "weather/subscribe_forecast", entity_id: this.c.e.wetter, forecast_type: "daily" }); this._unsub.catch(() => { this._unsub = null; }); }
+  _skal() {
+    if (!this._b) return; const w = this.clientWidth, h = this.clientHeight; if (!w || !h) return;
+    const q = w / h, W = Math.round(Math.max(1280, Math.min(1720, 800 * q))), H = Math.round(Math.max(800, Math.min(960, 1280 / q))), s = Math.min(w / W, h / H), dx = W - 1280, dy = H - 800;
+    this._b.style.width = W + "px"; this._b.style.height = H + "px"; this._b.style.transform = `translate(${(w - W * s) / 2}px,${(h - H * s) / 2}px) scale(${s})`;
+    const g = (id, x, y) => { const e = this.shadowRoot.getElementById(id); if (e) e.style.transform = `translate(${x}px,${y}px)`; };
+    g("hinten", dx / 2, dy / 2); g("vorne", dx / 2, dy / 2); g("links", 0, dy / 2); g("rechts", dx, dy / 2); g("unten", 0, dy);
+    for (const id of ["nav", "li"]) { const e = this.shadowRoot.getElementById(id); if (e) e.style.width = W - 44 + "px"; }
+  }
+  async _bau() {
+    const B = this.c.bild, v = "?v=" + (this.c.bv || V);
+    const rl = this.c.raeume.map((r, i) => { const [x0, x1, y0, y1] = FL[r.platz]; return ["h", "l"].map((z) => `<div class="a t" id="r${z}${i}" style="left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px;opacity:0;background:url(${B}${z}.svg${v}) ${RB.x - x0}px ${RB.y - y0}px/${RB.w}px ${RB.h}px no-repeat"></div>`).join(""); }).join("");
+    this.shadowRoot.innerHTML = `<style>${CSS}</style><div id="b"><div id="hinten" class="eb" style="pointer-events:none"><img class="voll" src="${B}abend_breit.svg${v}"><img class="voll t" id="tag" style="opacity:0" src="${B}tag_breit.svg${v}">${rl}
+<div class="voll t" id="nacht" style="opacity:0;background:rgba(5,6,14,.42);clip-path:${AUSSEN}"></div><div class="voll" id="wx" style="clip-path:${AUSSEN};pointer-events:none"></div>
+<div class="a t" id="glut" style="left:395px;top:590px;width:150px;height:130px;opacity:0;background:radial-gradient(circle at 50% 45%,rgba(255,140,40,.55),transparent 65%);pointer-events:none"></div></div>
+<div class="a" style="inset:0;background:linear-gradient(90deg,rgba(6,5,4,.5),transparent 24%,transparent 78%,rgba(6,5,4,.4));pointer-events:none"></div>
+<div id="vorne" class="eb"><div id="mu"></div><div id="dach"></div><div id="rm"></div><div id="ke"></div><div class="a k" data-a="solar" style="left:1000px;top:360px;width:210px;height:162px"></div></div>
+<div class="a" id="nav" style="left:22px;top:2px;width:1236px;height:46px"></div>
+<div id="links" class="eb"><div class="a" id="gr" style="left:24px;top:60px;width:300px"></div><div class="a r" id="ci" style="left:22px;top:154px;gap:7px;flex-wrap:wrap;width:262px;row-gap:6px"></div>
+<div class="a gl c k" id="we" data-a="wetter" style="left:22px;top:258px;width:236px;height:158px;padding:11px 13px;justify-content:space-between"></div>
+<div class="a gl c" id="hi" style="left:22px;top:588px;width:250px;height:138px;padding:4px 13px"></div>
+</div><div id="rechts" class="eb"><div class="a gl k" id="cam" data-a="kamera" style="left:1028px;top:60px;width:230px;height:128px"></div>
+<div class="a gl c k" id="sr" data-a="strom" style="left:1052px;top:198px;width:206px;height:150px;padding:9px 13px;justify-content:space-between"></div>
+<div class="a gl c" id="so" style="left:1008px;top:588px;width:250px;height:138px;padding:4px 13px"></div></div>
+<div id="unten" class="eb"><div class="a r" id="li" style="left:22px;top:741px;width:1236px;height:46px;align-items:stretch;gap:9px"></div></div><div id="fr"></div></div>`;
+    this._b = this.shadowRoot.getElementById("b"); this._alt = {}; this._kd = []; this._skal();
+    const help = await window.loadCardHelpers(); const f = async (id, cfg) => { if (!cfg) return; const k = help.createCardElement(cfg); if (this._h) k.hass = this._h; this._kd.push(k); this.shadowRoot.getElementById(id).appendChild(k); };
+    await f("nav", this.c.nav); await f("cam", this.c.kamera); const cd = document.createElement("div"); cd.id = "cd"; cd.textContent = "Garten"; this.shadowRoot.getElementById("cam").appendChild(cd);
+    if (this.c.steckdosen) { const k = help.createCardElement(this.c.steckdosen); k.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none"; this._sd = k; if (this._h) k.hass = this._h; this._kd.push(k); this._b.appendChild(k); }
+    if (this._h) this._neu();
+  }
+  _set(id, html) { if (this._alt[id] === html) return; this._alt[id] = html; const e = this.shadowRoot.getElementById(id); if (e) e.innerHTML = html; }
+  _op(id, v) { const e = this.shadowRoot.getElementById(id); if (e && e.style.opacity !== String(v)) e.style.opacity = v; }
+  _fire(cfg) { const e = new Event("hass-action", { bubbles: true, composed: true }); e.detail = { config: { tap_action: cfg }, action: "tap" }; this.dispatchEvent(e); }
+  _klick(ev) {
+    const z = ev.composedPath().find((x) => x.dataset && x.dataset.a); if (!z || !this._h) return; const a = z.dataset.a, h = this._h;
+    if (a.startsWith("t:")) return h.callService("homeassistant", "toggle", { entity_id: a.slice(2) });
+    if (a.startsWith("i:")) return this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: a.slice(2) } }));
+    if (a === "aus") { const l = this.c.lichter.map((x) => x[1]).filter((e) => h.states[e]?.state === "on"); if (l.length) h.callService("homeassistant", "turn_off", { entity_id: l }); return; }
+    if (a === "steck") return this._sd?._auf ? this._sd._auf() : null;
+    if (a === "boost") return this._frage();
+    if (a === "zu") return void (this.shadowRoot.getElementById("fr").style.display = "none");
+    if (a === "los") { this.shadowRoot.getElementById("fr").style.display = "none"; return h.callService("climate", "set_preset_mode", { preset_mode: "boost" }, { entity_id: this.c.boost }); }
+    if (a === "bericht") { z.classList.add("puls"); setTimeout(() => z.classList.remove("puls"), 6000); }
+    if (this.c.tap[a]) this._fire(this.c.tap[a]);
+  }
+  _frage() { const f = this.shadowRoot.getElementById("fr"); f.style.display = "flex"; f.innerHTML = `<div class="gl c" style="padding:24px 28px;gap:20px;background:#1a140d"><span style="font-size:19px">Heizung Boost starten?</span><div class="r"><div class="gl bt k" data-a="zu" style="padding:13px 24px">Abbrechen</div><div class="gl bt gold k" data-a="los" style="padding:13px 24px">${ic("rocket-launch-outline", 20, "#17110a")}Starten</div></div></div>`; }
+  _neu() {
+    if (!this._h || !this._b) return; const S = this._h.states, E = this.c.e; const st = (e) => S[e]?.state, at = (e, a) => S[e]?.attributes?.[a], n = (e) => parseFloat(S[e]?.state);
+    const seit = (t) => { const m = Math.max(0, Math.floor((Date.now() - new Date(t)) / 60000)); return m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" : Math.round(m / 1440) + " Tg"; };
+    const jz = new Date(), hh = jz.getHours();
+    if (this.c.dusche_js) try { (this._dj ||= new Function("hass", "states", this.c.dusche_js))(this._h, S); } catch (e) { /* nur für das Fenster */ }
+    this._set("gr", `<span class="hd">${TL[jz.getDay()]} · ${jz.getDate()}. ${MO[jz.getMonth()]}</span><h1>${hh < 11 ? "Guten Morgen" : hh < 18 ? "Guten Tag" : "Guten Abend"},<br>${esc(this.c.namen)}</h1>`);
+    /* Licht und Himmel */
+    const el = at("sun.sun", "elevation") ?? 0, w = st(E.wetter) || "", nass = st(E.regen) === "raining";
+    this._op("tag", Math.max(0, Math.min(1, (el + 1) / 7)).toFixed(2)); this._op("nacht", Math.max(0, Math.min(1, (-3 - el) / 6)).toFixed(2));
+    this._set("wx", /snow/.test(w) ? '<div class="voll sn1"></div><div class="voll sn2"></div>' : nass || /rain|pour/.test(w) ? '<div class="voll re"></div>' : w === "fog" ? '<div class="voll ne"></div>' : "");
+    /* Räume */
+    let rm = ""; const unter = [], feucht = [];
+    this.c.raeume.forEach((r, i) => {
+      const [x0, , y0, y1] = FL[r.platz], ist = r.ist ? n(r.ist) : at(r.klima, "current_temperature"), so = at(r.klima, "temperature"), hu = r.feuchte ? n(r.feuchte) : at(r.klima, "current_humidity");
+      const vl = r.ventil ? n(r.ventil) : parseFloat(at(r.klima, "ventil_ist") ?? at(r.klima, "ventil")), heizt = vl > 0, win = at(r.klima, "window_open") || (r.fenster || []).some((e) => st(e) === "on"), aus = st(r.klima) === "off", lu = hu > 65, kalt = so - ist >= 1;
+      if (kalt && !r.nebenraum) unter.push(r.name); if (lu) feucht.push(r.kurz || r.name);
+      this._op("rh" + i, heizt && !win ? 1 : 0); this._op("rl" + i, lu && !heizt || win ? 1 : 0);
+      const rand = win ? "#ff9e8a" : heizt ? O : lu ? BL : "rgba(232,204,140,.6)";
+      const z = win ? ic("window-open-variant", 18, "#ffb3a3") : heizt ? `<span style="font-size:13px;letter-spacing:0;color:#ffc27a">${Math.round(vl)} %</span>${FL[r.platz][1] - x0 < 150 ? "" : ic("fire", 17, O)}` : aus ? '<span style="font-size:13px;letter-spacing:0;color:#d7c9ad">Aus</span>' : lu ? ic("water-percent", 17, BL) : ic("check", 17, G);
+      rm += `<div class="tp k" data-a="heizung" style="left:${x0 + 9}px;top:${y0 + (y0 < 300 ? 8 : 6)}px;border-color:${rand}"><div class="z"${kalt ? ' style="color:#ff9f90"' : ""}>${F(ist)}°${z}</div><div class="n">${esc(r.name)}<em${lu ? ' style="color:#ff9f90"' : ""}>${ic("water", 13, BL)}${hu == null || isNaN(hu) ? "–" : Math.round(hu)} %</em></div><div style="font-size:12px;line-height:1.2;font-weight:400;color:#d6caaa">Soll ${F(so)}°</div></div>`;
+    });
+    this._set("rm", rm);
+    /* Fenster, Bewegung */
+    const fo = this.c.fenster.filter((f) => st(f[0]) === "on"), fl = E.flur_og;
+    const bew = (l) => { const o = l.filter((e) => S[e]); if (!o.length) return "–"; if (o.some((e) => st(e) === "on")) return '<span style="color:#ff9f90">Bewegung!</span>'; return "frei, " + seit(Math.max(...o.map((e) => +new Date(S[e].last_changed)))); };
+    this._set("dach", (fo.length ? `<div class="tp k" data-a="fenster" style="left:640px;transform:translateX(-50%);top:116px;max-width:190px;background:rgba(112,34,24,.92);border-color:#ff9e8a"><div class="z" style="font-size:16px;letter-spacing:0">${fo.length} Fenster offen${ic("window-open-variant", 17, "#ffc2b5")}</div><div class="n"><span style="overflow:hidden;text-overflow:ellipsis">${esc(fo.map((f) => f[1]).join(", "))}</span>${fo.length === 1 ? `<i style="color:#ffd3c8">seit ${seit(S[fo[0][0]].last_changed)}</i>` : ""}</div></div>` : `<div class="tp k" data-a="fenster" style="left:640px;transform:translateX(-50%);top:122px"><div class="z" style="font-size:16px;letter-spacing:0">Alle Fenster zu${ic("window-closed-variant", 17, G)}</div></div>`) + `<div class="st k" data-a="i:${fl}" style="left:314px;top:229px"><b>Flur OG</b>${bew([fl])}</div>`);
+    /* Heizraum */
+    const k = n(E.kessel), kt = n(E.kessel_trend), v = n(E.vorlauf), vt = n(E.vorlauf_trend), gas = !!E.quelle && /gas/i.test(st(E.quelle) || ""), holz = st(E.holz) === "nachlegen" && !gas;
+    const ks = k >= 71 && !holz ? "aufgeheizt" : kt >= 0.5 ? "heizt auf" : holz ? "Holz nachlegen!" : kt < -0.5 ? "↓ " + F(-kt) + " K/h" : "stabil", vs = v >= 58 && Math.abs(vt) < 2 ? "konstant" : isNaN(vt) ? "" : vt < -0.5 ? "↓ " + F(-vt) + " K/h" : vt > 0.5 ? "↑ " + F(vt) + " K/h" : "stabil";
+    this._op("glut", k >= 45 || kt >= 2 ? 1 : 0);
+    let hz = { big: "–" }; try { hz = (this._hj ||= new Function("states", this.c.holz_js))(S) || hz; } catch (e) { hz = { big: "–" }; }
+    const wa = st(E.wasser) === "on", ti = (x, y, a, t, i, c, nm, z = "", g = "") => `<div class="tp k" data-a="${a}" style="left:${x}px;top:${y}px;${g}"><div class="z"${i[1] ? "" : ' style="font-size:17px;letter-spacing:-.1px"'}>${t}${ic(i[0], 17, c)}</div><div class="n">${nm}${z ? `<i>${z}</i>` : ""}</div></div>`;
+    this._set("ke", ti(412, 572, "i:" + E.kessel, isNaN(k) ? "–" : Math.round(k) + "°", ["campfire", 1], kt >= 0.5 ? O : "#d9b98a", "Kessel", ks) + ti(530, 622, "i:" + E.vorlauf, F(v) + "°", ["radiator", 1], O, "Vorlauf", vs, "border-color:#f2b160;") + ti(645, 574, "i:" + E.holz, esc(hz.big), ["fire"], hz.red ? "#ff7a68" : O, "Holz-Assistent", gas ? "Gas heizt" : "", "left:auto;right:514px;" + (hz.red ? "border-color:#ff7a68;" : "")) + ti(774, 572, "wasser", wa ? "Wasser!" : "Trocken", [wa ? "water-alert" : "water-off-outline"], wa ? "#ff7a68" : G, "Waschküche", "", wa ? "background:rgba(112,34,24,.94);border-color:#ff7a68;" : "") + `<div class="st" style="left:306px;top:701px"><b>Keller</b>${bew(E.keller)}</div>`);
+    /* Meldungen */
+    const mt = this.c.muell.map((m) => [m[0], n(m[1]), m[2]]), heute = mt.filter((m) => m[1] === 0).map((m) => m[0]), mo = mt.filter((m) => m[1] === 1).map((m) => m[0]);
+    const chip = (t, i, c, rot) => `<span class="gl ch"${rot ? ' style="border-color:#ff9e8a"' : ""}>${ic(i, 15, c)}${esc(t)}</span>`;
+    const cl = [unter.length ? chip(unter.length > 1 ? unter.length + " Räume kühl" : unter[0] + " kühl", "thermometer-low", R, 1) : chip("Heizung auf Soll", "check-circle", G)];
+    let zus = ""; if (holz) zus = chip("Holz nachlegen", "fire", R, 1); else if (heute.length) zus = chip("Heute " + heute.join(", "), "trash-can-outline", R, 1); else if (mo.length) zus = chip("Morgen " + mo.join(", "), "trash-can-outline", O); else if (st(E.starkregen) === "ja") zus = chip("Starkregen in der Nähe", "weather-pouring", BL, 1);
+    this._set("ci", cl[0] + `<span class="gl ch gold k" data-a="bericht">${ic("account-voice", 15, "#17110a")}Lagebericht</span>` + zus);
+    this._set("mu", mt.map(([nm, d, c], i) => `<div class="a c" style="left:${26 + i * 61}px;top:548px;width:61px;align-items:center;line-height:1.15"><span style="font-size:14px;font-weight:600;color:${c}">${esc(nm)}</span><span class="s" style="font-size:12.5px;${d <= 1 ? "background:#e3c98f;color:#17110a;font-weight:600;border-radius:8px;padding:1px 7px" : ""}">${isNaN(d) ? "fehlt" : d === 0 ? "heute" : d === 1 ? "morgen" : d + " Tage"}</span></div>`).join(""));
+    const zl = (i, c, t, u, a, l = 1) => `<div class="r ${l ? "ln" : ""} ${a ? "k" : ""}" ${a ? `data-a="${a}"` : ""} style="gap:11px;flex:1;min-height:0">${ic(i, 22, c)}<div style="min-width:0"><div class="t15">${t}</div><div class="s">${u}</div></div></div>`;
+    const WN = { yellow: ["Gelbe Wetterwarnung", "#ffd35a"], orange: ["Orange Wetterwarnung", "#ffa040"], red: ["Rote Wetterwarnung", "#ff5a4a"] }, ws = WN[st(E.warnung)], vw = WN[st(E.vorwarnung)], ty = { wind: "Sturm", storm: "Sturm", rain: "Starkregen", snow: "Schnee", black_ice: "Glatteis", thunderstorm: "Gewitter", heat: "Hitze", cold: "Kälte" };
+    this._set("hi", zl("water-percent", feucht.length ? "#ff9f90" : BL, feucht.length > 2 ? feucht.length + " Räume lüften" : feucht.length ? "Lüften: " + esc(feucht.join(", ")) : "Luftfeuchte gut", feucht.length > 2 ? esc(feucht.join(", ")) : feucht.length ? "Luft zu feucht" : "in allen Räumen", "", 0)
+      + (ws ? zl("weather-lightning-rainy", ws[1], ws[0], (ty[at(E.warnung, "type")] || "Unwetter") + " bis " + uhr(at(E.warnung, "end")), "wetter") : vw ? zl("alert-outline", vw[1], "Vorwarnung", ty[at(E.vorwarnung, "type")] || "Unwetter", "wetter") : zl("check-circle-outline", G, "Keine Wetterwarnung", "GeoSphere", "wetter"))
+      + zl("desktop-classic", n(E.pc_temp) >= 75 ? "#ffb27a" : "#e3c98f", `Mini-PC ${isNaN(n(E.pc_temp)) ? "–" : Math.round(n(E.pc_temp))} °C`, `CPU ${F(n(E.pc_cpu), 0)} %, RAM ${F(n(E.pc_ram), 0)} %`, "i:" + E.pc_temp));
+    /* Wetter */
+    const rg = nass ? "Regen" : st(E.regen) === "none" ? "Trocken" : "Regensensor ?", rz = /^Regen ab/.test(st(E.regen_ab) || "") && !nass ? st(E.regen_ab).replace("Regen ab ca. ", "Regen ab ") : rg + (S[E.regen] && rg !== "Regensensor ?" ? ", " + seit(S[E.regen].last_changed) : "");
+    this._set("we", `<div class="r sb"><div class="r" style="gap:8px"><span style="font-size:37px;font-weight:400;letter-spacing:-1.5px;line-height:1">${F(n(E.aussen))}°</span>${ic(WI[w] || "weather-cloudy", 27, "#f3ecdc")}</div><div class="c" style="gap:2px"><span class="s r" style="gap:5px">${ic("weather-sunset-up", 17)}${uhr(at("sun.sun", "next_rising"))}</span><span class="s r" style="gap:5px">${ic("weather-sunset-down", 17)}${uhr(at("sun.sun", "next_setting"))}</span></div></div><div class="r sb"><span class="s">${WT[w] || ""}, außen</span><span class="s">${esc(rz)}</span></div><div class="r sb ln" style="padding-top:6px">${(this._fc || []).slice(0, 5).map((f) => `<div class="c" style="align-items:center;gap:1px"><span class="s">${TG[new Date(f.datetime).getDay()]}</span>${ic(WI[f.condition] || "weather-cloudy", 18, "#f3ecdc")}<span style="font-size:14px">${F(f.temperature)}°</span><span class="s">${F(f.templow)}°</span></div>`).join("")}</div>`);
+    /* Strom, Solar */
+    const p = n(E.strom), du = st(E.dusche) === "on" && p >= 8000;
+    this._set("sr", `<div class="r sb"><span class="hd">Strom</span>${ic(du ? "shower-head" : "flash", 18, "#ffcf6e")}</div><div class="r sb" style="align-items:baseline;gap:6px"><span style="font-size:27px;font-weight:400;letter-spacing:-1px;white-space:nowrap">${isNaN(p) ? "–" : Math.abs(p) >= 1000 ? F(p / 1000) + " kW" : Math.round(p) + " W"}</span><span class="s" style="font-size:12px">${isNaN(p) ? "Zähler offline" : du ? "Dusche " + seit(S[E.dusche].last_changed) : "heute " + F(n(E.strom_heute)) + " kWh"}</span></div><div class="ln" style="padding-top:7px"><span class="s">Verbrauch, kWh</span><div class="r sb"><span class="t1">${F(n(E.vb_heute))} <span class="s">heute</span></span><span class="t1">${F(n(E.vb_morgen))} <span class="s">morgen</span></span></div></div>`);
+    const L = this.c.steckdosen?.liste || [], an = L.filter((x) => st(x[1]) === "on"), ww = an.reduce((a, x) => a + (x[2] && !isNaN(n(x[2])) ? n(x[2]) : 0), 0), pf = n(E.pflanze), du2 = pf < 25;
+    this._set("so", `<div class="r k" data-a="solar" style="flex:1;gap:11px;min-height:0">${ic("solar-power-variant", 23, "#ffcf6e")}<div style="flex:1"><div class="s">Solar, kWh</div><div class="r sb"><span class="t1">${F(n(E.pv_heute))} <span class="s">heute</span></span><span class="t1">${F(n(E.pv_morgen))} <span class="s">morgen</span></span></div></div></div>${zl("power-socket-de", "#e3c98f", `${an.length} an, ${F(ww, 0)} W`, "Steckdosen", "steck")}<div class="r ln k" data-a="i:${E.pflanze}" style="gap:11px;flex:1;min-height:0">${ic(du2 ? "flower-outline" : "flower", 22, du2 ? R : G)}<div class="r sb" style="flex:1"><span class="t15">Pflanze ${isNaN(pf) ? "–" : Math.round(pf)} %</span><span style="font-size:14px;color:${du2 ? R : G}">${isNaN(pf) ? "" : du2 ? "Gießen!" : "passt"}</span></div></div>`);
+    this._set("li", this.c.lichter.map(([nm, e, i]) => `<div class="gl bt k ${st(e) === "on" ? "an" : ""} ${!S[e] || st(e) === "unavailable" ? "off" : ""}" data-a="t:${e}">${ic(i, 20, st(e) === "on" ? "#fff1c8" : "#e3c98f")}${esc(nm)}</div>`).join("") + `<div class="gl bt k" data-a="aus">${ic("power", 20)}Alle aus</div><div class="gl bt gold k" data-a="boost">${ic("rocket-launch-outline", 20, "#17110a")}Boost</div>`);
+  }
+}
+if (!customElements.get("haus-3d-card")) customElements.define("haus-3d-card", Haus3dCard);
+window.customCards = window.customCards || []; window.customCards.push({ type: "haus-3d-card", name: "Haus 3D", description: "Übersicht mit 3D-Haus" });
+})();
