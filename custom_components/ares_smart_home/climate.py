@@ -471,6 +471,12 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         offen = any((s := self.hass.states.get(e)) is not None and s.state == STATE_ON for e in self.fenster)
         if offen:
             self.fenster_zu_seit = None
+            # Das Thermostat kann schneller absenken, als der Fensterkontakt gemeldet ist: dann war es keine Handänderung
+            if not self.fenster_war and jetzt - (self.daten.get("hand") or {}).get("geraet_ts", 0) < 120:
+                self.daten.pop("hand", None)
+                if self._attr_hvac_mode == HVACMode.AUTO:
+                    soll, plan_grund = self._plan_soll_berechnen()
+                    self._plan_soll = self._soll = soll
         elif self.fenster_war and self.fenster_zu_seit is None:
             self.fenster_zu_seit = jetzt
         self.fenster_war = offen
@@ -548,7 +554,9 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         info = self._plan_info(dt_util.now()) if self.daten.get("plan") or self._attr_hvac_mode == HVACMode.AUTO else {}
         heute = self.daten.get("heute")
         self.zustand = {
-            "ventil": ventil, "grund": grund, "plan": plan_grund, "programm": info.get("programm"),
+            "ventil": ventil, "grund": grund, "plan": plan_grund,
+            "von_hand": bool(self.daten.get("hand")) and self._attr_hvac_mode == HVACMode.AUTO,
+            "programm": info.get("programm"),
             "programm_id": info.get("programm_id"), "heizzeit": info.get("heizzeit"), "naechster_wechsel": info.get("bis"),
             "nur_heute": None if not heute else {"t": heute["t"], "bis": _hhmm(heute["bis"])},
             "soll_wirksam": round(se, 1), "fremd_offen": self._fremd_jetzt(), "testmodus": self.im_test,
@@ -648,12 +656,19 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
                 self._fremd = {"art": "auf", "bis": _hhmm(jetzt + 60 * minuten)}
                 self.async_write_ha_state()
                 return
-            if self.schutz_an or jetzt - self._schutz_ende < 900:
+            if self.fenster_war or (self.fenster_zu_seit is not None and jetzt - self.fenster_zu_seit < 600):
+                # Fenster offen oder eben erst zu: das Thermostat senkt selbst ab (CCU, Fenster-auf-Temperatur) –
+                # das ist keine Handänderung
+                if self.fenster_war and pct == 0 and trv_ist is not None and trv_soll <= trv_ist - 3:
+                    return  # ist schon zu – nicht dauernd dagegen funken
+                st.update(ziel=None, ts=jetzt)
+            elif self.schutz_an or jetzt - self._schutz_ende < 900:
                 # während/kurz nach dem Kesselschutz ist ein Zurückdrehen keine Handänderung
                 st.update(ziel=None, ts=jetzt)
             elif self.reg("fremd_uebernehmen") and self._attr_hvac_mode == HVACMode.AUTO:
                 # wie in der CCU: von Hand verstellt → gilt bis zur nächsten Schaltzeit
-                self.daten["hand"] = {"t": round(trv_soll * 2) / 2, "bis_wechsel": self._wechsel_schluessel()}
+                self.daten["hand"] = {"t": round(trv_soll * 2) / 2, "bis_wechsel": self._wechsel_schluessel(),
+                                      "geraet_ts": jetzt}
                 self.brain._log("heizung", self.raum.get(CONF_ROOM_NAME, self.rid),
                                 f"Thermostat von außen auf {trv_soll:.1f} °C gestellt – gilt bis zur nächsten Schaltzeit")
                 st.update(ziel=trv_soll, ts=jetzt, fremd_bis=0)

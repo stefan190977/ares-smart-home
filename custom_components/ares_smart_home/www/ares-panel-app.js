@@ -276,6 +276,18 @@ class AresPanel extends HTMLElement {
     this.render();
     if (["einrichten", "anlage", "gelernt", "uebersicht", "licht", "ereignisse", "solar", "probleme", "test", "strom", "woche", "teilen", "lernt", "raeume"].includes(this.reiter)) this._laden().then(() => this._seite());
   }
+  // Betriebsart eines Raums für „Heizplan heute“: [Text, Farbe, Hintergrund, Hinweis]
+  _modus(st) {
+    const a = st.attributes, HAND = ["#ffd39a", "#33270f"], FREI = ["#9cc4ff", "#14202a"];
+    if (st.state === "off") return ["Aus", MU2, "#232028", "Raum ist ausgeschaltet"];
+    if (a.preset_mode === "boost") return ["Boost", "#ffb08a", "#3a2414", "Boost läuft"];
+    if (st.state === "heat") return ["Manuell", ...HAND, "Feste Temperatur, der Heizplan ist nicht aktiv"];
+    if (a.nur_heute) return ["Nur heute", ...HAND, `${a.nur_heute.t} °C bis ${a.nur_heute.bis}`];
+    if (a.von_hand) return ["Von Hand", ...HAND, "Von Hand verstellt, gilt bis zur nächsten Schaltzeit"];
+    if (this.d?.urlaub) return ["Urlaub", ...FREI, "Alle sind länger weg"];
+    if (a.ferien && /ferien/i.test(a.programm_id + " " + a.programm)) return ["Ferien", ...FREI, a.programm || ""];
+    return ["Automatik", "#a9a294", "#232028", a.programm || ""];
+  }
   _seite() {
     this._seiteInnen();
     try { this._hilfeEinbauen(); } catch (e) { /* Hilfe ist nur Zugabe */ }
@@ -1304,6 +1316,7 @@ class AresPanel extends HTMLElement {
       <div style="font-size:13px;color:${rot ? "#e8c4bb" : HE};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}</div></div>`;
     // Heizplan heute als Zeitleiste
     const jetztP = jm / 1440 * 100;
+    const spalten = this.clientWidth < 900 ? "120px 1fr 245px" : "170px 1fr 270px";
     const zeilen = regler.map((e) => {
       const st = h.states[e], a = st.attributes, r = this._heuteZeiten(st), name = (a.friendly_name || e).replace(/^ARES /, "");
       const segs = []; let pos = 0;
@@ -1317,10 +1330,11 @@ class AresPanel extends HTMLElement {
       const balken = segs.map(([v, b, t, warm]) => `<div title="${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}–${String(Math.floor(b / 60)).padStart(2, "0")}:${String(b % 60).padStart(2, "0")} · ${F(t)}°" style="position:absolute;top:0;bottom:0;left:${v / 14.4}%;width:${(b - v) / 14.4}%;background:${warm ? "#ffb08a" : "#9cc4ff"};opacity:${b <= jm ? .45 : .9};border-right:1px solid #1a171e;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#1a1408;overflow:hidden;white-space:nowrap">${(b - v) >= 90 ? F(t) + "°" : ""}</div>`).join("");
       const ist = a.current_temperature, soll = a.soll_wirksam ?? a.temperature;
       const [txt, fg, bg] = a.hvac_action === "heating" ? ["Heizt", "#ffb08a", "#3a2414"] : st.state === "off" ? ["Aus", MU2, K3] : ist != null && soll != null && ist >= soll ? ["Warm", "#9fe0a8", "#18241b"] : ["Pause", "#9cc4ff", "#1d2a33"];
-      return `<div style="display:grid;grid-template-columns:170px 1fr 175px;gap:12px;align-items:center;padding:3px 0">
+      const [mTxt, mFg, mBg, mTip] = this._modus(st);
+      return `<div style="display:grid;grid-template-columns:${spalten};gap:12px;align-items:center;padding:3px 0">
         <button data-zuraum="${esc(e)}" style="background:none;border:0;padding:0;text-align:left;color:${TX};font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)}</button>
         <div style="position:relative;height:24px;border-radius:6px;overflow:hidden;background:#2a2420">${r ? balken : ""}<div style="position:absolute;left:${jetztP}%;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 4px #000"></div></div>
-        <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:13px;white-space:nowrap"><span>${ist != null ? F(ist) + "°" : "–"}<span style="color:${MU2}"> / ${soll != null ? F(soll) + "°" : "–"}</span></span><span style="font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;color:${fg};background:${bg};min-width:48px;text-align:center">${txt}</span></div></div>`;
+        <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:13px;white-space:nowrap"><span>${ist != null ? F(ist) + "°" : "–"}<span style="color:${MU2}"> / ${soll != null ? F(soll) + "°" : "–"}</span></span><span style="font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;color:${fg};background:${bg};min-width:48px;text-align:center">${txt}</span><span data-modus="${mTxt}" title="${esc(mTip)}" style="font-size:11.5px;font-weight:700;padding:3px 0;border-radius:6px;color:${mFg};background:${mBg};width:80px;flex:none;text-align:center">${mTxt}</span></div></div>`;
     });
     // Nur heute
     const nhIdx = Math.min(this.nhRaum || 0, Math.max(0, regler.length - 1)), nhSt = regler.length ? h.states[regler[nhIdx]] : null;
@@ -1342,7 +1356,7 @@ class AresPanel extends HTMLElement {
         ${hinweise.length ? kachel("Achtung", (() => { const n = hinweise.length - ((d.offen || []).length ? 1 : 0) + (d.offen || []).length; return `${n} Hinweis${n > 1 ? "e" : ""}`; })(), hinweise.join(" · "), "#e59a8c", true, `<button data-hdetails style="background:#3a2420;border:1px solid #6a3a2e;color:#f0c2b6;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer">Details ›</button>`) : kachel("Hinweise", "alles gut", "ARES passt auf", "#9fe0a8")}</div>
       <div class="karte" style="padding:18px 22px;gap:6px;border-radius:18px">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="cap">Heizplan heute</span><span style="font-size:12px;color:${MU2}"><span style="color:#ffb08a">■</span> Heizzeit (warm) &nbsp; <span style="color:#9cc4ff">■</span> abgesenkt &nbsp; <b style="color:${TX}">│</b> jetzt ${String(std).padStart(2, "0")}:${String(jetzt.getMinutes()).padStart(2, "0")}</span></div>
-        ${zeilen.length ? `<div style="display:grid;grid-template-columns:170px 1fr 175px;gap:12px;font-size:11px;color:${MU2}"><span></span><span style="display:flex;justify-content:space-between"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></span><span></span></div>${zeilen.join("")}`
+        ${zeilen.length ? `<div style="display:grid;grid-template-columns:${spalten};gap:12px;font-size:11px;color:${MU2}"><span></span><span style="display:flex;justify-content:space-between"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></span><span></span></div>${zeilen.join("")}`
           : `<div style="color:${MU2};font-size:14px;line-height:1.5;padding:8px 0">Heute plant ARES noch nichts. Sobald ein Raum „ARES regelt“ eingeschaltet hat, steht hier sein Heizplan.</div>`}</div>
       <div>
           <div style="background:#14202a;border:1px solid #2e4a5e;border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:10px">

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.1 – 2026-12-29
+- 🔥 **Switching the heat source no longer restarts ARES**: wood ↔ gas (and other sources) changes instantly while running; thermostats are not touched. Buffer tank and a configured "heat source running" sensor still reload. *Wärmequelle umschalten ohne Neustart – die Thermostate bleiben unberührt.*
+- 🪟 **Window setback of the thermostat is no longer mistaken for a manual change** (while a window is open and for 10 minutes after), and ARES no longer keeps sending against it. *Fenster-auf-Temperatur des Thermostats gilt nicht mehr als „von Hand“.*
+- 🗓 **ARES → Heute** shows the mode of every room (automatic, manual, holidays, boost …); new attribute `von_hand`. *Betriebsart je Raum im Heizplan heute.*
+- 📅 Heating plan and room card show which programme is running and why. *Heizplan und Raumkarte zeigen, welches Programm gerade läuft.*
+- 🧠 Programme changes are no longer learned as comfort corrections. *Umschaltungen des Heizprogramms zählen nicht mehr als Komfortwunsch.*
+
 ## 2.1.0 – 2026-12-26
 - 🎒 **Own holidays per room**: pick a calendar per room (e.g. school holidays of another state for a child's room). While it is "on", the room runs its holiday/free-day programme – even without the house-wide holiday switch. *Eigene Ferien je Raum (z. B. Kinderzimmer mit Schulferien-Kalender).*
 - 🔥 **Switch the heat source with one tap**: new entity `select.ares_smart_home_waermequelle` (wood, gas, oil, pellets, heat pump, buffer, district heating). Put it on any dashboard; option `waermequellen_auswahl` (e.g. `["holz", "kessel:gas"]`) limits the choice to your own sources. *Wärmequelle mit einem Tipp umschalten.*

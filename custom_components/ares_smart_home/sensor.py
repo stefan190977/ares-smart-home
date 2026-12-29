@@ -28,7 +28,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     ents: list[SensorEntity] = [AresStatus(brain), AresVorschlaege(brain)]
     ents += [AresRaum(brain, r[CONF_ROOM_ID], r.get(CONF_ROOM_NAME, r[CONF_ROOM_ID])) for r in brain.rooms]
     if brain.opt.get(CONF_BOILER) and brain.erzeuger in ("holz", "puffer"):
-        ents.append(AresHolz(brain))
+        brain.holz_ent = AresHolz(brain)
+        ents.append(brain.holz_ent)
+    brain.holz_add = add  # beim Umschalten der Wärmequelle kommt/geht der Holz-Sensor ohne Neuladen
     if brain.opt.get(CONF_ERZEUGER_LAEUFT):
         ents.append(AresErzeuger(brain))
     if brain.opt.get(CONF_PERSONS):

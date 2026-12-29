@@ -180,6 +180,15 @@ def _live(key: str) -> bool:
 WEICHE_RAUM_KEYS = {"fuehler_mischung", "schaltabstand_oben", "schaltabstand_unten", "vorrang", "lernen"}
 
 
+# Wärmequelle (Holz ↔ Gas …): im laufenden Betrieb umschalten statt neu laden
+QUELLE_KEYS = {"waermeerzeuger", "brennstoff"}
+
+
+def _quelle_live(alt: dict, neu: dict) -> bool:
+    return not alt.get("erzeuger_laeuft") and not neu.get("erzeuger_laeuft") and "puffer" not in (
+        alt.get("waermeerzeuger"), neu.get("waermeerzeuger"))
+
+
 def _raeume_weich(alt, neu) -> bool:
     """True, wenn sich bei den Räumen nur Regel-Feinheiten geändert haben (gleiche Räume, gleiche Geräte)."""
     if not isinstance(alt, list) or not isinstance(neu, list) or len(alt) != len(neu):
@@ -219,6 +228,11 @@ async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 from homeassistant.helpers.dispatcher import async_dispatcher_send
                 async_dispatcher_send(hass, f"{SIGNAL_UPDATE}_{entry.entry_id}")
                 return
+        brain = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+        if (brain is not None and geaendert & QUELLE_KEYS and _quelle_live(alt, neu)
+                and all(_live(k) or k in QUELLE_KEYS for k in geaendert)):
+            await brain.async_quelle_gewechselt()
+            return
         if not all(_live(k) for k in geaendert):
             _LOGGER.warning("ARES lädt neu – geändert: %s", ", ".join(sorted(geaendert))
                             + ("" if "rooms" not in geaendert else " (" + _raum_diff(alt.get("rooms"), neu.get("rooms")) + ")"))

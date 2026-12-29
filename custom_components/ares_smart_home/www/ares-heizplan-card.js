@@ -10,7 +10,7 @@ const T = {
   de: { raeume: "Räume", keine: "Noch kein Raum wird von ARES geregelt. In der Integration bei einem Raum „ARES regelt diesen Raum“ einschalten.",
     auto: "Automatik", manuell: "Manuell", boost: "Boost", aus: "Aus", programme: "Wochenprogramme", aktiv: "aktiv",
     neu: "+ Programm", heizzeit: "+ Heizzeit", frei_von: "von 8 frei", tabelle: "Heiztabelle", uebrig: "Übrige Zeit",
-    wie_vortag: "wie am Vortag", ferien: "Ferien", nur_heute: "Nur heute", bis: "bis", setzen: "Setzen", beenden: "Beenden",
+    wie_vortag: "wie am Vortag", ferien: "Ferien fürs ganze Haus", laeuft: "Läuft gerade", nur_heute: "Nur heute", bis: "bis", setzen: "Setzen", beenden: "Beenden",
     loeschen: "Löschen", fertig: "Fertig", wirklich: "Wirklich löschen?", nicht_gespeichert: "Änderungen noch nicht gespeichert", erst_speichern: "Bitte erst speichern oder verwerfen", verwerfen: "Verwerfen", speichern: "Speichern", fehler: "Nicht gespeichert", von: "von", bis: "bis", temperatur: "Temperatur", schaltzeit: "Schaltzeit", kopieren: "Tag kopieren auf:", alle_tage: "alle Tage", kopieren_los: "Kopieren", umschalten: "Gilt", name: "Name", prog_weg: "Programm löschen",
     wann: { immer: "immer", werktags: "werktags (Mo–Fr, ohne Ferien)", frei: "frei (Wochenende, Feiertag, Ferien)", ferien: "in den Ferien", urlaub: "wenn alle weg sind", manuell: "nur von Hand" },
     heizt: "heizt", ruht: "erreicht", fenster: "Fenster offen", gespeichert: "gespeichert", uhr: "Uhr", soll: "Soll",
@@ -20,13 +20,27 @@ const T = {
   en: { raeume: "Rooms", keine: "No room is controlled by ARES yet. In the integration, switch on “ARES controls this room” for a room.",
     auto: "Auto", manuell: "Manual", boost: "Boost", aus: "Off", programme: "Weekly programs", aktiv: "active",
     neu: "+ Program", heizzeit: "+ Heating time", frei_von: "of 8 free", tabelle: "Heating schedule", uebrig: "Rest of the time",
-    wie_vortag: "same as the day before", ferien: "School holidays", nur_heute: "Only today", bis: "until", setzen: "Set", beenden: "End",
+    wie_vortag: "same as the day before", ferien: "Holidays for the whole house", laeuft: "Running now", nur_heute: "Only today", bis: "until", setzen: "Set", beenden: "End",
     loeschen: "Delete", fertig: "Done", wirklich: "Really delete?", nicht_gespeichert: "Changes not saved yet", erst_speichern: "Please save or discard first", verwerfen: "Discard", speichern: "Save", fehler: "Not saved", von: "from", bis: "to", temperatur: "Temperature", schaltzeit: "switching time", kopieren: "Copy day to:", alle_tage: "all days", kopieren_los: "Copy", umschalten: "Applies", name: "Name", prog_weg: "Delete program",
     wann: { immer: "always", werktags: "workdays (Mon–Fri, no holidays)", frei: "days off (weekend, holiday, school holidays)", ferien: "school holidays", urlaub: "when everyone is away", manuell: "manual only" },
     heizt: "heating", ruht: "reached", fenster: "window open", gespeichert: "saved", uhr: "", soll: "Target",
     test: "Test", test_was: "What does test mode do?", test_alle: "Test mode is on for all rooms (Heating → Test mode).",
     test_hilfe: "In test mode ARES calculates this room with the schedule as usual but switches nothing: the thermostat stays as it is. Heating → Test mode shows what ARES would have done. Only boiler protection (all radiators open) still switches. Tap “Test” again to end it.",
     test_an: "Test mode on: ARES only calculates and switches nothing in this room." },
+};
+// Welches Programm läuft gerade? Rückgabe: Symbol, Name, warum, Farbe
+const laeuft = (st, en) => {
+  const a = st.attributes, L = (d, e) => (en ? e : d);
+  if (st.state === "off") return { i: "⏻", n: L("Aus", "Off"), w: "", f: "#a89c86" };
+  if (a.preset_mode === "boost") return { i: "🚀", n: "Boost", w: "", f: "#ffb08a" };
+  if (st.state === "heat") return { i: "✋", n: L("Manuell", "Manual"), w: L("kein Programm", "no program"), f: "#a0c8eb" };
+  if (a.nur_heute) return { i: "📌", n: L("Nur heute", "Only today"), w: `${L("bis", "until")} ${a.nur_heute.bis}`, f: "#e3c98f" };
+  const plan = a.heizplan || {}, p = (plan.programme || []).find((x) => x.id === a.programm_id), tag = new Date().getDay();
+  const hand = plan.aktiv && plan.aktiv !== "auto", wann = p && p.wann;
+  const w = hand ? L("von Hand gewählt", "chosen by hand") : wann === "urlaub" ? L("alle weg", "everyone away")
+    : a.ferien ? L("Ferien", "Holidays") : wann === "frei" ? (tag === 0 || tag === 6 ? L("Wochenende", "Weekend") : L("Feiertag", "Public holiday"))
+    : wann === "werktags" ? L("Werktag", "Workday") : "";
+  return { i: a.ferien && !hand ? "🏖️" : "📅", n: String(a.programm || "–").trim(), w, f: a.ferien && !hand ? "#8fd3c8" : "#e3c98f" };
 };
 const m2 = (s) => { const [h, m] = String(s).split(":").map(Number); return h * 60 + (m || 0); };
 const hm = (x) => `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
@@ -90,10 +104,12 @@ class AresHeizplanCard extends HTMLElement {
     if (!this.sel) { this.shadowRoot.innerHTML = `${this._css()}<ha-card><div class="leer">${t.keine}</div></ha-card>`; return; }
     const st = h.states[this.sel], a = st.attributes, plan = this.entwurf, p = this._p();
     const kompakt = !!this.cfg.kompakt;
+    const prg = (s) => { const l = laeuft(s, t === T.en); return `<div class="r3" style="color:${l.f}" title="${esc(l.n)}">${l.i} ${esc(l.n)}</div>`; };
+    const jl = laeuft(st, t === T.en), bis = st.state === "auto" && !a.nur_heute && a.preset_mode !== "boost" && a.naechster_wechsel ? `${t.bis} ${a.naechster_wechsel}` : "";
     const raeume = kompakt ? "" : `<div class="links"><div class="cap">${t.raeume}</div>${this.ents.map((e) => {
       const s = h.states[e], x = s.attributes, an = x.hvac_action === "heating";
       return `<button class="raum ${e === this.sel ? "sel" : ""}" data-raum="${e}"><div class="r1"><span>${esc(x.friendly_name.replace(/^ARES /, ""))}</span><b>${F(x.current_temperature)}°</b></div>
-        <div class="r2"><span>${t.soll} ${F(x.temperature)}° · ${esc(x.programm || "")}</span><span style="color:${x.fenster ? "#9cc4ff" : an ? "#ffb08a" : "#9fe0a8"}">${x.fenster ? t.fenster : an ? t.heizt : t.ruht}</span></div></button>`;
+        <div class="r2"><span>${t.soll} ${F(x.temperature)}°</span><span style="color:${x.fenster ? "#9cc4ff" : an ? "#ffb08a" : "#9fe0a8"}">${x.fenster ? t.fenster : an ? t.heizt : t.ruht}</span></div>${prg(s)}</button>`;
     }).join("")}</div>`;
     const testChip = `<button class="chip test ${a.testmodus ? "on" : ""}" data-test ${a.testmodus_alle ? `disabled title="${esc(t.test_alle)}"` : ""} aria-pressed="${!!a.testmodus}"><ha-icon icon="mdi:flask-outline"></ha-icon>${t.test}</button>
       <button class="frage ${this._testHilfe ? "on" : ""}" data-testhilfe aria-label="${esc(t.test_was)}" title="${esc(t.test_was)}">?</button><span class="trenn"></span>`;
@@ -128,7 +144,8 @@ class AresHeizplanCard extends HTMLElement {
         <div class="kopf"><div><div class="titel">${esc(a.friendly_name)}</div><div class="sub">${esc(a.grund || "")}</div></div><div class="chips">${modi}</div></div>
         ${this._testHilfe ? `<div class="testhilfe" role="region" aria-label="${esc(t.test_was)}"><b>${t.test_was}</b><span>${t.test_hilfe}</span>${a.testmodus_alle ? `<span>${t.test_alle}</span>` : ""}<button class="zu" data-testhilfe aria-label="Schließen">×</button></div>` : ""}
         ${a.testmodus ? `<div class="testband"><ha-icon icon="mdi:flask-outline"></ha-icon>${a.testmodus_alle ? t.test_alle : t.test_an}</div>` : ""}
-        <div class="zeile2"><div class="cap">${t.programme}</div><label class="fer"><input type="checkbox" data-act="ferien" ${a.ferien ? "checked" : ""}> ${t.ferien}</label></div>
+        <div class="laeuft" style="border-color:${jl.f}66"><span class="lcap">${t.laeuft}</span><b style="color:${jl.f}">${jl.i} ${esc(jl.n)}</b><span class="lsub">${[jl.w, bis].filter((x) => x && x !== jl.n).map(esc).join(" · ")}</span></div>
+        <div class="zeile2"><div class="cap">${t.programme}</div><label class="fer"><input type="checkbox" data-act="ferien" ${(h.states["switch.ares_smart_home_ferien"] ? h.states["switch.ares_smart_home_ferien"].state === "on" : a.ferien) ? "checked" : ""}> ${t.ferien}</label></div>
         <div class="chips wrapc">${progs}</div>
         <div class="box"><span>${t.umschalten}:</span><select data-act="wann">${wann}</select><input class="pname" data-act="pname" value="${esc(p.name)}" maxlength="30" aria-label="${t.name}">
           ${plan.programme.length > 1 ? `<button class="mini rot" data-act="prog_weg">${t.prog_weg}</button>` : ""}</div>
@@ -184,7 +201,7 @@ class AresHeizplanCard extends HTMLElement {
     };
     r.querySelectorAll("[data-raum]").forEach((b) => b.onclick = () => {
       if (this._dirty && b.dataset.raum !== this.sel) { this._hinweis = true; return this.render(); }
-      this.sel = b.dataset.raum; this.edit = null; this._plan_laden(); this.render();
+      this.sel = b.dataset.raum; this.edit = null; this.prog = null; this._plan_laden(); this.render();
     });
     const sp = r.querySelector("[data-speichern]"); if (sp) sp.onclick = () => this._jetztSpeichern();
     const vw = r.querySelector("[data-verwerfen]"); if (vw) vw.onclick = () => this._verwerfen();
@@ -261,6 +278,9 @@ class AresHeizplanCard extends HTMLElement {
     .raum.sel{background:#2a2318;border:2px solid var(--g)}
     .r1{display:flex;justify-content:space-between;font-weight:600}.r1 b{font-size:20px}
     .r2{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-top:4px;gap:6px}
+    .r3{font-size:12px;font-weight:600;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .laeuft{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--bg);border:1px solid}
+    .laeuft b{font-size:16px}.lcap{font-size:12px;color:var(--mu)}.lsub{font-size:13px;color:var(--mu)}
     .kopf{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
     .titel{font-size:22px;font-weight:700}.sub{font-size:12px;color:var(--mu);margin-top:2px}
     .chips{display:flex;gap:6px}.wrapc{flex-wrap:wrap}

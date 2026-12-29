@@ -132,6 +132,7 @@ class AresBrain:
         self.data.setdefault("woche", {})
         self.data.setdefault("vorheizen_erledigt", {})
         self.vorschlaege = Vorschlaege(self.data.get("vorschlaege"))
+        self._komfort_bereinigen()
 
         o = self.opt
         watch = [r[CONF_CLIMATE] for r in self.rooms if r.get(CONF_CLIMATE)]
@@ -146,8 +147,8 @@ class AresBrain:
         self._unsub.append(async_track_time_interval(self.hass, self._zyklus, timedelta(minutes=2)))
         self._unsub.append(async_track_time_interval(self.hass, self._minute, timedelta(minutes=1)))
         self._unsub.append(async_track_time_interval(self.hass, self._save_cb, timedelta(minutes=10)))
-        if o.get(CONF_BOILER) and self.erzeuger == "holz":
-            self._unsub.append(async_track_time_interval(self.hass, self._holz_lernen, timedelta(hours=1)))
+        if o.get(CONF_BOILER):
+            self._unsub.append(async_track_time_interval(self.hass, self._holz_lernen_wenn, timedelta(hours=1)))
         if o.get(CONF_ERZEUGER_LAEUFT):
             self._unsub.append(async_track_state_change_event(self.hass, [o[CONF_ERZEUGER_LAEUFT]], self._erzeuger_cb))
 
@@ -200,6 +201,28 @@ class AresBrain:
     @property
     def erzeuger(self) -> str:
         return str(self.p(OPT_ERZEUGER) or "holz")
+
+    async def _holz_lernen_wenn(self, *_: Any) -> None:
+        if self.erzeuger == "holz":
+            await self._holz_lernen()
+
+    async def async_quelle_gewechselt(self) -> None:
+        """Holz ↔ Gas & Co. im laufenden Betrieb: nichts neu laden, die Thermostate bleiben unberührt."""
+        self._wissen_je_quelle()
+        holz = bool(self.opt.get(CONF_BOILER)) and self.erzeuger == "holz"
+        self.holz_status = {}
+        alt = getattr(self, "holz_ent", None)
+        if holz:
+            self._holz_bewerten()
+            self.hass.async_create_task(self._holz_lernen_wenn())
+            if alt is None and getattr(self, "holz_add", None):
+                from .sensor import AresHolz
+                self.holz_ent = AresHolz(self)
+                self.holz_add([self.holz_ent])
+        elif alt is not None:
+            self.holz_ent = None
+            await alt.async_remove()
+        self._dirty()
 
     def _wissen_je_quelle(self) -> None:
         """Gelerntes (Aufheizen/Auskühlen) je Wärmequelle getrennt halten.
@@ -929,6 +952,19 @@ class AresBrain:
         self._dirty()
 
     # ------------------------------------------------------------------ Komfort
+    def _komfort_bereinigen(self) -> None:
+        """Einmalig: In Räumen, die ARES selbst regelt, wurden Umschaltungen des Heizprogramms als Handänderung
+        notiert. Diese Notizen und daraus entstandene offene Vorschläge verwerfen – freigegebene Zuschläge bleiben."""
+        if self.data.get("komfort_bereinigt"):
+            return
+        self.data["komfort_bereinigt"] = True
+        geregelt = {r[CONF_ROOM_ID] for r in self.opt.get(CONF_ROOMS, []) or [] if r.get(CONF_REGELT)}
+        for rid in geregelt:
+            for slot in self.data["komfort"].get(rid, {}).values():
+                slot["log"] = {}
+        for vid in [v for v in self.vorschlaege.offen if v.startswith("komfort|") and v.split("|")[1] in geregelt]:
+            self.vorschlaege.offen.pop(vid, None)
+
     @callback
     def _climate_cb(self, event: Event) -> None:
         old, new = event.data.get("old_state"), event.data.get("new_state")
@@ -950,8 +986,15 @@ class AresBrain:
         slot = self.data["komfort"].setdefault(rid, {}).setdefault(key, {"offset": 0.0, "log": {}})
         if new.context.id in self._eigene:
             return  # unsere eigene Anpassung
-        if not self._von_hand(new.context) or neu_t <= 5.5:
+        hand = self._von_hand(new.context)
+        if r.get(CONF_REGELT) and new.state == "auto" and not new.attributes.get("von_hand"):
+            # ARES-Thermostat in Automatik: hier hat das Heizprogramm umgeschaltet (oder jemand ist zurück auf
+            # „Auto“ gegangen). Diese Änderung hat keinen Absender, ist aber keine Handänderung.
+            hand = False
+        if not hand or neu_t <= 5.5:
             if r.get(CONF_REGELT):
+                if neu_t > 5.5:
+                    self._basis_soll[rid] = neu_t - self.komfort_jetzt(rid, jetzt)
                 return  # regelt ARES selbst: der Zuschlag kommt im ARES-Regler auf die Heiztabelle
             # Plan/Automatik hat gesetzt (5 °C = aus/Fenster – das ist kein Komfortwunsch): gelernten Zuschlag draufrechnen
             self._basis_soll[rid] = neu_t
@@ -962,7 +1005,11 @@ class AresBrain:
         self._jemand_da()
         if not self.p(OPT_KOMFORT_AN):
             return
-        basis = self._basis_soll.get(rid, alt_t)
+        if r.get(CONF_REGELT):
+            # gegen die Heiztabelle messen, auch wenn in mehreren Schritten verstellt wird
+            basis = self._basis_soll.setdefault(rid, alt_t - self.komfort_jetzt(rid, jetzt))
+        else:
+            basis = self._basis_soll.get(rid, alt_t)
         delta = neu_t - basis
         noetig = int(self.p(OPT_KOMFORT_TAGE))
         neu = komfort.lerne(slot, delta, jetzt.date().isoformat(), noetig, float(self.p(OPT_KOMFORT_MAX)))

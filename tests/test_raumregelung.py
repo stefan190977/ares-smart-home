@@ -253,3 +253,71 @@ async def test_komfort_zuschlag_auf_heiztabelle(hass):
     await hass.async_block_till_done()
     st = hass.states.get("climate.ares_wohnzimmer")
     assert st.attributes["temperature"] == 20 and "Komfort -1,0" in st.attributes["plan"]
+
+
+async def _regler_mit_plan(hass):
+    from homeassistant.helpers.entity_component import DATA_INSTANCES
+
+    entry, calls = await _setup(hass)
+    await hass.services.async_call(DOMAIN, "heizplan_setzen", {"entity_id": "climate.ares_wohnzimmer", "plan": PLAN},
+                                   blocking=True)
+    eid = hass.data[DOMAIN + "_regler"]["wohnzimmer"]
+    return hass.data[DATA_INSTANCES]["climate"].get_entity(eid), calls
+
+
+def _trv(hass, t):
+    hass.states.async_set("climate.wz_links", "heat", {"temperature": t, "current_temperature": 20, "min_temp": 5, "max_temp": 30})
+
+
+async def test_fenster_auf_temperatur_ist_keine_handaenderung(hass):
+    """Das Thermostat senkt bei offenem Fenster selbst auf 9 °C ab: kein „von Hand“, kein Dauerfunken."""
+    import time as _t
+
+    reg, calls = await _regler_mit_plan(hass)
+    reg.trv_stand["climate.wz_links"].update(ziel=30.0, ts=_t.time() - 300, pct=100)
+    _trv(hass, 9)
+    hass.states.async_set("binary_sensor.wz_f1", "on")
+    calls.clear()
+    for _ in range(4):
+        await reg._zyklus(sofort=True)
+    await hass.async_block_till_done()
+    assert "hand" not in reg.daten and reg._soll == 21
+    assert not [c for c in calls if c.data["entity_id"] == "climate.wz_links"]
+    # Fenster zu und Pause vorbei: ARES heizt wieder
+    hass.states.async_set("binary_sensor.wz_f1", "off")
+    await reg._zyklus(sofort=True)
+    reg.fenster_zu_seit = _t.time() - 300
+    calls.clear()
+    await reg._zyklus(sofort=True)
+    await hass.async_block_till_done()
+    assert "hand" not in reg.daten and reg._soll == 21
+    assert [c for c in calls if c.data["entity_id"] == "climate.wz_links" and c.data["temperature"] == 30]
+
+
+async def test_thermostat_schneller_als_fensterkontakt(hass):
+    import time as _t
+
+    reg, _ = await _regler_mit_plan(hass)
+    reg.trv_stand["climate.wz_links"].update(ziel=30.0, ts=_t.time() - 300, pct=100)
+    _trv(hass, 9)
+    await reg._zyklus(sofort=True)
+    assert reg.daten["hand"]["t"] == 9
+    hass.states.async_set("binary_sensor.wz_f1", "on")
+    await reg._zyklus(sofort=True)
+    assert "hand" not in reg.daten and reg._soll == 21
+
+
+async def test_echte_handaenderung_gilt_weiter(hass):
+    import time as _t
+
+    reg, _ = await _regler_mit_plan(hass)
+    reg.trv_stand["climate.wz_links"].update(ziel=30.0, ts=_t.time() - 300, pct=100)
+    _trv(hass, 18)
+    await reg._zyklus(sofort=True)
+    await hass.async_block_till_done()
+    assert reg.daten["hand"]["t"] == 18
+    # am Dashboard verstellt und danach gelüftet: bleibt
+    await reg.async_set_temperature(temperature=19)
+    hass.states.async_set("binary_sensor.wz_f1", "on")
+    await reg._zyklus(sofort=True)
+    assert reg.daten["hand"]["t"] == 19
