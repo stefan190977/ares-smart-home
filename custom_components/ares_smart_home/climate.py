@@ -548,7 +548,9 @@ class AresRaumThermostat(ClimateEntity, RestoreEntity):
         info = self._plan_info(dt_util.now()) if self.daten.get("plan") or self._attr_hvac_mode == HVACMode.AUTO else {}
         heute = self.daten.get("heute")
         self.zustand = {
-            "ventil": ventil, "grund": grund, "plan": plan_grund, "programm": info.get("programm"),
+            "ventil": ventil, "grund": grund, "plan": plan_grund,
+            "von_hand": bool(self.daten.get("hand")) and self._attr_hvac_mode == HVACMode.AUTO,
+            "programm": info.get("programm"),
             "programm_id": info.get("programm_id"), "heizzeit": info.get("heizzeit"), "naechster_wechsel": info.get("bis"),
             "nur_heute": None if not heute else {"t": heute["t"], "bis": _hhmm(heute["bis"])},
             "soll_wirksam": round(se, 1), "fremd_offen": self._fremd_jetzt(), "testmodus": self.im_test,
