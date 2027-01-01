@@ -79,10 +79,16 @@
       const f = this._frage;
       this._set("wq", `<div class="r" style="margin-bottom:8px"><span class="r" style="gap:8px"><span class="kn" data-ba="1" style="background:rgba(24,17,11,.9)">Boost alle</span></span></div>${f ? `<div class="c" style="margin-bottom:8px;border-color:${Y}"><div class="b" style="margin-bottom:11px">${f.t}</div><div class="r" style="justify-content:flex-start"><span class="kn an" data-ja="1">Ja</span><span class="kn" data-nein="1">Nein</span></div></div>` : ""}`);
       { const E = e;
-        if (E.puffer_oben || E.abgas) {
+        if (E.puffer_oben || E.abgas || E.kessel || E.vorlauf || E.ruecklauf) {
           const PB = (lab, v) => { const val = this._x(v), w = isNaN(val) ? 0 : Math.max(3, Math.min(100, (val - 20) / 55 * 100)); return `<div class="r" style="gap:10px"><span class="d" style="font-size:12.5px;width:48px;flex:none">${lab}</span><div style="flex:1;height:9px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden"><div style="height:100%;width:${w}%;border-radius:6px;background:linear-gradient(90deg,#c9584a,#ffb347)"></div></div><span class="b" style="font-size:14px;width:44px;text-align:right">${F(val, 1)}°</span></div>`; };
           const ab = this._x(E.abgas), ac = isNaN(ab) ? "#a8986f" : ab >= 300 ? RO : ab >= 100 ? OR : "#a8986f";
           let body = "";
+          const ST = (lab, v, col) => `<div style="text-align:center"><div class="kl" style="font-size:11px">${lab}</div><div class="g" style="font-size:22px;margin-top:3px;color:${col}">${F(this._x(v), 1)}°</div></div>`;
+          const cols = [], kv = this._x(E.kessel), kc = isNaN(kv) ? "#fff6e2" : kv >= 72 ? Y : kv >= 50 ? OR : "#d8caa8";
+          if (E.kessel) cols.push(ST("Kessel", E.kessel, kc));
+          if (E.vorlauf) cols.push(ST("Vorlauf", E.vorlauf, "#ffd9a0"));
+          if (E.ruecklauf) cols.push(ST("Rücklauf", E.ruecklauf, "#d8caa8"));
+          if (cols.length) body += `<div style="display:grid;grid-template-columns:repeat(${cols.length},1fr);gap:8px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid rgba(232,204,140,.15)">${cols.join("")}</div>`;
           if (E.puffer_oben) { const vals = [E.puffer_oben, E.puffer_mitte, E.puffer_unten].map((x) => this._x(x)).filter((x) => !isNaN(x)), mean = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : NaN;
             body += `<div class="r"><span class="r" style="gap:8px">${ic("propane-tank-outline", OR, 20)}<span class="k" style="text-transform:none;letter-spacing:.04em">Pufferspeicher</span></span><span class="d" style="font-size:13px">\u00d8 ${F(mean, 1)}\u00b0</span></div><div style="margin-top:11px;display:flex;flex-direction:column;gap:8px">${PB("Oben", E.puffer_oben)}${PB("Mitte", E.puffer_mitte)}${PB("Unten", E.puffer_unten)}</div>`; }
           if (E.abgas) body += `<div class="r" style="${E.puffer_oben ? "margin-top:12px;border-top:1px solid rgba(232,204,140,.15);padding-top:10px" : ""}"><span class="r" style="gap:8px">${ic("smoke", ac, 20)}<span class="d" style="font-size:13px">Abgastemperatur</span></span><span class="b" style="font-size:18px;color:${ac}">${F(ab)}\u00b0</span></div>`;
